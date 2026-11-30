@@ -2248,7 +2248,7 @@ export const mailEncryptions = ["tls", "ssl", "none"] as const;
 export type MailEncryption = (typeof mailEncryptions)[number];
 
 export const companyMailSettingsSchema = z.object({
-  company_id: numericId,
+  company_id: numericId.optional(),
   provider: z.enum(mailProviders).optional().default("google_workspace"),
   host: z.string().optional().default(""),
   port: z.number().int().min(1).max(65535).optional().default(587),
@@ -2311,17 +2311,22 @@ export const meetingParticipantSchema = z.object({
 });
 export type MeetingParticipant = z.infer<typeof meetingParticipantSchema>;
 
-export const meetingSchema = z.object({
+const rawMeetingSchema = z.object({
   id: numericId,
   company_id: numericId,
   branch_id: numericId.nullable().optional().default(null),
   organizer_user_id: numericId,
-  organizer_name: z.string(),
+  organizer_name: z.string().optional(),
+  organizer: z
+    .object({ id: numericId, name: z.string() })
+    .nullable()
+    .optional(),
   title: z.string(),
-  agenda: z.string().nullable().optional().default(null),
+  agenda: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
   provider: z.enum(meetingProviders),
   room_slug: z.string().nullable().optional().default(null),
-  join_url: z.string(),
+  join_url: z.string().nullable().optional().default(""),
   starts_at: z.string(),
   ends_at: z.string(),
   status: z.enum(meetingStatuses),
@@ -2333,9 +2338,65 @@ export const meetingSchema = z.object({
     .default(null),
   related_entity_id: numericId.nullable().optional().default(null),
   minutes: z.string().nullable().optional().default(null),
-  participants: z.array(meetingParticipantSchema).optional().default([]),
+  participants: z.array(meetingParticipantSchema).optional(),
+  invitees: z
+    .array(
+      z.object({
+        id: numericId,
+        name: z.string(),
+        email: z.string().optional(),
+      }),
+    )
+    .optional(),
+  invitee_ids: z.array(numericId).optional(),
   created_at: z.string(),
   updated_at: z.string().nullable().optional().default(null),
+});
+
+export const meetingSchema = rawMeetingSchema.transform((raw) => {
+  const participants: MeetingParticipant[] = raw.participants
+    ? raw.participants
+    : raw.invitees
+      ? raw.invitees.map((u) => ({
+          user_id: u.id,
+          name: u.name,
+          email: u.email ?? "",
+          rsvp_status: "pending" as const,
+          responded_at: null,
+        }))
+      : (raw.invitee_ids ?? []).map((uid) => ({
+          user_id: uid,
+          name: `User #${uid}`,
+          email: "",
+          rsvp_status: "pending" as const,
+          responded_at: null,
+        }));
+
+  return {
+    id: raw.id,
+    company_id: raw.company_id,
+    branch_id: raw.branch_id ?? null,
+    organizer_user_id: raw.organizer_user_id,
+    organizer_name:
+      raw.organizer_name ??
+      raw.organizer?.name ??
+      `User #${raw.organizer_user_id}`,
+    title: raw.title,
+    agenda: raw.agenda ?? raw.description ?? null,
+    provider: raw.provider,
+    room_slug: raw.room_slug ?? null,
+    join_url: raw.join_url ?? "",
+    starts_at: raw.starts_at,
+    ends_at: raw.ends_at,
+    status: raw.status,
+    channel: raw.channel ?? null,
+    related_entity_type: raw.related_entity_type ?? null,
+    related_entity_id: raw.related_entity_id ?? null,
+    minutes: raw.minutes ?? null,
+    participants,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at ?? null,
+  };
 });
 export type LiveMeeting = z.infer<typeof meetingSchema>;
 

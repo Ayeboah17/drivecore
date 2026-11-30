@@ -288,7 +288,7 @@ export function UsersAdminPage() {
           [
             ["users", "Users & Roles", true],
             ["invitations", "Pending invitations", true],
-            ["settings", "Financial settings", canViewSettings],
+            ["settings", "Settings", canViewSettings],
           ] as const
         )
           .filter(([, , visible]) => visible)

@@ -6431,6 +6431,19 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
 
     if (req.method === "PATCH" && !action) {
       const nowIso = new Date().toISOString();
+      if (
+        typeof input.status === "string" &&
+        ["live", "ended", "cancelled"].includes(input.status)
+      ) {
+        if (existing.status === "ended" || existing.status === "cancelled") {
+          fail(409);
+          return;
+        }
+        existing.status = input.status;
+        if (input.status !== "live") {
+          meetingRtcPeers.delete(existing.id);
+        }
+      }
       if (typeof input.title === "string" && input.title.trim()) {
         existing.title = input.title.trim().slice(0, 160);
       }

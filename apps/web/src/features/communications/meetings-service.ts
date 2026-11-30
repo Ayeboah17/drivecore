@@ -165,6 +165,12 @@ export function relatedEntityHref(
   }
 }
 
+const meetingsListSchema = z.object({
+  data: z.array(meetingSchema),
+  meta: meetingPageMeta.optional(),
+  total: z.number().int().nonnegative().optional(),
+});
+
 export async function listMeetings(
   params: {
     companyId: string;
@@ -187,13 +193,17 @@ export async function listMeetings(
 
   const res = await read(
     `api/v1/meetings?${query.toString()}`,
-    z.object({ data: z.array(meetingSchema), meta: meetingPageMeta }),
+    meetingsListSchema,
     signal,
   );
+  const items = res.data;
+  const liveCount =
+    res.meta?.live_count ?? items.filter((m) => m.status === "live").length;
+  const total = res.meta?.total ?? res.total ?? items.length;
   return {
-    items: res.data,
-    total: res.meta.total,
-    liveCount: res.meta.live_count,
+    items,
+    total,
+    liveCount,
   };
 }
 
@@ -228,16 +238,43 @@ export async function createMeeting(
   },
   signal: AbortSignal,
 ): Promise<LiveMeeting> {
+  const startMs = new Date(body.starts_at).getTime();
+  const safeStart = Number.isNaN(startMs) ? Date.now() : startMs;
+  const endsAtIso = new Date(
+    safeStart + Math.max(5, body.duration_minutes) * 60_000,
+  ).toISOString();
+
+  const wireBody = {
+    ...body,
+    description: body.agenda ?? null,
+    ends_at: endsAtIso,
+    join_url:
+      body.provider === "webrtc_native"
+        ? null
+        : (body.external_join_url ?? null),
+    invitee_ids: body.participant_user_ids ?? [],
+  };
+
   const payload = await request("api/v1/meetings", {
     method: "POST",
-    body,
+    body: wireBody,
     signal,
   });
   const parsed = z.object({ data: meetingSchema }).safeParse(payload);
   if (!parsed.success) {
     throw new ApiError(502, "Unexpected meeting response.");
   }
-  return parsed.data.data;
+  let meeting = parsed.data.data;
+
+  // On Laravel PR #14, POST /meetings always starts in "scheduled"; transition to "live" when start_now is true.
+  if (body.start_now && meeting.status === "scheduled") {
+    try {
+      meeting = await startMeeting(meeting.id, signal);
+    } catch {
+      // Keep created meeting even if status transition is unavailable
+    }
+  }
+  return meeting;
 }
 
 export async function updateMeeting(
@@ -251,6 +288,7 @@ export async function updateMeeting(
     duration_minutes?: number;
     participant_user_ids?: number[];
     minutes?: string | null;
+    status?: MeetingStatus;
   },
   signal: AbortSignal,
 ): Promise<LiveMeeting> {
@@ -287,9 +325,9 @@ export async function startMeeting(
   meetingId: number,
   signal: AbortSignal,
 ): Promise<LiveMeeting> {
-  const payload = await request(`api/v1/meetings/${meetingId}/start`, {
-    method: "POST",
-    body: {},
+  const payload = await request(`api/v1/meetings/${meetingId}`, {
+    method: "PATCH",
+    body: { status: "live" },
     signal,
   });
   const parsed = z.object({ data: meetingSchema }).safeParse(payload);
@@ -304,9 +342,9 @@ export async function endMeeting(
   minutes: string | null,
   signal: AbortSignal,
 ): Promise<LiveMeeting> {
-  const payload = await request(`api/v1/meetings/${meetingId}/end`, {
-    method: "POST",
-    body: minutes !== null ? { minutes } : {},
+  const payload = await request(`api/v1/meetings/${meetingId}`, {
+    method: "PATCH",
+    body: minutes !== null ? { status: "ended", minutes } : { status: "ended" },
     signal,
   });
   const parsed = z.object({ data: meetingSchema }).safeParse(payload);
@@ -320,9 +358,9 @@ export async function cancelMeeting(
   meetingId: number,
   signal: AbortSignal,
 ): Promise<LiveMeeting> {
-  const payload = await request(`api/v1/meetings/${meetingId}/cancel`, {
-    method: "POST",
-    body: {},
+  const payload = await request(`api/v1/meetings/${meetingId}`, {
+    method: "PATCH",
+    body: { status: "cancelled" },
     signal,
   });
   const parsed = z.object({ data: meetingSchema }).safeParse(payload);

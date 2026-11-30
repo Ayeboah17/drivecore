@@ -212,10 +212,29 @@ export async function getCompanyMailSettings(
 ): Promise<CompanyMailSettings> {
   const payload = await read(
     `api/v1/companies/${encodeURIComponent(companyId)}/mail-settings`,
-    z.object({ data: companyMailSettingsSchema }),
+    z.object({ data: companyMailSettingsSchema.nullable() }),
     signal,
   );
-  return payload.data;
+  if (!payload.data) {
+    return {
+      company_id: Number(companyId),
+      provider: "google_workspace",
+      host: "smtp.gmail.com",
+      port: 587,
+      encryption: "tls",
+      username: null,
+      has_password: false,
+      from_name: "",
+      from_address: "",
+      is_enabled: false,
+      last_tested_at: null,
+      last_test_status: null,
+    };
+  }
+  return {
+    ...payload.data,
+    company_id: payload.data.company_id ?? Number(companyId),
+  };
 }
 
 export async function updateCompanyMailSettings(
@@ -247,7 +266,10 @@ export async function updateCompanyMailSettings(
   if (!parsed.success) {
     throw new ApiError(502, "Unexpected mail settings response.");
   }
-  return parsed.data.data;
+  return {
+    ...parsed.data.data,
+    company_id: parsed.data.data.company_id ?? Number(companyId),
+  };
 }
 
 export async function testCompanyMailSettings(
