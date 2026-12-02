@@ -208,8 +208,12 @@ function getSubItems(
       ];
       if (canManageCompanySettings(user, companyId)) {
         items.push({
-          label: "Company Settings & Email",
+          label: "Company Settings",
           href: `${base}/users?tab=settings&${b}`,
+        });
+        items.push({
+          label: "Email & SMTP Setup",
+          href: `${base}/users?tab=settings&section=email&${b}`,
         });
       }
       if (can(user, "branches.manage")) {

@@ -55,6 +55,13 @@ export async function getFinancialReport(
   return res.data;
 }
 
+const fleetReportEnvelopeSchema = z.object({
+  data: z.union([
+    z.array(fleetReportRowSchema),
+    z.object({ rows: z.array(fleetReportRowSchema) }).transform((r) => r.rows),
+  ]),
+});
+
 export async function getFleetReport(
   params: {
     companyId: string;
@@ -70,7 +77,7 @@ export async function getFleetReport(
   if (params.to) query.set("to", params.to);
   const res = await read(
     `api/v1/reports/fleet?${query.toString()}`,
-    z.object({ data: z.array(fleetReportRowSchema) }),
+    fleetReportEnvelopeSchema,
     signal,
   );
   return res.data;

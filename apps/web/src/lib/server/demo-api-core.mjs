@@ -1,6 +1,51 @@
 // Synthetic contract server, loopback only. Not Laravel and never a staging substitute.
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
+
+function isSyntheticEmailAddress(email) {
+  const lower = String(email ?? "").trim().toLowerCase();
+  return /\.(demo|test|invalid|local)$|@(example\.(com|org|net)|drivecore\.demo)$/i.test(
+    lower,
+  );
+}
+
+async function sendSmtpEmail(settings, { to, subject, text, html }) {
+  if (!settings || !settings.host || !settings.from_address) {
+    throw new Error("Save your SMTP host and From email address before sending.");
+  }
+  const nodemailerMod = await import("nodemailer");
+  const nodemailer = nodemailerMod.default ?? nodemailerMod;
+  const secure = settings.encryption === "ssl";
+  const requireTLS = settings.encryption === "tls";
+  const transporter = nodemailer.createTransport({
+    host: settings.host,
+    port: Number(settings.port || 587),
+    secure,
+    requireTLS,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 10_000,
+    ...(settings.username || settings._password
+      ? {
+          auth: {
+            user: settings.username || "",
+            pass: settings._password || "",
+          },
+        }
+      : {}),
+  });
+  const from = settings.from_name
+    ? `"${String(settings.from_name).replace(/"/g, "")}" <${settings.from_address}>`
+    : settings.from_address;
+  const info = await transporter.sendMail({
+    from,
+    to,
+    subject,
+    text,
+    html,
+  });
+  return info?.messageId ?? "sent";
+}
 let sessions = new Map();
 let invitations = new Map();
 let lastInviteToken = "";
@@ -926,8 +971,8 @@ function seedDemo() {
   ]);
 
   workOrders = new Map([
-    [140, { id: 140, company_id: 1, branch_id: 2, vehicle_id: 13, created_by: 9, assigned_to: 5, title: "120,000 km Major Service & Brake Overhaul", description: "Replace front & rear brake pads, engine oil, oil filter, and inspect suspension bushings.", status: "in_progress", priority: "high", due_at: day(3), started_at: iso(-14), completed_at: null, odometer_at_service: 118400, labor_cost_minor: 125000, parts_cost_minor: 185000, total_cost_minor: 310000, notes: "Parts issued from Accra store.", items: [{ id: 1, part_id: 200, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", quantity: 2, unit_cost_minor: 25000, line_total_minor: 50000 }, { id: 2, part_id: 201, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", quantity: 1, unit_cost_minor: 135000, line_total_minor: 135000 }], created_at: iso(-24), updated_at: iso(-6) }],
-    [141, { id: 141, company_id: 1, branch_id: 2, vehicle_id: 10, created_by: 9, assigned_to: 5, title: "30,000 km Routine Oil & Filter Service", description: "Synthetic 5W-30 oil change and multi-point safety inspection.", status: "completed", priority: "normal", due_at: day(-10), started_at: iso(-260), completed_at: iso(-250), odometer_at_service: 27900, labor_cost_minor: 65000, parts_cost_minor: 55000, total_cost_minor: 120000, notes: "Passed road safety test.", items: [], created_at: iso(-270), updated_at: iso(-250) }],
+    [140, { id: 140, company_id: 1, branch_id: 2, vehicle_id: 13, created_by: 9, assigned_to: 5, title: "120,000 km Major Service & Brake Overhaul", description: "Replace front & rear brake pads, engine oil, oil filter, and inspect suspension bushings.", status: "in_progress", priority: "high", due_at: day(3), started_at: iso(-14), completed_at: null, odometer_at_service: 118400, labour_cost_minor: 125000, parts_cost_minor: 185000, total_cost_minor: 310000, notes: "Parts issued from Accra store.", items: [{ id: 1, part_id: 200, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", quantity: 2, unit_cost_minor: 25000, line_total_minor: 50000 }, { id: 2, part_id: 201, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", quantity: 1, unit_cost_minor: 135000, line_total_minor: 135000 }], created_at: iso(-24), updated_at: iso(-6) }],
+    [141, { id: 141, company_id: 1, branch_id: 2, vehicle_id: 10, created_by: 9, assigned_to: 5, title: "30,000 km Routine Oil & Filter Service", description: "Synthetic 5W-30 oil change and multi-point safety inspection.", status: "completed", priority: "normal", due_at: day(-10), started_at: iso(-260), completed_at: iso(-250), odometer_at_service: 27900, labour_cost_minor: 65000, parts_cost_minor: 55000, total_cost_minor: 120000, notes: "Passed road safety test.", items: [], created_at: iso(-270), updated_at: iso(-250) }],
   ]);
 
   incidents = new Map([
@@ -951,9 +996,9 @@ function seedDemo() {
   ]);
 
   parts = new Map([
-    [200, { id: 200, company_id: 1, branch_id: 2, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", category: "Filters", unit: "pcs", quantity_on_hand: 24, reorder_level: 10, unit_cost_minor: 25000, created_at: iso(-300), updated_at: iso(-12) }],
-    [201, { id: 201, company_id: 1, branch_id: 2, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", category: "Brakes", unit: "set", quantity_on_hand: 3, reorder_level: 6, unit_cost_minor: 135000, created_at: iso(-300), updated_at: iso(-12) }],
-    [202, { id: 202, company_id: 1, branch_id: 2, sku: "TYR-AT-265", name: "Michelin LTX All-Terrain 265/65R17", category: "Tyres", unit: "pcs", quantity_on_hand: 8, reorder_level: 4, unit_cost_minor: 215000, created_at: iso(-300), updated_at: iso(-12) }],
+    [200, { id: 200, company_id: 1, branch_id: 2, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", category: "Filters", unit: "pcs", on_hand: 24, min_stock: 10, is_low_stock: false, unit_cost_minor: 25000, created_at: iso(-300), updated_at: iso(-12) }],
+    [201, { id: 201, company_id: 1, branch_id: 2, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", category: "Brakes", unit: "set", on_hand: 3, min_stock: 6, is_low_stock: true, unit_cost_minor: 135000, created_at: iso(-300), updated_at: iso(-12) }],
+    [202, { id: 202, company_id: 1, branch_id: 2, sku: "TYR-AT-265", name: "Michelin LTX All-Terrain 265/65R17", category: "Tyres", unit: "pcs", on_hand: 8, min_stock: 4, is_low_stock: false, unit_cost_minor: 215000, created_at: iso(-300), updated_at: iso(-12) }],
   ]);
 
   suppliers = new Map([
@@ -962,8 +1007,8 @@ function seedDemo() {
   ]);
 
   purchaseOrders = new Map([
-    [220, { id: 220, company_id: 1, branch_id: 2, supplier_id: 210, created_by: 9, approved_by: 4, po_number: "PO-00220", status: "received", expected_at: day(-5), received_at: iso(-120), subtotal_minor: 675000, total_minor: 675000, notes: "Quarterly brake pad & filter restock.", items: [{ id: 1, part_id: 201, sku: "BRK-PAD-004", description: "Heavy-Duty Ceramic Brake Pads", quantity: 5, unit_cost_minor: 135000, line_total_minor: 675000 }], created_at: iso(-200), updated_at: iso(-120) }],
-    [221, { id: 221, company_id: 1, branch_id: 2, supplier_id: 211, created_by: 9, approved_by: null, po_number: "PO-00221", status: "submitted", expected_at: day(7), received_at: null, subtotal_minor: 860000, total_minor: 860000, notes: "4x Michelin tyres for Prado & Hilux fleet.", items: [{ id: 1, part_id: 202, sku: "TYR-AT-265", description: "Michelin LTX All-Terrain 265/65R17", quantity: 4, unit_cost_minor: 215000, line_total_minor: 860000 }], created_at: iso(-30), updated_at: iso(-30) }],
+    [220, { id: 220, company_id: 1, branch_id: 2, supplier_id: 210, created_by: 9, approved_by: 4, po_number: "PO-00220", status: "received", expected_at: day(-5), received_at: iso(-120), subtotal_minor: 675000, total_minor: 675000, notes: "Quarterly brake pad & filter restock.", lines: [{ id: 1, part_id: 201, sku: "BRK-PAD-004", description: "Heavy-Duty Ceramic Brake Pads", quantity: 5, unit_cost_minor: 135000, line_total_minor: 675000 }], created_at: iso(-200), updated_at: iso(-120) }],
+    [221, { id: 221, company_id: 1, branch_id: 2, supplier_id: 211, created_by: 9, approved_by: null, po_number: "PO-00221", status: "submitted", expected_at: day(7), received_at: null, subtotal_minor: 860000, total_minor: 860000, notes: "4x Michelin tyres for Prado & Hilux fleet.", lines: [{ id: 1, part_id: 202, sku: "TYR-AT-265", description: "Michelin LTX All-Terrain 265/65R17", quantity: 4, unit_cost_minor: 215000, line_total_minor: 860000 }], created_at: iso(-30), updated_at: iso(-30) }],
   ]);
 
   purchaseRequisitions = new Map([
@@ -1066,7 +1111,7 @@ function seedDemo() {
 
   approvalRequests = new Map([
     [320, { id: 320, company_id: 1, branch_id: 2, type: "discount", entity_type: "quotation", entity_id: 121, title: "Quotation #121 — 18% corporate loyalty discount", requester_id: 7, requester_name: "Abena Darko (Business Accounts)", approver_id: null, approver_name: null, previous_value: "10% max threshold", requested_value: "18% (GHS 3,330.00)", approved_value: null, reason: "Multi-quarter mining contract renewal", decision_notes: null, status: "pending", decided_at: null, created_at: iso(-20) }],
-    [321, { id: 321, company_id: 1, branch_id: 2, type: "purchase_order", entity_type: "purchase_order", entity_id: 221, title: "PO-00221 — 4x Michelin All-Terrain Tyres", requester_id: 9, requester_name: "Kwabena Owusu (Maintenance Mgr)", approver_id: null, approver_name: null, previous_value: "Threshold GHS 5,000.00", requested_value: "GHS 8,600.00", approved_value: null, reason: "Mandatory tyre replacement before rainy-season deployments", decision_notes: null, status: "pending", decided_at: null, created_at: iso(-16) }],
+    [321, { id: 321, company_id: 1, branch_id: 2, type: "purchase", entity_type: "purchase_order", entity_id: 221, title: "PO-00221 — 4x Michelin All-Terrain Tyres", requester_id: 9, requester_name: "Kwabena Owusu (Maintenance Mgr)", approver_id: null, approver_name: null, previous_value: "Threshold GHS 5,000.00", requested_value: "GHS 8,600.00", approved_value: null, reason: "Mandatory tyre replacement before rainy-season deployments", decision_notes: null, status: "pending", decided_at: null, created_at: iso(-16) }],
   ]);
 
   documents = new Map([
@@ -2394,6 +2439,29 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         created_at: new Date().toISOString(),
       };
       invitations.set(id, rec);
+      const mailCfg = companyMailSettings.get(companyId);
+      if (mailCfg?.is_enabled && !isSyntheticEmailAddress(email)) {
+        const origin =
+          process.env.DRIVECORE_APP_ORIGIN || "http://localhost:3000";
+        const inviteUrl = `${origin.replace(/\/+$/, "")}/accept-invite?token=${encodeURIComponent(raw)}`;
+        const companyName = companies.get(companyId)?.name ?? "DriveCore ERP";
+        try {
+          await sendSmtpEmail(mailCfg, {
+            to: email,
+            subject: `You are invited to ${companyName} on DriveCore ERP`,
+            text: `Hello,\n\n${user.name} invited you to join ${companyName} on DriveCore ERP as ${roleName}.\n\nAccept your invitation (expires in 72 hours):\n${inviteUrl}\n`,
+            html: `<p>Hello,</p><p><strong>${user.name}</strong> invited you to join <strong>${companyName}</strong> on DriveCore ERP as <strong>${roleName}</strong>.</p><p><a href="${inviteUrl}">Accept invitation</a> (expires in 72 hours).</p>`,
+          });
+        } catch (err) {
+          invitations.delete(id);
+          fail(422, {
+            mail: [
+              `SMTP delivery failed: ${err instanceof Error ? err.message : "Check your SMTP host, port, encryption, and App Password."}`,
+            ],
+          });
+          return;
+        }
+      }
       completedWrites++;
       json(201, { data: decorateInv(rec) });
       return;
@@ -2412,6 +2480,29 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       lastInviteToken = raw;
       rec.token_hash = createHash("sha256").update(raw).digest("hex");
       rec.expires_at = new Date(Date.now() + 72 * 3_600_000).toISOString();
+      const mailCfg = companyMailSettings.get(rec.company_id);
+      if (mailCfg?.is_enabled && !isSyntheticEmailAddress(rec.email)) {
+        const origin =
+          process.env.DRIVECORE_APP_ORIGIN || "http://localhost:3000";
+        const inviteUrl = `${origin.replace(/\/+$/, "")}/accept-invite?token=${encodeURIComponent(raw)}`;
+        const companyName =
+          companies.get(rec.company_id)?.name ?? "DriveCore ERP";
+        try {
+          await sendSmtpEmail(mailCfg, {
+            to: rec.email,
+            subject: `Reminder: Your invitation to ${companyName} on DriveCore ERP`,
+            text: `Hello,\n\nYour invitation to join ${companyName} on DriveCore ERP has been resent.\n\nAccept your invitation (expires in 72 hours):\n${inviteUrl}\n`,
+            html: `<p>Hello,</p><p>Your invitation to join <strong>${companyName}</strong> on DriveCore ERP has been resent.</p><p><a href="${inviteUrl}">Accept invitation</a> (expires in 72 hours).</p>`,
+          });
+        } catch (err) {
+          fail(422, {
+            mail: [
+              `SMTP delivery failed: ${err instanceof Error ? err.message : "Check your SMTP host, port, encryption, and App Password."}`,
+            ],
+          });
+          return;
+        }
+      }
       completedWrites++;
       json(200, { data: decorateInv(rec) });
       return;
@@ -2784,6 +2875,28 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         return;
       }
       const testedAt = new Date().toISOString();
+      if (!isSyntheticEmailAddress(toEmail)) {
+        try {
+          await sendSmtpEmail(existing, {
+            to: toEmail,
+            subject: "DriveCore ERP — Email Configuration Test",
+            text: `Your DriveCore SMTP configuration (${existing.host}:${existing.port}) is working properly.`,
+            html: `<p>Your <strong>DriveCore ERP</strong> SMTP configuration (<code>${existing.host}:${existing.port}</code>) is working properly.</p>`,
+          });
+        } catch (err) {
+          companyMailSettings.set(companyId, {
+            ...existing,
+            last_tested_at: testedAt,
+            last_test_status: "failed",
+          });
+          fail(422, {
+            mail: [
+              `SMTP delivery failed: ${err instanceof Error ? err.message : "Check hostname, port, TLS mode, and App Password."}`,
+            ],
+          });
+          return;
+        }
+      }
       const updated = {
         ...existing,
         last_tested_at: testedAt,
@@ -2794,7 +2907,9 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       json(200, {
         data: {
           ok: true,
-          message: `Test invitation email queued to ${toEmail} via ${updated.host}:${updated.port}.`,
+          message: isSyntheticEmailAddress(toEmail)
+            ? `Test invitation email queued to ${toEmail} via ${updated.host}:${updated.port}.`
+            : `Test email delivered to ${toEmail} via ${updated.host}:${updated.port}.`,
           tested_at: testedAt,
         },
       });
@@ -3477,9 +3592,9 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return;
   }
 
-  const creditAccMatch = url.pathname.match(
-    /^\/api\/v1\/credit\/accounts(?:\/(\d+))?$/,
-  );
+  const creditAccMatch =
+    url.pathname.match(/^\/api\/v1\/credit\/accounts(?:\/(\d+))?$/) ??
+    url.pathname.match(/^\/api\/v1\/customers\/(\d+)\/credit$/);
   if (creditAccMatch) {
     const cid = creditAccMatch[1] ? Number(creditAccMatch[1]) : null;
     if (!user.is_platform_admin && !user.permissions.includes("invoices.view")) {
@@ -3569,7 +3684,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
   }
 
   const collMatch = url.pathname.match(
-    /^\/api\/v1\/credit\/collections(?:\/(\d+))?$/,
+    /^\/api\/v1\/(?:credit\/collections|collection-notes)(?:\/(\d+))?$/,
   );
   if (collMatch) {
     const nid = collMatch[1] ? Number(collMatch[1]) : null;
@@ -3835,7 +3950,11 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return jeId;
   };
 
-  if (url.pathname === "/api/v1/ap/ageing" && req.method === "GET") {
+  if (
+    (url.pathname === "/api/v1/ap/ageing" ||
+      url.pathname === "/api/v1/ap/invoices/ageing") &&
+    req.method === "GET"
+  ) {
     if (!hasFinanceView) {
       fail(403);
       return;
@@ -5074,7 +5193,11 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     }
   }
 
-  if (url.pathname === "/api/v1/inspections" && req.method === "GET") {
+  if (
+    (url.pathname === "/api/v1/inspections" ||
+      url.pathname === "/api/v1/vehicle-inspections") &&
+    req.method === "GET"
+  ) {
     const companyId = Number(url.searchParams.get("company_id"));
     const rentalId = url.searchParams.get("rental_id")
       ? Number(url.searchParams.get("rental_id"))
@@ -6782,7 +6905,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return {
       ...po,
       supplier_name: sup?.name ?? null,
-      lines: po.lines.map((l) => {
+      lines: (po.lines ?? po.items ?? []).map((l) => {
         const p = parts.get(l.part_id);
         return { ...l, part_sku: p?.sku ?? null, part_name: p?.name ?? null };
       }),

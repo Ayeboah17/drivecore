@@ -3,6 +3,7 @@ import { ApiError, read, request } from "@/lib/api/client";
 import {
   arAgeingSummarySchema,
   expenseRecordSchema,
+  glAccountSchema,
   glTrialBalanceSchema,
   invoiceSchema,
   journalEntrySchema,
@@ -356,18 +357,34 @@ export async function createExpense(
   return parsed.data.data;
 }
 
+const glAccountsEnvelopeSchema = z.union([
+  z.object({ data: glTrialBalanceSchema }).transform((r) => r.data),
+  z
+    .object({
+      data: z.array(glAccountSchema),
+      total_debits_minor: z.coerce.number().int().nonnegative(),
+      total_credits_minor: z.coerce.number().int().nonnegative(),
+      is_balanced: z.boolean(),
+    })
+    .transform((r) => ({
+      accounts: r.data,
+      total_debits_minor: r.total_debits_minor,
+      total_credits_minor: r.total_credits_minor,
+      is_balanced: r.is_balanced,
+    })),
+]);
+
 export async function getGlAccounts(
   params: { companyId: string; branchId?: string },
   signal: AbortSignal,
 ): Promise<GlTrialBalance> {
   const query = new URLSearchParams({ company_id: params.companyId });
   if (params.branchId) query.set("branch_id", params.branchId);
-  const response = await read(
+  return read(
     `api/v1/gl/accounts?${query.toString()}`,
-    z.object({ data: glTrialBalanceSchema }),
+    glAccountsEnvelopeSchema,
     signal,
   );
-  return response.data;
 }
 
 export async function listJournalEntries(

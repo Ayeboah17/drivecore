@@ -6,6 +6,7 @@ import {
   complianceExpiryRowSchema,
   complianceSummarySchema,
   creditAccountSchema,
+  customerSchema,
   customerStatementSchema,
   pageSchema,
   type ApprovalRequest,
@@ -33,7 +34,47 @@ export async function listCreditAccounts(
     return { supported: true, items: payload.data };
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
-      return { supported: false, items: [] };
+      // Fallback to Laravel PR #13–#14 customers directory with credit fields
+      const custSp = new URLSearchParams({
+        company_id: params.companyId,
+        include_stats: "1",
+      });
+      if (params.branchId) custSp.set("branch_id", params.branchId);
+      if (params.q?.trim()) custSp.set("q", params.q.trim().slice(0, 100));
+      const custPage = await read(
+        `api/v1/customers?${custSp.toString()}`,
+        pageSchema(customerSchema),
+        signal,
+      );
+      const mapped: CreditAccount[] = custPage.data
+        .map((c) => {
+          const limit = c.credit_limit_minor ?? null;
+          const openAr = c.stats?.open_ar_minor ?? 0;
+          const onHold = Boolean(
+            (c as unknown as Record<string, unknown>).is_on_credit_hold,
+          );
+          const holdReason =
+            ((c as unknown as Record<string, unknown>).credit_hold_reason as
+              | string
+              | null
+              | undefined) ?? null;
+          return {
+            customer_id: c.id,
+            company_id: c.company_id,
+            branch_id: c.branch_id,
+            customer_name: c.name,
+            customer_type: c.type,
+            tin: c.tin ?? null,
+            credit_limit_minor: limit,
+            payment_terms_days: c.payment_terms_days ?? 30,
+            is_on_credit_hold: onHold,
+            credit_hold_reason: holdReason,
+            open_ar_minor: openAr,
+            overdue_minor: 0,
+          };
+        })
+        .filter((row) => !params.holdOnly || row.is_on_credit_hold);
+      return { supported: true, items: mapped };
     }
     throw err;
   }
@@ -49,12 +90,30 @@ export async function updateCreditAccount(
   },
   signal?: AbortSignal,
 ): Promise<CreditAccount> {
-  const payload = await request(`api/v1/credit/accounts/${customerId}`, {
+  const payload = await request(`api/v1/customers/${customerId}/credit`, {
     method: "PATCH",
     body,
     signal,
   });
-  return z.object({ data: creditAccountSchema }).parse(payload).data;
+  const parsed = z.object({ data: creditAccountSchema }).safeParse(payload);
+  if (parsed.success) return parsed.data.data;
+  // Laravel CreditController::update returns RecordResource(Customer)
+  const cust = z.object({ data: customerSchema }).parse(payload).data;
+  const limit = cust.credit_limit_minor ?? body.credit_limit_minor ?? null;
+  return {
+    customer_id: cust.id,
+    company_id: cust.company_id,
+    branch_id: cust.branch_id,
+    customer_name: cust.name,
+    customer_type: cust.type,
+    tin: cust.tin ?? null,
+    credit_limit_minor: limit,
+    payment_terms_days: cust.payment_terms_days ?? body.payment_terms_days ?? 30,
+    is_on_credit_hold: Boolean(body.is_on_credit_hold),
+    credit_hold_reason: body.credit_hold_reason ?? null,
+    open_ar_minor: cust.stats?.open_ar_minor ?? 0,
+    overdue_minor: 0,
+  };
 }
 
 export async function listCollectionNotes(
@@ -67,7 +126,7 @@ export async function listCollectionNotes(
   if (params.status) sp.set("status", params.status);
   try {
     const payload = await read(
-      `api/v1/credit/collections?${sp.toString()}`,
+      `api/v1/collection-notes?${sp.toString()}`,
       pageSchema(collectionNoteSchema),
       signal,
     );
@@ -84,7 +143,7 @@ export async function createCollectionNote(
   body: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<CollectionNote> {
-  const payload = await request("api/v1/credit/collections", {
+  const payload = await request("api/v1/collection-notes", {
     method: "POST",
     body,
     signal,
@@ -97,7 +156,7 @@ export async function updateCollectionNote(
   body: { status: string; notes?: string },
   signal?: AbortSignal,
 ): Promise<CollectionNote> {
-  const payload = await request(`api/v1/credit/collections/${id}`, {
+  const payload = await request(`api/v1/collection-notes/${id}`, {
     method: "PATCH",
     body,
     signal,
@@ -171,11 +230,32 @@ export async function decideApprovalRequest(
   return z.object({ data: approvalRequestSchema }).parse(payload).data;
 }
 
-const complianceResponseSchema = pageSchema(complianceExpiryRowSchema).extend({
-  meta: pageSchema(complianceExpiryRowSchema).shape.meta.extend({
-    summary: complianceSummarySchema.optional(),
-  }),
-});
+const complianceResponseSchema = z.union([
+  z
+    .object({
+      data: z.object({
+        buckets: complianceSummarySchema,
+        rows: z.array(complianceExpiryRowSchema),
+      }),
+    })
+    .transform((r) => ({
+      items: r.data.rows,
+      summary: r.data.buckets,
+    })),
+  z
+    .object({
+      data: z.array(complianceExpiryRowSchema),
+      meta: z
+        .object({
+          summary: complianceSummarySchema.optional(),
+        })
+        .optional(),
+    })
+    .transform((r) => ({
+      items: r.data,
+      summary: r.meta?.summary ?? null,
+    })),
+]);
 
 export async function listComplianceExpiries(
   params: { companyId: string; branchId?: string; bucket?: string; category?: string },
@@ -197,8 +277,8 @@ export async function listComplianceExpiries(
     );
     return {
       supported: true,
-      items: payload.data,
-      summary: payload.meta.summary ?? null,
+      items: payload.items,
+      summary: payload.summary,
     };
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {

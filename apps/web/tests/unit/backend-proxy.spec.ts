@@ -1011,3 +1011,35 @@ test("M16.5.6 WebRTC signaling, user deletion, role permissions, and mail settin
     expect(res.status).toBe(200);
   }
 });
+
+test("M16.5.7 Laravel PR #13–#14 aligned routes (ap/invoices/ageing, collection-notes, customers/{id}/credit, vehicle-inspections, bank-transactions) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/ap/invoices/ageing"],
+    ["GET", "api/v1/collection-notes"],
+    ["GET", "api/v1/collection-notes?company_id=1&status=bogus"],
+    ["GET", "api/v1/vehicle-inspections"],
+    ["GET", "api/v1/bank-transactions"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["GET", "api/v1/ap/invoices/ageing?company_id=1"],
+    ["GET", "api/v1/collection-notes?company_id=1&status=open&note_type=promise_to_pay"],
+    ["POST", "api/v1/collection-notes"],
+    ["PATCH", "api/v1/collection-notes/5"],
+    ["PATCH", "api/v1/customers/10/credit"],
+    ["GET", "api/v1/vehicle-inspections?company_id=1&vehicle_id=10"],
+    ["GET", "api/v1/bank-transactions?company_id=1&bank_account_id=2"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});

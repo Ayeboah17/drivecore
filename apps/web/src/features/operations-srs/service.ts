@@ -83,7 +83,7 @@ export async function listInspections(
   if (params.vehicleId) sp.set("vehicle_id", String(params.vehicleId));
   try {
     const payload = await read(
-      `api/v1/inspections?${sp.toString()}`,
+      `api/v1/vehicle-inspections?${sp.toString()}`,
       pageSchema(vehicleInspectionSchema),
       signal,
     );

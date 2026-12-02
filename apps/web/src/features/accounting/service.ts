@@ -86,9 +86,12 @@ export async function getApAgeing(
 ): Promise<ApAgeing> {
   const qs = new URLSearchParams({ company_id: params.companyId });
   if (params.branchId) qs.set("branch_id", params.branchId);
-  const payload = await apiRequest(`/api/v1/ap/ageing?${qs.toString()}`, {
-    signal,
-  });
+  const payload = await apiRequest(
+    `/api/v1/ap/invoices/ageing?${qs.toString()}`,
+    {
+      signal,
+    },
+  );
   return unwrap(apAgeingSchema, payload);
 }
 

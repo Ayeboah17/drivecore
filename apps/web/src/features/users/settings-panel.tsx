@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Percent, Save } from "lucide-react";
+import {
+  Gauge,
+  Mail,
+  Percent,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import {
@@ -30,18 +38,65 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApprovalThresholdsCard } from "@/features/srs-parity/approval-thresholds-card";
 import { EmailSettingsCard } from "@/features/users/email-settings-card";
 
-function SettingsForm({
+type SettingsSection =
+  | "financial"
+  | "operations"
+  | "security"
+  | "approvals"
+  | "email";
+
+const SETTINGS_SECTIONS: {
+  id: SettingsSection;
+  label: string;
+  description: string;
+  icon: typeof Percent;
+}[] = [
+  {
+    id: "financial",
+    label: "Financial & Tax",
+    description: "VAT rate and quotation discount threshold",
+    icon: Percent,
+  },
+  {
+    id: "operations",
+    label: "Units & Operations",
+    description: "Display units and inspection photo rules",
+    icon: Gauge,
+  },
+  {
+    id: "security",
+    label: "Security & 2FA",
+    description: "Two-factor policy for privileged roles",
+    icon: ShieldCheck,
+  },
+  {
+    id: "approvals",
+    label: "Approval Thresholds",
+    description: "7-type commercial and finance approval limits",
+    icon: SlidersHorizontal,
+  },
+  {
+    id: "email",
+    label: "Email & SMTP",
+    description: "Outgoing mail server for invitations and alerts",
+    icon: Mail,
+  },
+];
+
+function SettingsCoreForm({
+  section,
   initial,
   currency,
   canEdit,
   notice,
   onSaved,
 }: {
+  section: "financial" | "operations" | "security";
   initial: CompanySettings;
   currency: string;
   canEdit: boolean;
   notice: string;
-  onSaved: () => void;
+  onSaved: (msg: string) => void;
 }) {
   const scope = useLiveContext();
   const session = useSession();
@@ -124,7 +179,13 @@ function SettingsForm({
         },
         controller.current.signal,
       );
-      onSaved();
+      const label =
+        section === "financial"
+          ? "Financial & tax settings updated."
+          : section === "operations"
+            ? "Units & operational settings updated."
+            : "Security & 2FA policy updated.";
+      onSaved(label);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) {
         session.expire();
@@ -145,152 +206,179 @@ function SettingsForm({
       }}
       className="dc-shadow-card max-w-2xl space-y-5 rounded-2xl border border-border/80 bg-surface p-card"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
-        <div className="space-y-1">
-          <h2 className="flex items-center gap-2 text-section-heading">
-            <Percent className="size-4 text-link" aria-hidden="true" />
-            Financial &amp; quotation settings
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Applied to new quotations and invoices for {scope.company?.name} (
-            {currency}). Existing quotations keep their snapshotted rates.
-          </p>
-        </div>
-      </div>
+      {section === "financial" ? (
+        <>
+          <div className="space-y-1 border-b border-border/70 pb-4">
+            <h2 className="flex items-center gap-2 text-section-heading">
+              <Percent className="size-4 text-link" aria-hidden="true" />
+              Financial &amp; Tax Settings
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Applied to new quotations and invoices for {scope.company?.name} (
+              {currency}). Existing quotations keep their snapshotted rates.
+            </p>
+          </div>
 
-      <fieldset disabled={!canEdit || busy} className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <label htmlFor={`${formId}-vat`} className="text-sm font-medium">
-            VAT rate (%)
-          </label>
-          <Input
-            id={`${formId}-vat`}
-            type="number"
-            min="0"
-            max="100"
-            step="0.5"
-            value={vat}
-            onChange={(e) => setVat(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Applied after discount on new quotations.
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <label
-            htmlFor={`${formId}-threshold`}
-            className="text-sm font-medium"
+          <fieldset
+            disabled={!canEdit || busy}
+            className="grid gap-4 sm:grid-cols-2"
           >
-            Discount approval threshold (%)
-          </label>
-          <Input
-            id={`${formId}-threshold`}
-            type="number"
-            min="0"
-            max="100"
-            step="0.5"
-            value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Discounts strictly above this percentage require Finance or Admin
-            approval.
-          </p>
-        </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-vat`} className="text-sm font-medium">
+                VAT rate (%)
+              </label>
+              <Input
+                id={`${formId}-vat`}
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={vat}
+                onChange={(e) => setVat(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Applied after discount on new quotations.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${formId}-threshold`}
+                className="text-sm font-medium"
+              >
+                Discount approval threshold (%)
+              </label>
+              <Input
+                id={`${formId}-threshold`}
+                type="number"
+                min="0"
+                max="100"
+                step="0.5"
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Discounts strictly above this percentage require Finance or
+                Admin approval.
+              </p>
+            </div>
+          </fieldset>
+        </>
+      ) : section === "operations" ? (
+        <>
+          <div className="space-y-1 border-b border-border/70 pb-4">
+            <h2 className="flex items-center gap-2 text-section-heading">
+              <Gauge className="size-4 text-link" aria-hidden="true" />
+              Units &amp; Operational Policies
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Records are stored canonically in metric (km, L, kg) and converted
+              instantly in your browser.
+            </p>
+          </div>
 
-        <div className="sm:col-span-2 border-t pt-4">
-          <h3 className="text-sm font-semibold">
-            Measurement units (client-side display conversion)
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Records are stored canonically in metric (km, L, kg) and converted
-            instantly in your browser.
-          </p>
-        </div>
+          <fieldset
+            disabled={!canEdit || busy}
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium">
+                Fuel efficiency unit
+              </span>
+              <DriveCoreSelect
+                ariaLabel="Fuel efficiency unit"
+                value={fuelUnit}
+                onValueChange={(v) => setFuelUnit(v as FuelEfficiencyUnit)}
+                options={[
+                  { value: "l_per_100km", label: "L/100km (default)" },
+                  { value: "km_per_l", label: "km/L" },
+                  { value: "mpg_us", label: "MPG (US)" },
+                  { value: "mpg_uk", label: "MPG (UK)" },
+                ]}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium">Distance unit</span>
+              <DriveCoreSelect
+                ariaLabel="Distance unit"
+                value={distUnit}
+                onValueChange={(v) => setDistUnit(v as DistanceUnit)}
+                options={[
+                  { value: "km", label: "Kilometres (km)" },
+                  { value: "mi", label: "Miles (mi)" },
+                ]}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium">
+                Fuel volume unit
+              </span>
+              <DriveCoreSelect
+                ariaLabel="Fuel volume unit"
+                value={volUnit}
+                onValueChange={(v) => setVolUnit(v as VolumeUnit)}
+                options={[
+                  { value: "l", label: "Litres (L)" },
+                  { value: "gal_us", label: "US Gallons (gal)" },
+                ]}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium">Weight unit</span>
+              <DriveCoreSelect
+                ariaLabel="Weight unit"
+                value={weightUnit}
+                onValueChange={(v) => setWeightUnit(v as WeightUnit)}
+                options={[
+                  { value: "kg", label: "Kilograms (kg)" },
+                  { value: "lb", label: "Pounds (lb)" },
+                ]}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Fuel efficiency unit</span>
-          <DriveCoreSelect
-            ariaLabel="Fuel efficiency unit"
-            value={fuelUnit}
-            onValueChange={(v) => setFuelUnit(v as FuelEfficiencyUnit)}
-            options={[
-              { value: "l_per_100km", label: "L/100km (default)" },
-              { value: "km_per_l", label: "km/L" },
-              { value: "mpg_us", label: "MPG (US)" },
-              { value: "mpg_uk", label: "MPG (UK)" },
-            ]}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Distance unit</span>
-          <DriveCoreSelect
-            ariaLabel="Distance unit"
-            value={distUnit}
-            onValueChange={(v) => setDistUnit(v as DistanceUnit)}
-            options={[
-              { value: "km", label: "Kilometres (km)" },
-              { value: "mi", label: "Miles (mi)" },
-            ]}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Fuel volume unit</span>
-          <DriveCoreSelect
-            ariaLabel="Fuel volume unit"
-            value={volUnit}
-            onValueChange={(v) => setVolUnit(v as VolumeUnit)}
-            options={[
-              { value: "l", label: "Litres (L)" },
-              { value: "gal_us", label: "US Gallons (gal)" },
-            ]}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <span className="block text-sm font-medium">Weight unit</span>
-          <DriveCoreSelect
-            ariaLabel="Weight unit"
-            value={weightUnit}
-            onValueChange={(v) => setWeightUnit(v as WeightUnit)}
-            options={[
-              { value: "kg", label: "Kilograms (kg)" },
-              { value: "lb", label: "Pounds (lb)" },
-            ]}
-          />
-        </div>
+            <label className="flex items-center gap-2.5 rounded-xl border bg-muted/20 p-3 text-xs text-foreground sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={requirePhotos}
+                onChange={(e) => setRequirePhotos(e.target.checked)}
+                className="size-3.5 rounded border"
+              />
+              Require inspection photos before completing handover/return
+            </label>
+          </fieldset>
+        </>
+      ) : (
+        <>
+          <div className="space-y-1 border-b border-border/70 pb-4">
+            <h2 className="flex items-center gap-2 text-section-heading">
+              <ShieldCheck className="size-4 text-link" aria-hidden="true" />
+              Security &amp; Two-Factor Policy (SRS §25)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Enforce strong multi-factor authentication for executive,
+              financial, and administrative accounts.
+            </p>
+          </div>
 
-        <label className="sm:col-span-2 flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={requirePhotos}
-            onChange={(e) => setRequirePhotos(e.target.checked)}
-            className="size-3.5 rounded border"
-          />
-          Require inspection photos before completing handover/return
-        </label>
-
-        <div className="sm:col-span-2 border-t pt-4 space-y-2">
-          <h3 className="text-sm font-semibold">
-            Security &amp; two-factor policy (SRS §25)
-          </h3>
-          <label className="flex items-start gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={require2fa}
-              onChange={(e) => setRequire2fa(e.target.checked)}
-              className="mt-0.5 size-3.5 rounded border"
-            />
-            <span>
-              <strong className="text-foreground">
-                Require TOTP 2FA for privileged roles
-              </strong>{" "}
-              (CEO, General Manager, Finance Manager, Credit Control Manager,
-              System Administrator). Unenrolled privileged users are prompted to
-              configure 2FA on /account before accessing workspaces.
-            </span>
-          </label>
-        </div>
-      </fieldset>
+          <fieldset disabled={!canEdit || busy} className="space-y-3">
+            <label className="flex items-start gap-2.5 rounded-xl border bg-muted/20 p-3.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={require2fa}
+                onChange={(e) => setRequire2fa(e.target.checked)}
+                className="mt-0.5 size-3.5 rounded border"
+              />
+              <span>
+                <strong className="text-foreground">
+                  Require TOTP 2FA for privileged roles
+                </strong>{" "}
+                (CEO, General Manager, Finance Manager, Credit Control Manager,
+                System Administrator). Unenrolled privileged users are prompted
+                to configure 2FA on /account before accessing workspaces.
+              </span>
+            </label>
+          </fieldset>
+        </>
+      )}
 
       {notice ? (
         <p
@@ -335,9 +423,28 @@ function SettingsForm({
 export function FinancialSettingsPanel() {
   const scope = useLiveContext();
   const { user } = useSession();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const client = useQueryClient();
   const [notice, setNotice] = useState("");
   const canEdit = !!user && canManageCompanySettings(user, scope.companyId);
+
+  const rawSection = searchParams.get("section") as SettingsSection | null;
+  const activeSection: SettingsSection = SETTINGS_SECTIONS.some(
+    (s) => s.id === rawSection,
+  )
+    ? (rawSection as SettingsSection)
+    : "financial";
+
+  function selectSection(next: SettingsSection) {
+    setNotice("");
+    const sp = new URLSearchParams(searchParams.toString());
+    sp.set("tab", "settings");
+    sp.set("section", next);
+    router.replace(`/companies/${scope.companyId}/users?${sp.toString()}`, {
+      scroll: false,
+    });
+  }
 
   const query = useQuery({
     queryKey: [...scope.key, "company-settings"],
@@ -347,8 +454,8 @@ export function FinancialSettingsPanel() {
 
   if (query.isPending) {
     return (
-      <div role="status" className="max-w-2xl space-y-3">
-        <Skeleton className="h-48 w-full rounded-2xl" />
+      <div role="status" className="max-w-3xl space-y-3">
+        <Skeleton className="h-56 w-full rounded-2xl" />
       </div>
     );
   }
@@ -356,7 +463,7 @@ export function FinancialSettingsPanel() {
   if (query.error || !query.data) {
     return (
       <StatePanel
-        title="Financial settings unavailable"
+        title="Company settings unavailable"
         onRetry={() => {
           void query.refetch();
         }}
@@ -366,26 +473,73 @@ export function FinancialSettingsPanel() {
     );
   }
 
+  const formKey = `${activeSection}:${query.data.company_id}:${query.data.vat_rate_pct}:${query.data.discount_approval_threshold_pct}:${query.data.fuel_efficiency_unit}:${query.data.distance_unit}:${query.data.volume_unit}:${query.data.weight_unit}:${query.data.require_inspection_photos}:${query.data.require_2fa_for_privileged}`;
+
   return (
-    <div className="space-y-6">
-      <SettingsForm
-        key={`${query.data.company_id}:${query.data.vat_rate_pct}:${query.data.discount_approval_threshold_pct}:${query.data.fuel_efficiency_unit}:${query.data.distance_unit}:${query.data.volume_unit}:${query.data.weight_unit}:${query.data.require_inspection_photos}:${query.data.require_2fa_for_privileged}`}
-        initial={query.data}
-        currency={query.data.currency || scope.company?.currency || "ZMW"}
-        canEdit={canEdit}
-        notice={notice}
-        onSaved={() => {
-          setNotice("Financial settings updated.");
-          void client.invalidateQueries({
-            queryKey: [...scope.key, "company-settings"],
-          });
-          void client.invalidateQueries({
-            queryKey: ["live", "company-settings", scope.companyId],
-          });
-        }}
-      />
-      <ApprovalThresholdsCard canEdit={canEdit} />
-      <EmailSettingsCard canEdit={canEdit} />
+    <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
+      {/* Section Navigation Rail */}
+      <nav
+        aria-label="Company settings sections"
+        className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+      >
+        {SETTINGS_SECTIONS.map((item) => {
+          const Icon = item.icon;
+          const selected = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={selected ? "page" : undefined}
+              onClick={() => selectSection(item.id)}
+              className={`flex shrink-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                selected
+                  ? "border-primary/30 bg-surface text-foreground shadow-xs"
+                  : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              }`}
+            >
+              <Icon
+                className={`mt-0.5 size-4 shrink-0 ${
+                  selected ? "text-primary" : "text-muted-foreground"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold">{item.label}</span>
+                <span className="hidden text-[11px] text-muted-foreground lg:block">
+                  {item.description}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Active Settings Section Panel */}
+      <div className="min-w-0">
+        {activeSection === "approvals" ? (
+          <ApprovalThresholdsCard canEdit={canEdit} />
+        ) : activeSection === "email" ? (
+          <EmailSettingsCard canEdit={canEdit} />
+        ) : (
+          <SettingsCoreForm
+            key={formKey}
+            section={activeSection}
+            initial={query.data}
+            currency={query.data.currency || scope.company?.currency || "GHS"}
+            canEdit={canEdit}
+            notice={notice}
+            onSaved={(msg) => {
+              setNotice(msg);
+              void client.invalidateQueries({
+                queryKey: [...scope.key, "company-settings"],
+              });
+              void client.invalidateQueries({
+                queryKey: ["live", "company-settings", scope.companyId],
+              });
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -278,13 +278,6 @@ export function LoginForm() {
             </Button>
           </form>
         )}
-        <Link
-          href="/demo/erp"
-          prefetch={false}
-          className="block text-sm font-medium text-link hover:text-link-hover hover:underline"
-        >
-          Explore the full ERP demo
-        </Link>
           </section>
         </ViewFadeIn>
       </main>

@@ -117,8 +117,12 @@ test.describe("Milestone 16.5.6 — Native WebRTC, User Deletion, Role Editor, E
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // 3. Configure Email / SMTP settings with provider setup guide & test email
+    // 3. Configure Email / SMTP settings inside sectioned Settings rail & send test email
     await page.goto("/companies/1/users?tab=settings&branch=all");
+    await page
+      .getByRole("navigation", { name: "Company settings sections" })
+      .getByRole("button", { name: /Email & SMTP/i })
+      .click();
     await expect(
       page.getByRole("heading", { name: /Email & Invitations \(SMTP Setup\)/i }),
     ).toBeVisible();

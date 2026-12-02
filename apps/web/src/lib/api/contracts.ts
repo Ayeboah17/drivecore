@@ -987,7 +987,7 @@ export const fleetReportRowSchema = z.object({
 
 export const auditEventSchema = z.object({
   id: numericId,
-  company_id: numericId,
+  company_id: numericId.optional().default(1),
   actor_name: z.string().nullable().optional().default(null),
   action: z.string(),
   entity_type: z.string().nullable().optional().default(null),
@@ -1155,29 +1155,39 @@ export function formatMoneyMinor(minor: number, currency?: string): string {
 export function pageSchema<T extends z.ZodType>(record: T) {
   return z.object({
     data: z.array(record),
-    meta: z.object({
-      current_page: id,
-      last_page: id,
-      per_page: id,
-      total: z.number().int().nonnegative(),
-    }),
+    meta: z
+      .object({
+        current_page: id,
+        last_page: id,
+        per_page: id,
+        total: z.number().int().nonnegative(),
+      })
+      .optional(),
+    current_page: id.optional(),
+    last_page: id.optional(),
+    per_page: id.optional(),
+    total: z.number().int().nonnegative().optional(),
   });
 }
 export function normalizePage<T>(page: {
   data: T[];
-  meta: {
+  meta?: {
     current_page: number;
     last_page: number;
     per_page: number;
     total: number;
   };
+  current_page?: number;
+  last_page?: number;
+  per_page?: number;
+  total?: number;
 }) {
   return {
     items: page.data,
-    page: page.meta.current_page,
-    lastPage: page.meta.last_page,
-    pageSize: page.meta.per_page,
-    total: page.meta.total,
+    page: page.meta?.current_page ?? page.current_page ?? 1,
+    lastPage: page.meta?.last_page ?? page.last_page ?? 1,
+    pageSize: page.meta?.per_page ?? page.per_page ?? 25,
+    total: page.meta?.total ?? page.total ?? page.data.length,
   };
 }
 export const customerSummarySchema = z.object({
@@ -1361,7 +1371,7 @@ export const vehicleInspectionSchema = z.object({
 });
 export type VehicleInspection = z.infer<typeof vehicleInspectionSchema>;
 
-export const maintenanceScheduleSchema = z.object({
+const rawMaintenanceScheduleSchema = z.object({
   id: numericId,
   company_id: numericId,
   branch_id: numericId,
@@ -1376,9 +1386,40 @@ export const maintenanceScheduleSchema = z.object({
   last_service_at: z.string().nullable().optional().default(null),
   next_due_odometer: nonNegInt.nullable().optional().default(null),
   next_due_at: z.string().nullable().optional().default(null),
-  status: z.enum(["ok", "due_soon", "overdue"]),
+  status: z.enum(["ok", "scheduled", "due_soon", "overdue", "inactive"]).optional(),
+  due_status: z.enum(["ok", "scheduled", "due_soon", "overdue", "inactive"]).optional(),
   is_active: z.boolean().optional().default(true),
 });
+
+export const maintenanceScheduleSchema = rawMaintenanceScheduleSchema.transform(
+  (raw) => {
+    const rawStatus = raw.status ?? raw.due_status ?? "ok";
+    const normalizedStatus: "ok" | "due_soon" | "overdue" =
+      rawStatus === "overdue"
+        ? "overdue"
+        : rawStatus === "due_soon"
+          ? "due_soon"
+          : "ok";
+    return {
+      id: raw.id,
+      company_id: raw.company_id,
+      branch_id: raw.branch_id,
+      vehicle_id: raw.vehicle_id,
+      vehicle_registration: raw.vehicle_registration ?? null,
+      vehicle_label: raw.vehicle_label ?? null,
+      current_odometer: raw.current_odometer ?? 0,
+      service_name: raw.service_name,
+      interval_km: raw.interval_km ?? null,
+      interval_days: raw.interval_days ?? null,
+      last_service_odometer: raw.last_service_odometer ?? 0,
+      last_service_at: raw.last_service_at ?? null,
+      next_due_odometer: raw.next_due_odometer ?? null,
+      next_due_at: raw.next_due_at ?? null,
+      status: normalizedStatus,
+      is_active: raw.is_active ?? true,
+    };
+  },
+);
 export type MaintenanceSchedule = z.infer<typeof maintenanceScheduleSchema>;
 
 export const componentPositions = [
@@ -1576,19 +1617,50 @@ export const complianceBuckets = [
 ] as const;
 export type ComplianceBucket = (typeof complianceBuckets)[number];
 
-export const complianceExpiryRowSchema = z.object({
-  document_id: numericId,
+const rawComplianceExpiryRowSchema = z.object({
+  document_id: numericId.optional(),
+  id: numericId.optional(),
   company_id: numericId,
   branch_id: numericId,
   entity_type: z.string().nullable().optional().default(null),
   entity_id: numericId.nullable().optional().default(null),
   entity_label: z.string().nullable().optional().default(null),
   original_name: z.string(),
-  category: z.enum(complianceCategories).optional().default("other"),
-  expires_at: z.string(),
-  days_remaining: z.number().int(),
+  category: z.enum(complianceCategories).nullable().optional().default("other"),
+  expires_at: z.string().nullable().optional().default(null),
+  days_remaining: z.number().int().optional(),
   bucket: z.enum(complianceBuckets),
 });
+
+export const complianceExpiryRowSchema = rawComplianceExpiryRowSchema.transform(
+  (raw) => {
+    const docId = raw.document_id ?? raw.id ?? 1;
+    let daysRemaining = raw.days_remaining;
+    if (daysRemaining === undefined) {
+      if (raw.expires_at) {
+        const diffMs = new Date(raw.expires_at).getTime() - Date.now();
+        daysRemaining = Number.isNaN(diffMs)
+          ? 0
+          : Math.ceil(diffMs / 86_400_000);
+      } else {
+        daysRemaining = 999;
+      }
+    }
+    return {
+      document_id: docId,
+      company_id: raw.company_id,
+      branch_id: raw.branch_id,
+      entity_type: raw.entity_type ?? null,
+      entity_id: raw.entity_id ?? null,
+      entity_label: raw.entity_label ?? null,
+      original_name: raw.original_name,
+      category: raw.category ?? "other",
+      expires_at: raw.expires_at ?? "",
+      days_remaining: daysRemaining,
+      bucket: raw.bucket,
+    };
+  },
+);
 export type ComplianceExpiryRow = z.infer<typeof complianceExpiryRowSchema>;
 
 export const complianceSummarySchema = z.object({
@@ -1654,8 +1726,9 @@ export const supplierInvoiceSchema = z.object({
 });
 export type SupplierInvoice = z.infer<typeof supplierInvoiceSchema>;
 
-export const apAgeingSchema = z.object({
-  total_open_minor: nonNegInt,
+const rawApAgeingSchema = z.object({
+  total_open_minor: nonNegInt.optional(),
+  total_outstanding_minor: nonNegInt.optional(),
   buckets: z.object({
     current: nonNegInt,
     d1_30: nonNegInt,
@@ -1664,6 +1737,17 @@ export const apAgeingSchema = z.object({
     d90_plus: nonNegInt,
   }),
 });
+export const apAgeingSchema = rawApAgeingSchema.transform((raw) => ({
+  total_open_minor:
+    raw.total_open_minor ??
+    raw.total_outstanding_minor ??
+    raw.buckets.current +
+      raw.buckets.d1_30 +
+      raw.buckets.d31_60 +
+      raw.buckets.d61_90 +
+      raw.buckets.d90_plus,
+  buckets: raw.buckets,
+}));
 export type ApAgeing = z.infer<typeof apAgeingSchema>;
 
 export const creditNoteStatuses = [
@@ -1806,7 +1890,16 @@ export const statementLineSchema = z.object({
 });
 export type StatementLine = z.infer<typeof statementLineSchema>;
 
-export const pnlStatementSchema = z.object({
+const laravelStatementRowSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  type: z.string(),
+  debit_minor: z.number().int().optional().default(0),
+  credit_minor: z.number().int().optional().default(0),
+  balance_minor: z.number().int().optional().default(0),
+});
+
+const pnlCoreSchema = z.object({
   from: z.string().nullable().optional().default(null),
   to: z.string().nullable().optional().default(null),
   revenue_lines: z.array(statementLineSchema),
@@ -1815,9 +1908,47 @@ export const pnlStatementSchema = z.object({
   total_expenses_minor: z.number().int(),
   net_profit_minor: z.number().int(),
 });
+
+export const pnlStatementSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && "summary" in raw && "rows" in raw) {
+    const obj = raw as {
+      summary?: Record<string, unknown>;
+      rows?: unknown[];
+      from?: string | null;
+      to?: string | null;
+    };
+    const rows = z.array(laravelStatementRowSchema).safeParse(obj.rows ?? []);
+    const parsedRows = rows.success ? rows.data : [];
+    const revenueLines = parsedRows
+      .filter((r) => r.type === "revenue")
+      .map((r) => ({
+        account_code: r.code,
+        account_name: r.name,
+        amount_minor: -r.balance_minor,
+      }));
+    const expenseLines = parsedRows
+      .filter((r) => r.type === "expense")
+      .map((r) => ({
+        account_code: r.code,
+        account_name: r.name,
+        amount_minor: r.balance_minor,
+      }));
+    const s = obj.summary ?? {};
+    return {
+      from: obj.from ?? null,
+      to: obj.to ?? null,
+      revenue_lines: revenueLines,
+      expense_lines: expenseLines,
+      total_revenue_minor: Number(s.revenue_minor ?? 0),
+      total_expenses_minor: Number(s.expenses_minor ?? 0),
+      net_profit_minor: Number(s.net_profit_minor ?? 0),
+    };
+  }
+  return raw;
+}, pnlCoreSchema);
 export type PnlStatement = z.infer<typeof pnlStatementSchema>;
 
-export const balanceSheetSchema = z.object({
+const balanceSheetCoreSchema = z.object({
   as_of: z.string(),
   asset_lines: z.array(statementLineSchema),
   liability_lines: z.array(statementLineSchema),
@@ -1827,9 +1958,63 @@ export const balanceSheetSchema = z.object({
   total_equity_minor: z.number().int(),
   is_balanced: z.boolean(),
 });
+
+export const balanceSheetSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && "summary" in raw && "rows" in raw) {
+    const obj = raw as {
+      summary?: Record<string, unknown>;
+      rows?: unknown[];
+      as_of?: string;
+    };
+    const rows = z.array(laravelStatementRowSchema).safeParse(obj.rows ?? []);
+    const parsedRows = rows.success ? rows.data : [];
+    const assetLines = parsedRows
+      .filter((r) => r.type === "asset")
+      .map((r) => ({
+        account_code: r.code,
+        account_name: r.name,
+        amount_minor: r.balance_minor,
+      }));
+    const liabilityLines = parsedRows
+      .filter((r) => r.type === "liability")
+      .map((r) => ({
+        account_code: r.code,
+        account_name: r.name,
+        amount_minor: -r.balance_minor,
+      }));
+    const equityLines = parsedRows
+      .filter((r) => r.type === "equity")
+      .map((r) => ({
+        account_code: r.code,
+        account_name: r.name,
+        amount_minor: -r.balance_minor,
+      }));
+    const s = obj.summary ?? {};
+    const retained = Number(s.retained_profit_minor ?? 0);
+    if (retained !== 0) {
+      equityLines.push({
+        account_code: "3999",
+        account_name: "Current Period Net Profit",
+        amount_minor: retained,
+      });
+    }
+    const totalEquity = Number(s.equity_minor ?? 0) + retained;
+    return {
+      as_of: obj.as_of ?? new Date().toISOString().slice(0, 10),
+      asset_lines: assetLines,
+      liability_lines: liabilityLines,
+      equity_lines: equityLines,
+      total_assets_minor: Number(s.assets_minor ?? 0),
+      total_liabilities_minor: Number(s.liabilities_minor ?? 0),
+      total_equity_minor: totalEquity,
+      is_balanced: Number(s.balance_difference_minor ?? 0) === 0,
+    };
+  }
+  return raw;
+}, balanceSheetCoreSchema);
 export type BalanceSheet = z.infer<typeof balanceSheetSchema>;
 
-export const cashFlowStatementSchema = z.object({
+const cashFlowCoreSchema = z.object({
   from: z.string().nullable().optional().default(null),
   to: z.string().nullable().optional().default(null),
   operating_lines: z.array(statementLineSchema),
@@ -1842,6 +2027,46 @@ export const cashFlowStatementSchema = z.object({
   opening_cash_minor: z.number().int(),
   closing_cash_minor: z.number().int(),
 });
+
+export const cashFlowStatementSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && "summary" in raw && "rows" in raw) {
+    const obj = raw as {
+      summary?: Record<string, unknown>;
+      rows?: unknown[];
+      from?: string | null;
+      to?: string | null;
+    };
+    const s = obj.summary ?? {};
+    const inflows = Number(s.cash_inflows_minor ?? 0);
+    const outflows = Number(s.cash_outflows_minor ?? 0);
+    const net = Number(s.net_cash_flow_minor ?? inflows - outflows);
+    return {
+      from: obj.from ?? null,
+      to: obj.to ?? null,
+      operating_lines: [
+        {
+          account_code: "1000-IN",
+          account_name: "Cash & Bank Inflows",
+          amount_minor: inflows,
+        },
+        {
+          account_code: "1000-OUT",
+          account_name: "Cash & Bank Outflows",
+          amount_minor: -outflows,
+        },
+      ],
+      investing_lines: [],
+      financing_lines: [],
+      operating_total_minor: net,
+      investing_total_minor: 0,
+      financing_total_minor: 0,
+      net_cash_change_minor: net,
+      opening_cash_minor: 0,
+      closing_cash_minor: net,
+    };
+  }
+  return raw;
+}, cashFlowCoreSchema);
 export type CashFlowStatement = z.infer<typeof cashFlowStatementSchema>;
 
 export function canAccessAp(user: User): boolean {
@@ -2141,17 +2366,38 @@ export const supplierStatementSchema = z.object({
 });
 export type SupplierStatement = z.infer<typeof supplierStatementSchema>;
 
-export const vatReturnSchema = z.object({
+const vatReturnCoreSchema = z.object({
   from: z.string().nullable().optional().default(null),
   to: z.string().nullable().optional().default(null),
   output_vat_minor: nonNegInt,
-  credit_note_vat_minor: nonNegInt,
+  credit_note_vat_minor: nonNegInt.optional().default(0),
   net_output_vat_minor: z.number().int(),
   input_vat_minor: nonNegInt,
   net_vat_payable_minor: z.number().int(),
-  taxable_sales_minor: nonNegInt,
-  taxable_purchases_minor: nonNegInt,
+  taxable_sales_minor: nonNegInt.optional().default(0),
+  taxable_purchases_minor: nonNegInt.optional().default(0),
 });
+
+export const vatReturnSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && "net_vat_minor" in raw && !("net_vat_payable_minor" in raw)) {
+    const obj = raw as Record<string, unknown>;
+    const output = Number(obj.output_vat_minor ?? 0);
+    const input = Number(obj.input_vat_minor ?? 0);
+    const net = Number(obj.net_vat_minor ?? output - input);
+    return {
+      from: (obj.from as string | null) ?? null,
+      to: (obj.to as string | null) ?? null,
+      output_vat_minor: Math.max(0, output),
+      credit_note_vat_minor: 0,
+      net_output_vat_minor: output,
+      input_vat_minor: Math.max(0, input),
+      net_vat_payable_minor: net,
+      taxable_sales_minor: 0,
+      taxable_purchases_minor: 0,
+    };
+  }
+  return raw;
+}, vatReturnCoreSchema);
 export type VatReturn = z.infer<typeof vatReturnSchema>;
 
 export const approvalThresholdSchema = z.object({
