@@ -83,6 +83,21 @@ const SETTINGS_SECTIONS: {
   },
 ];
 
+const CURRENCY_OPTIONS = [
+  { value: "GHC", label: "Ghana Cedi (GHC)" },
+  { value: "USD", label: "US Dollar (USD)" },
+  { value: "EUR", label: "Euro (EUR)" },
+] as const;
+
+type SupportedCurrency = (typeof CURRENCY_OPTIONS)[number]["value"];
+
+function normalizeCurrencyOption(raw: string | undefined): SupportedCurrency {
+  const upper = (raw ?? "").trim().toUpperCase();
+  if (upper === "USD") return "USD";
+  if (upper === "EUR") return "EUR";
+  return "GHC";
+}
+
 function SettingsCoreForm({
   section,
   initial,
@@ -101,6 +116,9 @@ function SettingsCoreForm({
   const scope = useLiveContext();
   const session = useSession();
   const formId = useId();
+  const initialCurrency = normalizeCurrencyOption(currency);
+  const [selectedCurrency, setSelectedCurrency] =
+    useState<SupportedCurrency>(initialCurrency);
   const [vat, setVat] = useState(String(initial.vat_rate_pct));
   const [threshold, setThreshold] = useState(
     String(initial.discount_approval_threshold_pct),
@@ -168,6 +186,7 @@ function SettingsCoreForm({
       await updateCompanySettings(
         scope.companyId,
         {
+          currency: selectedCurrency,
           vat_rate_pct: vatNum,
           discount_approval_threshold_pct: thresholdNum,
           fuel_efficiency_unit: fuelUnit,
@@ -223,6 +242,31 @@ function SettingsCoreForm({
             disabled={!canEdit || busy}
             className="grid gap-4 sm:grid-cols-2"
           >
+            <div className="space-y-1.5 sm:col-span-2">
+              <span className="block text-sm font-medium">
+                Company currency
+              </span>
+              <DriveCoreSelect
+                ariaLabel="Company currency"
+                value={selectedCurrency}
+                onValueChange={(v) =>
+                  setSelectedCurrency(v as SupportedCurrency)
+                }
+                options={[...CURRENCY_OPTIONS]}
+              />
+              {selectedCurrency !== initialCurrency ? (
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  Applies to display and new records across this company.
+                  Existing posted invoices and ledger amounts are not
+                  FX-converted.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Default currency shown to all users in this company (GHC, USD,
+                  or EUR).
+                </p>
+              )}
+            </div>
             <div className="space-y-1.5">
               <label htmlFor={`${formId}-vat`} className="text-sm font-medium">
                 VAT rate (%)
@@ -473,7 +517,7 @@ export function FinancialSettingsPanel() {
     );
   }
 
-  const formKey = `${activeSection}:${query.data.company_id}:${query.data.vat_rate_pct}:${query.data.discount_approval_threshold_pct}:${query.data.fuel_efficiency_unit}:${query.data.distance_unit}:${query.data.volume_unit}:${query.data.weight_unit}:${query.data.require_inspection_photos}:${query.data.require_2fa_for_privileged}`;
+  const formKey = `${activeSection}:${query.data.company_id}:${query.data.currency ?? ""}:${query.data.vat_rate_pct}:${query.data.discount_approval_threshold_pct}:${query.data.fuel_efficiency_unit}:${query.data.distance_unit}:${query.data.volume_unit}:${query.data.weight_unit}:${query.data.require_inspection_photos}:${query.data.require_2fa_for_privileged}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
@@ -525,7 +569,7 @@ export function FinancialSettingsPanel() {
             key={formKey}
             section={activeSection}
             initial={query.data}
-            currency={query.data.currency || scope.company?.currency || "GHS"}
+            currency={query.data.currency || scope.company?.currency || "GHC"}
             canEdit={canEdit}
             notice={notice}
             onSaved={(msg) => {
@@ -535,6 +579,10 @@ export function FinancialSettingsPanel() {
               });
               void client.invalidateQueries({
                 queryKey: ["live", "company-settings", scope.companyId],
+              });
+              void client.invalidateQueries({
+                predicate: (q) =>
+                  q.queryKey[0] === "live" && q.queryKey[3] === "directory",
               });
             }}
           />

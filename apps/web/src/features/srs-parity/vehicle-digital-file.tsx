@@ -5,12 +5,18 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CarFront,
+  Download,
   Fuel,
   ShieldCheck,
   Wrench,
 } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
+import {
+  documentDownloadUrl,
+  documentExpiryState,
+  formatFileSize,
+} from "@/features/documents/service";
 import { getVehicleHistory } from "./service";
 import { errorText } from "@/lib/api/client";
 import { can, formatMoneyMinor, type Vehicle } from "@/lib/api/contracts";
@@ -32,8 +38,9 @@ type FileTab = "rentals" | "fuel" | "maintenance" | "incidents" | "compliance";
 export function VehicleDigitalFileTabs({ vehicle }: { vehicle: Vehicle }) {
   const { user } = useSession();
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const canFinance = !!user && can(user, "invoices.view");
+  const canDownloadDocs = !!user && can(user, "documents.view");
   const [tab, setTab] = useState<FileTab>("rentals");
 
   const query = useQuery({
@@ -78,7 +85,13 @@ export function VehicleDigitalFileTabs({ vehicle }: { vehicle: Vehicle }) {
             ["fuel", `Fuel (${data?.fuel.length ?? 0})`, Fuel],
             ["maintenance", `Maintenance (${data?.work_orders.length ?? 0})`, Wrench],
             ["incidents", `Incidents (${data?.incidents.length ?? 0})`, AlertTriangle],
-            ["compliance", "Compliance & Licensing", ShieldCheck],
+            [
+              "compliance",
+              data?.compliance_documents.length
+                ? `Compliance & Licensing (${data.compliance_documents.length})`
+                : "Compliance & Licensing",
+              ShieldCheck,
+            ],
           ] as const
         ).map(([k, label, Icon]) => (
           <button
@@ -176,13 +189,15 @@ export function VehicleDigitalFileTabs({ vehicle }: { vehicle: Vehicle }) {
                 {data.fuel.map((f) => (
                   <DataTableRow key={f.id}>
                     <DataTableCell className="font-mono text-xs">
-                      {f.filled_at}
+                      {f.filled_at ? f.filled_at.slice(0, 10) : "—"}
                     </DataTableCell>
                     <DataTableCell align="right" numeric>
                       {f.litres.toFixed(1)} L
                     </DataTableCell>
                     <DataTableCell align="right" numeric>
-                      {f.odometer_km.toLocaleString()} km
+                      {f.odometer_km !== null
+                        ? `${f.odometer_km.toLocaleString()} km`
+                        : "—"}
                     </DataTableCell>
                     <DataTableCell align="right" numeric>
                       {f.litres_per_100km !== null
@@ -267,7 +282,7 @@ export function VehicleDigitalFileTabs({ vehicle }: { vehicle: Vehicle }) {
                 {data.incidents.map((inc) => (
                   <DataTableRow key={inc.id}>
                     <DataTableCell className="font-mono text-xs">
-                      {inc.occurred_at}
+                      {inc.occurred_at.slice(0, 10)}
                     </DataTableCell>
                     <DataTableCell className="text-xs capitalize">
                       {inc.incident_type.replace("_", " ")} · {inc.severity}
@@ -290,50 +305,141 @@ export function VehicleDigitalFileTabs({ vehicle }: { vehicle: Vehicle }) {
           </DataTableFrame>
         )
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border bg-background p-3.5">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
-              Insurance
-            </p>
-            <p className="mt-1 text-sm font-bold">
-              {data.compliance.insurance_provider ||
-                vehicle.insurance_provider ||
-                "Not set"}
-            </p>
-            <p className="font-mono text-xs text-muted-foreground">
-              Policy:{" "}
-              {data.compliance.insurance_policy_number ||
-                vehicle.insurance_policy_number ||
-                "—"}
-            </p>
-            <p className="mt-1 font-mono text-xs">
-              Expires:{" "}
-              <strong>
-                {data.compliance.insurance_expires_at ||
-                  vehicle.insurance_expires_at ||
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border bg-background p-3.5">
+              <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+                Insurance
+              </p>
+              <p className="mt-1 text-sm font-bold">
+                {data.compliance.insurance_provider ||
+                  vehicle.insurance_provider ||
                   "Not set"}
-              </strong>
-            </p>
+              </p>
+              <p className="font-mono text-xs text-muted-foreground">
+                Policy:{" "}
+                {data.compliance.insurance_policy_number ||
+                  vehicle.insurance_policy_number ||
+                  "—"}
+              </p>
+              <p className="mt-1 font-mono text-xs">
+                Expires:{" "}
+                <strong>
+                  {(
+                    data.compliance.insurance_expires_at ||
+                    vehicle.insurance_expires_at
+                  )?.slice(0, 10) || "Not set"}
+                </strong>
+              </p>
+            </div>
+            <div className="rounded-xl border bg-background p-3.5">
+              <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+                Roadworthy Certificate
+              </p>
+              <p className="mt-1 font-mono text-sm font-bold">
+                {(
+                  data.compliance.roadworthy_expires_at ||
+                  vehicle.roadworthy_expires_at
+                )?.slice(0, 10) || "Not set"}
+              </p>
+            </div>
+            <div className="rounded-xl border bg-background p-3.5">
+              <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+                Vehicle Licence / Registration
+              </p>
+              <p className="mt-1 font-mono text-sm font-bold">
+                {(
+                  data.compliance.licence_expires_at ||
+                  vehicle.licence_expires_at
+                )?.slice(0, 10) || "Not set"}
+              </p>
+            </div>
           </div>
-          <div className="rounded-xl border bg-background p-3.5">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
-              Roadworthy Certificate
-            </p>
-            <p className="mt-1 font-mono text-sm font-bold">
-              {data.compliance.roadworthy_expires_at ||
-                vehicle.roadworthy_expires_at ||
-                "Not set"}
-            </p>
-          </div>
-          <div className="rounded-xl border bg-background p-3.5">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
-              Vehicle Licence / Registration
-            </p>
-            <p className="mt-1 font-mono text-sm font-bold">
-              {data.compliance.licence_expires_at ||
-                vehicle.licence_expires_at ||
-                "Not set"}
-            </p>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Compliance &amp; Vehicle Documents
+            </h3>
+            {data.compliance_documents.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No compliance documents uploaded for this vehicle yet.
+              </p>
+            ) : (
+              <DataTableFrame ariaLabel="Vehicle compliance documents">
+                <DataTable>
+                  <DataTableHead>
+                    <tr>
+                      <DataTableHeaderCell>Category</DataTableHeaderCell>
+                      <DataTableHeaderCell>File</DataTableHeaderCell>
+                      <DataTableHeaderCell>Expires</DataTableHeaderCell>
+                      <DataTableHeaderCell>Uploaded</DataTableHeaderCell>
+                      {canDownloadDocs ? (
+                        <DataTableHeaderCell align="right">
+                          Download
+                        </DataTableHeaderCell>
+                      ) : null}
+                    </tr>
+                  </DataTableHead>
+                  <DataTableBody>
+                    {data.compliance_documents.map((doc) => {
+                      const expiryState = documentExpiryState(doc.expires_at);
+                      return (
+                        <DataTableRow key={doc.id}>
+                          <DataTableCell className="text-xs capitalize">
+                            {doc.category
+                              ? doc.category.replace(/_/g, " ")
+                              : "General"}
+                          </DataTableCell>
+                          <DataTableCell className="text-xs font-medium">
+                            <span>{doc.original_name}</span>
+                            {doc.size !== null ? (
+                              <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                                ({formatFileSize(doc.size)})
+                              </span>
+                            ) : null}
+                          </DataTableCell>
+                          <DataTableCell>
+                            {doc.expires_at ? (
+                              <StatusDotBadge
+                                tone={
+                                  expiryState === "expired"
+                                    ? "danger"
+                                    : expiryState === "expiring"
+                                      ? "warning"
+                                      : "success"
+                                }
+                              >
+                                {doc.expires_at.slice(0, 10)}
+                              </StatusDotBadge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                No expiry
+                              </span>
+                            )}
+                          </DataTableCell>
+                          <DataTableCell className="font-mono text-xs text-muted-foreground">
+                            {doc.created_at ? doc.created_at.slice(0, 10) : "—"}
+                          </DataTableCell>
+                          {canDownloadDocs ? (
+                            <DataTableCell align="right">
+                              <a
+                                href={documentDownloadUrl(doc.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                              >
+                                <Download className="size-3" aria-hidden="true" />
+                                Download
+                              </a>
+                            </DataTableCell>
+                          ) : null}
+                        </DataTableRow>
+                      );
+                    })}
+                  </DataTableBody>
+                </DataTable>
+              </DataTableFrame>
+            )}
           </div>
         </div>
       )}

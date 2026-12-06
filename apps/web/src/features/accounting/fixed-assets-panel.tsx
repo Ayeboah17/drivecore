@@ -61,7 +61,7 @@ import { Textarea } from "@/components/ui/textarea";
 export function VehicleAssetCard({ vehicle }: { vehicle: Vehicle }) {
   const { user } = useSession();
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const allowed = !!user && canAccessAssets(user);
 
   const query = useQuery({
@@ -133,7 +133,7 @@ export function FixedAssetsPanel() {
   const { user } = useSession();
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const canManage = !!user && canManageAssets(user);
 

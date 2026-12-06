@@ -54,7 +54,7 @@ export function IssueCreditNoteDialog({
   onIssued: (cn: CreditNote) => void;
 }) {
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const [subtotal, setSubtotal] = useState(
     (invoice.outstanding_minor / 100).toFixed(2),
   );
@@ -174,7 +174,7 @@ export function IssueCreditNoteDialog({
 export function CreditNotesPanel() {
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const query = useQuery({

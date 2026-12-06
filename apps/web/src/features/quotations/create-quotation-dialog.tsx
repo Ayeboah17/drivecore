@@ -209,7 +209,7 @@ function CreateQuotationForm({
   const thresholdPct =
     settingsQuery.data?.discount_approval_threshold_pct ?? 10;
   const currency =
-    settingsQuery.data?.currency || scope.company?.currency || "ZMW";
+    settingsQuery.data?.currency || scope.company?.currency || "GHC";
 
   const queryBranch = branchId || scope.branch;
   const customers = useQuery({

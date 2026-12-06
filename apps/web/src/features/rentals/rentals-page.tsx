@@ -1069,7 +1069,7 @@ export function ReservationDetailPage() {
     status: res.status,
     companyName: scope.company?.name ?? `Company #${res.company_id}`,
     branchName: resBranchName,
-    currency: scope.company?.currency || "ZMW",
+    currency: scope.company?.currency || "GHC",
     customerName: resCustomerName,
     createdAt: res.created_at,
     startsAt: res.starts_at,
@@ -1375,7 +1375,7 @@ export function RentalDetailPage() {
     status: rental.status,
     companyName: scope.company?.name ?? `Company #${rental.company_id}`,
     branchName: rentalBranchName,
-    currency: scope.company?.currency || "ZMW",
+    currency: scope.company?.currency || "GHC",
     customerName: rentalCustomerName,
     createdAt: rental.created_at,
     startsAt: rentalWindow.starts_at,
@@ -1689,7 +1689,7 @@ export function RentalDetailPage() {
               </dt>
               <dd className="mt-1 font-mono text-xs tabular-nums">
                 {rental.security_deposit_minor
-                  ? `${formatMoneyMinor(rental.security_deposit_minor, scope.company?.currency || "ZMW")} (${rental.deposit_status ?? "held"})`
+                  ? `${formatMoneyMinor(rental.security_deposit_minor, scope.company?.currency || "GHC")} (${rental.deposit_status ?? "held"})`
                   : "None held"}
               </dd>
             </div>
@@ -1833,7 +1833,7 @@ export function RentalDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label htmlFor="amend-deposit" className="text-xs font-semibold">
-                  Security deposit ({scope.company?.currency || "ZMW"})
+                  Security deposit ({scope.company?.currency || "GHC"})
                 </label>
                 <Input
                   id="amend-deposit"

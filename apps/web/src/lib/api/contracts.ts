@@ -2265,47 +2265,127 @@ export const vehicleIncidentSchema = z.object({
 });
 export type VehicleIncident = z.infer<typeof vehicleIncidentSchema>;
 
-export const vehicleHistorySchema = z.object({
-  vehicle_id: numericId,
-  rentals: z.array(
-    z.object({
-      id: numericId,
-      customer_name: z.string().nullable().optional().default(null),
-      status: z.string(),
-      started_at: z.string().nullable().optional().default(null),
-      returned_at: z.string().nullable().optional().default(null),
-      revenue_minor: nonNegInt.nullable().optional().default(null),
-    }),
-  ),
-  fuel: z.array(
-    z.object({
-      id: numericId,
-      filled_at: z.string(),
-      litres: nonNegNumber,
-      amount_minor: nonNegInt.nullable().optional().default(null),
-      odometer_km: nonNegInt,
-      litres_per_100km: nonNegNumber.nullable().optional().default(null),
-      is_abnormal: z.boolean().optional().default(false),
-    }),
-  ),
-  work_orders: z.array(
-    z.object({
-      id: numericId,
-      title: z.string(),
-      status: z.string(),
-      total_cost_minor: nonNegInt.nullable().optional().default(null),
-      created_at: z.string().nullable().optional().default(null),
-    }),
-  ),
-  incidents: z.array(vehicleIncidentSchema),
-  compliance: z.object({
-    insurance_policy_number: z.string().nullable().optional().default(null),
-    insurance_provider: z.string().nullable().optional().default(null),
-    insurance_expires_at: z.string().nullable().optional().default(null),
-    roadworthy_expires_at: z.string().nullable().optional().default(null),
-    licence_expires_at: z.string().nullable().optional().default(null),
-  }),
+const vehicleComplianceSummarySchema = z.object({
+  insurance_policy_number: z.string().nullable().optional().default(null),
+  insurance_provider: z.string().nullable().optional().default(null),
+  insurance_expires_at: z.string().nullable().optional().default(null),
+  roadworthy_expires_at: z.string().nullable().optional().default(null),
+  licence_expires_at: z.string().nullable().optional().default(null),
 });
+
+export const vehicleComplianceDocumentSchema = z.object({
+  id: numericId,
+  category: z.string().nullable().optional().default(null),
+  original_name: z.string(),
+  mime_type: z.string().nullable().optional().default(null),
+  size: nonNegInt.nullable().optional().default(null),
+  expires_at: z.string().nullable().optional().default(null),
+  created_at: z.string().nullable().optional().default(null),
+});
+export type VehicleComplianceDocument = z.infer<
+  typeof vehicleComplianceDocumentSchema
+>;
+
+const emptyComplianceSummary = {
+  insurance_policy_number: null,
+  insurance_provider: null,
+  insurance_expires_at: null,
+  roadworthy_expires_at: null,
+  licence_expires_at: null,
+};
+
+export const vehicleHistorySchema = z
+  .object({
+    vehicle_id: numericId,
+    rentals: z
+      .array(
+        z
+          .object({
+            id: numericId,
+            customer_name: z.string().nullable().optional().default(null),
+            status: z.string(),
+            started_at: z.string().nullable().optional(),
+            handed_over_at: z.string().nullable().optional(),
+            starts_at: z.string().nullable().optional(),
+            returned_at: z.string().nullable().optional().default(null),
+            revenue_minor: nonNegInt.nullable().optional().default(null),
+          })
+          .transform((r) => ({
+            id: r.id,
+            customer_name: r.customer_name,
+            status: r.status,
+            started_at: r.started_at ?? r.handed_over_at ?? r.starts_at ?? null,
+            returned_at: r.returned_at,
+            revenue_minor: r.revenue_minor,
+          })),
+      )
+      .optional()
+      .default([]),
+    fuel: z
+      .array(
+        z
+          .object({
+            id: numericId,
+            filled_at: z.string().nullable().optional(),
+            fuel_date: z.string().nullable().optional(),
+            litres: nonNegNumber,
+            amount_minor: nonNegInt.nullable().optional().default(null),
+            odometer_km: nonNegInt.nullable().optional(),
+            odometer: nonNegInt.nullable().optional(),
+            litres_per_100km: nonNegNumber.nullable().optional().default(null),
+            is_abnormal: z.boolean().optional().default(false),
+          })
+          .transform((f) => ({
+            id: f.id,
+            filled_at: f.filled_at ?? f.fuel_date ?? "",
+            litres: f.litres,
+            amount_minor: f.amount_minor,
+            odometer_km: f.odometer_km ?? f.odometer ?? null,
+            litres_per_100km: f.litres_per_100km,
+            is_abnormal: f.is_abnormal,
+          })),
+      )
+      .optional()
+      .default([]),
+    work_orders: z
+      .array(
+        z.object({
+          id: numericId,
+          title: z.string(),
+          status: z.string(),
+          total_cost_minor: nonNegInt.nullable().optional().default(null),
+          created_at: z.string().nullable().optional().default(null),
+        }),
+      )
+      .optional()
+      .default([]),
+    incidents: z.array(vehicleIncidentSchema).optional().default([]),
+    compliance: z
+      .union([
+        z.array(vehicleComplianceDocumentSchema),
+        vehicleComplianceSummarySchema,
+      ])
+      .optional()
+      .default([]),
+  })
+  .transform((raw) => {
+    const compliance: z.infer<typeof vehicleComplianceSummarySchema> =
+      Array.isArray(raw.compliance) ? emptyComplianceSummary : raw.compliance;
+    const compliance_documents: VehicleComplianceDocument[] = Array.isArray(
+      raw.compliance,
+    )
+      ? raw.compliance
+      : [];
+    return {
+      vehicle_id: raw.vehicle_id,
+      rentals: raw.rentals,
+      fuel: raw.fuel,
+      work_orders: raw.work_orders,
+      incidents: raw.incidents,
+      compliance,
+      compliance_documents,
+    };
+  });
 export type VehicleHistory = z.infer<typeof vehicleHistorySchema>;
 
 export const purchaseRequisitionStatuses = [

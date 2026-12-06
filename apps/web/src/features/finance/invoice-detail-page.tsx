@@ -112,7 +112,7 @@ export function LiveInvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
   const canManagePayments = !!user && can(user, "payments.manage");
   const canViewDocs = !!user && can(user, "documents.view");
   const canUploadDocs = !!user && can(user, "documents.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState<unknown>(null);

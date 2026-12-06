@@ -1323,7 +1323,7 @@ function StartRentalForm({
         />
         <div className="space-y-1.5">
           <label htmlFor={`${formId}-deposit`} className="text-sm font-medium">
-            Security deposit ({scope.company?.currency || "ZMW"}, optional)
+            Security deposit ({scope.company?.currency || "GHC"}, optional)
           </label>
           <Input
             id={`${formId}-deposit`}

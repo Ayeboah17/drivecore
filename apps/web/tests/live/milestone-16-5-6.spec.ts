@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const fixtureUrl = "http://127.0.0.1:4201";
+const fixtureUrl = `http://127.0.0.1:${process.env.DRIVECORE_FIXTURE_PORT ?? "4201"}`;
 
 async function login(
   page: import("@playwright/test").Page,
@@ -97,9 +97,10 @@ test.describe("Milestone 16.5.6 — Native WebRTC, User Deletion, Role Editor, E
       page.locator("tr").filter({ hasText: "activedriver@drivecore.demo" }),
     ).toHaveCount(0);
 
-    // 2. Edit Role Permissions for Operations Manager & reset to defaults
+    // 2. Edit Role Permissions for Operations Manager & reset to defaults (zero Legacy roles shown)
     await page.getByRole("button", { name: /Role permissions/i }).click();
     const roleDialog = page.getByRole("dialog");
+    await expect(roleDialog.getByText(/\(Legacy\)/i)).toHaveCount(0);
     await roleDialog.getByRole("button", { name: /Operations Manager/i }).click();
     const invoicesViewBox = roleDialog
       .locator("label")
@@ -117,8 +118,15 @@ test.describe("Milestone 16.5.6 — Native WebRTC, User Deletion, Role Editor, E
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // 3. Configure Email / SMTP settings inside sectioned Settings rail & send test email
+    // 3. Verify Company Currency selector (GHC / USD / EUR) in Financial & Tax section, then Email & SMTP
     await page.goto("/companies/1/users?tab=settings&branch=all");
+    await page.getByRole("combobox", { name: /Company currency/i }).click();
+    await page.getByRole("option", { name: /US Dollar \(USD\)/i }).click();
+    await page.getByRole("button", { name: /Save settings/i }).click();
+    await expect(
+      page.getByText(/Financial & tax settings updated/i),
+    ).toBeVisible();
+
     await page
       .getByRole("navigation", { name: "Company settings sections" })
       .getByRole("button", { name: /Email & SMTP/i })

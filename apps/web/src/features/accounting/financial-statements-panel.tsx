@@ -114,7 +114,7 @@ function StatementSection({
 
 export function FinancialStatementsPanel() {
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const today = new Date().toISOString().slice(0, 10);
 

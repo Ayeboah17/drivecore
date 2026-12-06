@@ -67,7 +67,7 @@ export function CustomerStatementDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const [range, setRange] = useState<{ from: string; to: string }>({
     from: "",
     to: "",
@@ -221,7 +221,7 @@ export function CustomerStatementDialog({
 export function CreditControlPanel({ canManage }: { canManage: boolean }) {
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const [holdOnly, setHoldOnly] = useState(false);

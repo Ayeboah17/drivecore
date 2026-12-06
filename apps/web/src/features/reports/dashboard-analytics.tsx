@@ -34,7 +34,7 @@ export function LiveDashboardAnalytics() {
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const from = range.from || undefined;
   const to = range.to || undefined;
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const driverOnly = !!user && isDriverRole(user);
   const canFinance = !!user && can(user, "invoices.view");
 

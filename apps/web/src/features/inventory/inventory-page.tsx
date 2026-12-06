@@ -88,7 +88,7 @@ export function LiveInventoryPage() {
 
   const canAccess = !!user && canAccessInventory(user);
   const canManage = !!user && can(user, "parts.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: InventoryTab =

@@ -123,7 +123,7 @@ export function RecordDirectory({
   const searchParams = useSearchParams();
   const isCustomers = domain === "customers";
   const canFinance = !!user && can(user, "invoices.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const filterParamKey = isCustomers ? "type" : "status";
 
   const rawQ = (searchParams.get("q") ?? "").slice(0, 100);

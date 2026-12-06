@@ -81,7 +81,7 @@ export function LeadsPanel() {
   const { user } = useSession();
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const canManage = !!user && canManageLeads(user);
 

@@ -883,7 +883,7 @@ function seedDemo() {
   const demoBase = { company_id: 1, branch_id: 2, created_at: iso(-240), updated_at: iso(-12) };
 
   companies = new Map([
-    [1, { id: 1, name: "DriveCore Solutions Ghana Ltd", currency: "GHS" }],
+    [1, { id: 1, name: "DriveCore Solutions Ghana Ltd", currency: "GHC" }],
   ]);
   branches = new Map([
     [2, { id: 2, company_id: 1, name: "Accra Airport HQ" }],
@@ -894,7 +894,7 @@ function seedDemo() {
       1,
       {
         company_id: 1,
-        currency: "GHS",
+        currency: "GHC",
         vat_rate_pct: 15,
         discount_approval_threshold_pct: 10,
         require_inspection_photos: false,
@@ -3206,8 +3206,18 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         });
         return;
       }
+      let nextCurrency = existing.currency;
+      if (input.currency !== undefined) {
+        const cCode = String(input.currency).trim().toUpperCase();
+        if (!["GHC", "USD", "EUR", "GHS", "ZMW"].includes(cCode)) {
+          fail(422, { currency: ["Supported currencies are GHC, USD, and EUR."] });
+          return;
+        }
+        nextCurrency = cCode;
+      }
       const updated = {
         ...existing,
+        currency: nextCurrency,
         vat_rate_pct: vat,
         discount_approval_threshold_pct: threshold,
         ...(input.fuel_efficiency_unit
@@ -3226,6 +3236,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           : {}),
       };
       companySettings.set(companyId, updated);
+      const compRec = companies.get(companyId);
+      if (compRec) {
+        companies.set(companyId, { ...compRec, currency: nextCurrency });
+      }
       completedWrites++;
       json(200, { data: updated });
       return;

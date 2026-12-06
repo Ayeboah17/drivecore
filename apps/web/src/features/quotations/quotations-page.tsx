@@ -118,7 +118,7 @@ export function QuotationsDirectorySection({
 }) {
   const scope = useLiveContext();
   const branchSuffix = `?branch=${scope.branch}`;
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   function handleSort(columnKey: string) {
     const next = nextSortState(sort, dir, columnKey);
@@ -504,7 +504,7 @@ export function QuotationDetailPage() {
   }
 
   const quote = query.data;
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchName = scope.directory?.branches.find(
     (b) => b.id === quote.branch_id,
   )?.name;

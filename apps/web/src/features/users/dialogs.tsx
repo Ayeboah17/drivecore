@@ -898,8 +898,22 @@ export function RolesReferenceDialog({
   const [feedback, setFeedback] = useState<string>("");
   const [saveError, setSaveError] = useState<string>("");
 
+  const visibleRoles: RoleDefinition[] = [];
+  if (roles?.length) {
+    const byName = new Map<string, RoleDefinition>();
+    for (const r of roles) {
+      if (!byName.has(r.name)) byName.set(r.name, r);
+    }
+    for (const name of assignableRoleNames) {
+      const match = byName.get(name);
+      if (match) visibleRoles.push(match);
+    }
+  }
+
   const activeRole =
-    roles?.find((r) => r.name === selectedRoleName) ?? roles?.[0] ?? null;
+    visibleRoles.find((r) => r.name === selectedRoleName) ??
+    visibleRoles[0] ??
+    null;
 
   function selectRole(role: RoleDefinition) {
     setSelectedRoleName(role.name);
@@ -1004,14 +1018,14 @@ export function RolesReferenceDialog({
           <p role="alert" className="p-5 text-sm text-danger-foreground">
             {errorText(error)}
           </p>
-        ) : !roles?.length ? (
+        ) : !visibleRoles.length ? (
           <p className="p-5 text-sm text-muted-foreground">
             No assignable roles returned.
           </p>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             <aside className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/20 p-3 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0">
-              {roles.map((role) => {
+              {visibleRoles.map((role) => {
                 const selected = activeRole?.name === role.name;
                 return (
                   <button

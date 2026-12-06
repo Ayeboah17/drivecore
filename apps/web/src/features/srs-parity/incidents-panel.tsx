@@ -60,7 +60,7 @@ export function IncidentsPanel({
 }) {
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const [createOpen, setCreateOpen] = useState(false);

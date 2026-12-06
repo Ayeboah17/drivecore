@@ -309,7 +309,7 @@ export function CreateSupplierInvoiceDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label htmlFor="ap-subtotal" className="text-xs font-semibold">
-                Subtotal ({scope.company?.currency || "ZMW"})
+                Subtotal ({scope.company?.currency || "GHC"})
               </label>
               <Input
                 id="ap-subtotal"
@@ -322,7 +322,7 @@ export function CreateSupplierInvoiceDialog({
             </div>
             <div className="space-y-1">
               <label htmlFor="ap-vat" className="text-xs font-semibold">
-                VAT ({scope.company?.currency || "ZMW"})
+                VAT ({scope.company?.currency || "GHC"})
               </label>
               <Input
                 id="ap-vat"
@@ -376,7 +376,7 @@ export function PayablesPanel() {
   const { user } = useSession();
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const canManage = !!user && canManageAp(user);
 

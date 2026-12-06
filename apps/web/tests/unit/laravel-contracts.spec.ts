@@ -12,6 +12,7 @@ import {
   pageSchema,
   pnlStatementSchema,
   vatReturnSchema,
+  vehicleHistorySchema,
 } from "../../src/lib/api/contracts";
 
 test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON payloads", () => {
@@ -197,4 +198,75 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
   expect(meeting.organizer_name).toBe("Ama Osei");
   expect(meeting.agenda).toBe("Daily check-in");
   expect(meeting.participants).toHaveLength(1);
+
+  // 10. Digital Vehicle File History from VehicleHistoryController::__invoke
+  const liveHistory = vehicleHistorySchema.parse({
+    vehicle_id: 12,
+    rentals: [
+      {
+        id: 41,
+        customer_name: "Accra Logistics Ltd",
+        status: "active",
+        handed_over_at: "2026-11-28T09:00:00Z",
+        returned_at: null,
+      },
+    ],
+    fuel: [
+      {
+        id: 88,
+        fuel_date: "2026-11-29T14:15:00Z",
+        litres: 54.5,
+        amount_minor: 82000,
+        odometer: 45210,
+        litres_per_100km: 9.8,
+        is_abnormal: false,
+      },
+    ],
+    work_orders: [
+      {
+        id: 19,
+        title: "Brake pad replacement",
+        status: "completed",
+        total_cost_minor: 45000,
+        created_at: "2026-11-20T10:00:00Z",
+      },
+    ],
+    incidents: [],
+    compliance: [
+      {
+        id: 7,
+        category: "insurance_policy",
+        original_name: "comprehensive-insurance-2026.pdf",
+        mime_type: "application/pdf",
+        size: 245760,
+        expires_at: "2027-06-30T00:00:00Z",
+        created_at: "2026-07-01T08:00:00Z",
+      },
+    ],
+  });
+  expect(liveHistory.rentals[0].started_at).toBe("2026-11-28T09:00:00Z");
+  expect(liveHistory.fuel[0].filled_at).toBe("2026-11-29T14:15:00Z");
+  expect(liveHistory.fuel[0].odometer_km).toBe(45210);
+  expect(liveHistory.compliance_documents).toHaveLength(1);
+  expect(liveHistory.compliance_documents[0].original_name).toBe(
+    "comprehensive-insurance-2026.pdf",
+  );
+
+  // Legacy/demo compliance object shape remains supported
+  const demoHistory = vehicleHistorySchema.parse({
+    vehicle_id: 12,
+    rentals: [],
+    fuel: [],
+    work_orders: [],
+    incidents: [],
+    compliance: {
+      insurance_provider: "Enterprise Insurance",
+      insurance_policy_number: "POL-991",
+      insurance_expires_at: "2027-01-01",
+      roadworthy_expires_at: "2026-12-31",
+      licence_expires_at: "2026-12-31",
+    },
+  });
+  expect(demoHistory.compliance.insurance_provider).toBe("Enterprise Insurance");
+  expect(demoHistory.compliance_documents).toHaveLength(0);
 });

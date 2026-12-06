@@ -161,7 +161,7 @@ export function LiveMaintenancePage() {
 
   const canAccess = !!user && canAccessMaintenance(user);
   const canManage = !!user && can(user, "work_orders.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: "work_orders" | "incidents" | "schedules" | "fuel" =
@@ -640,7 +640,7 @@ function CreateWorkOrderForm({
   const session = useSession();
   const scope = useLiveContext();
   const formId = useId();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const companyBranches = useMemo(() => {
     const fromDir = (scope.directory?.branches ?? []).filter(
@@ -889,7 +889,7 @@ export function LiveWorkOrderDetailPage({
   const canManage = !!user && can(user, "work_orders.manage");
   const canViewDocs = !!user && can(user, "documents.view");
   const canUploadDocs = !!user && can(user, "documents.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -1450,7 +1450,7 @@ export function Vehicle360Panel({ vehicle }: { vehicle: Vehicle }) {
 
   const canManageWo = !!user && can(user, "work_orders.manage");
   const canViewFinance = !!user && can(user, "invoices.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchSuffix = `?branch=${encodeURIComponent(scope.branch)}`;
 
   const summaryQuery = useQuery({

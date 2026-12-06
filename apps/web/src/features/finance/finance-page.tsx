@@ -134,7 +134,7 @@ export function LiveFinancePage() {
   const hasApAccess = !!user && canAccessAp(user);
   const hasBankingAccess = !!user && canAccessBanking(user);
   const hasAssetsAccess = !!user && canAccessAssets(user);
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: FinanceTab =

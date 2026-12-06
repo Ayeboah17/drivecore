@@ -49,7 +49,7 @@ function defaultThresholds(): ApprovalThreshold[] {
 export function ApprovalThresholdsCard({ canEdit }: { canEdit: boolean }) {
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const query = useQuery({
     queryKey: [...scope.key, "approval-thresholds"],

@@ -54,7 +54,7 @@ export function RequisitionsPanel() {
   const { user } = useSession();
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const canManage = !!user && can(user, "purchase_orders.manage");
   const canApprove = !!user && can(user, "purchase_orders.approve");

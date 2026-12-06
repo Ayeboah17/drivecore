@@ -46,6 +46,7 @@ export async function getCompanySettings(
 export async function updateCompanySettings(
   companyId: string,
   body: {
+    currency?: "GHC" | "USD" | "EUR";
     vat_rate_pct: number;
     discount_approval_threshold_pct: number;
     require_inspection_photos?: boolean;

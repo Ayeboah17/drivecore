@@ -71,7 +71,7 @@ export function LiveReportsPage() {
   const canStatements = !!user && canViewStatements(user);
   const canFleet = !!user && can(user, "vehicles.view");
   const hasAuditAccess = !!user && canViewAudit(user);
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: ReportsTab =
