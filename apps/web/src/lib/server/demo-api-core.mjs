@@ -53,6 +53,8 @@ let passwordResets = new Map();
 let lastResetToken = "";
 let rateCards = new Map();
 let inspections = new Map();
+let dailyInspections = new Map();
+let yardPreservations = new Map();
 let maintenanceSchedules = new Map();
 let vehicleComponents = new Map();
 let fuelTransactions = new Map();
@@ -789,6 +791,8 @@ function reset() {
   lastResetToken = "";
   rateCards = new Map();
   inspections = new Map();
+  dailyInspections = new Map();
+  yardPreservations = new Map();
   maintenanceSchedules = new Map();
   vehicleComponents = new Map();
   fuelTransactions = new Map();
@@ -1413,7 +1417,9 @@ function seedDemo() {
     [12, { ...demoBase, id: 12, registration: "GR-3310-25", vin: "W1KZF8DB9SA033310", make: "Mercedes-Benz", model: "E 300 Executive", year: 2025, category: "luxury", fuel_type: "petrol", transmission: "automatic", current_location: "Accra Airport VIP Lounge", odometer: 11200, odometer_unit: "km", daily_rate_minor: 260000, functions: ["automatic", "chauffeur_ready", "airport_vip"], status: "available", acquisition_date: "2025-01-20", acquisition_cost_minor: 112000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 98500000, residual_value_minor: 40000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-VIP-3310", insurance_expires_at: day(310), roadworthy_expires_at: day(290), licence_expires_at: day(310) }],
     [13, { ...demoBase, id: 13, registration: "GT-7742-22", vin: "JTFSX23P206077742", make: "Toyota", model: "HiAce Commuter 15-Seater", year: 2022, category: "van_minibus", fuel_type: "diesel", transmission: "manual", current_location: "Accra Main Workshop Bay 2", odometer: 118400, odometer_unit: "km", daily_rate_minor: 165000, functions: ["passenger_van", "ac_dual_zone"], status: "maintenance", acquisition_date: "2022-05-01", acquisition_cost_minor: 49000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 29400000, residual_value_minor: 12000000, insurance_provider: "Hollard Ghana", insurance_policy_number: "HOL-BUS-7742", insurance_expires_at: day(-5), roadworthy_expires_at: day(45), licence_expires_at: day(80) }],
     [14, { ...demoBase, id: 14, branch_id: 5, registration: "AS-5518-24", vin: "JTDKBRFU9R3055518", make: "Toyota", model: "Corolla Cross Hybrid", year: 2024, category: "suv", fuel_type: "hybrid", transmission: "cvt", current_location: "Kumasi Branch Yard", odometer: 19300, odometer_unit: "km", daily_rate_minor: 110000, functions: ["automatic", "fuel_saver", "gps_tracker"], status: "available", acquisition_date: "2024-08-01", acquisition_cost_minor: 42000000, financing_type: "operating_lease", financing_provider: "CalBank Fleet", financing_monthly_minor: 980000, financing_end_date: "2027-08-01", current_book_value_minor: 37800000, residual_value_minor: 14000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-KUM-5518", insurance_expires_at: day(240), roadworthy_expires_at: day(210), licence_expires_at: day(240) }],
-    [15, { ...demoBase, id: 15, registration: "GW-6090-23", vin: "6FPPXXMJ2PN606090", make: "Ford", model: "Ranger Wildtrak 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "automatic", current_location: "Bodyshop Yard", odometer: 51800, odometer_unit: "km", daily_rate_minor: 160000, functions: ["awd_4x4", "automatic", "tow_bar"], status: "awaiting_repair", acquisition_date: "2023-09-12", acquisition_cost_minor: 62000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1420000, financing_end_date: "2027-09-12", current_book_value_minor: 48200000, residual_value_minor: 18000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-4X4-6090", insurance_expires_at: day(120), roadworthy_expires_at: day(90), licence_expires_at: day(120) }],
+    [15, { ...demoBase, id: 15, registration: "GW-6090-23", vin: "6FPPXXMJ2PN606090", make: "Ford", model: "Ranger Wildtrak 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "automatic", current_location: "Bodyshop Yard", odometer: 51800, odometer_unit: "km", daily_rate_minor: 160000, functions: ["awd_4x4", "automatic", "tow_bar"], status: "awaiting_repair", acquisition_date: "2023-09-12", acquisition_cost_minor: 62000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1420000, financing_end_date: "2027-09-12", current_book_value_minor: 48200000, residual_value_minor: 18000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-4X4-6090", insurance_expires_at: day(120), roadworthy_expires_at: day(90), licence_expires_at: day(120), asset_class: "vehicle", primary_meter: "km", engine_hours: 0, maintenance_responsibility: "internal_workshop" }],
+    [16, { ...demoBase, id: 16, registration: "HE-CAT320-25", vin: "CAT0320DK88412", make: "Caterpillar", model: "320D Hydraulic Excavator", year: 2025, category: "excavator", fuel_type: "diesel", transmission: "automatic", current_location: "Tema Heavy Yard Bay A", odometer: 0, odometer_unit: "km", daily_rate_minor: 420000, functions: ["heavy_duty", "mining_spec", "gps_tracker"], status: "available", acquisition_date: "2025-02-10", acquisition_cost_minor: 285000000, financing_type: "loan", financing_provider: "Stanbic Heavy Asset Finance", financing_monthly_minor: 6200000, financing_end_date: "2030-02-10", current_book_value_minor: 262000000, residual_value_minor: 85000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-HE-320D", insurance_expires_at: day(260), roadworthy_expires_at: day(190), licence_expires_at: day(260), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 1245, motor_serial_number: "CAT-C7.1-88412", hydraulic_system_spec: "350 bar axial piston / ISO VG 46", electrical_system_voltage: "24V Dual Battery", maintenance_responsibility: "external_dealer", dealer_name: "Zonda Triton Motors", dealer_contact: "+233 30 200 4411 · warranty@zondatriton.gh", warranty_starts_at: day(-180), warranty_ends_at: day(365) }],
+    [17, { ...demoBase, id: 17, registration: "HE-GEN150-24", vin: "PRK150KVA5519", make: "Perkins", model: "150 kVA Silent Power Generator", year: 2024, category: "generator", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Standby Plant Yard", odometer: 0, odometer_unit: "km", daily_rate_minor: 180000, functions: ["standby_power", "mining_spec"], status: "available", acquisition_date: "2024-01-15", acquisition_cost_minor: 76000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 61000000, residual_value_minor: 20000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-GEN-150", insurance_expires_at: day(150), roadworthy_expires_at: day(150), licence_expires_at: day(150), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 980, motor_serial_number: "PRK-1106A-5519", hydraulic_system_spec: "N/A (Power Generation)", electrical_system_voltage: "24V Starter / 415V 3-Phase", maintenance_responsibility: "external_dealer", dealer_name: "SCMG Heavy Equipment Ghana", dealer_contact: "+233 30 277 9920 · service@scmg.gh", warranty_starts_at: day(-400), warranty_ends_at: day(-15) }],
   ]);
 
   rateCards = new Map([
@@ -1449,17 +1455,28 @@ function seedDemo() {
   ]);
 
   workOrders = new Map([
-    [140, { id: 140, company_id: 1, branch_id: 2, vehicle_id: 13, created_by: 9, assigned_to: 5, title: "120,000 km Major Service & Brake Overhaul", description: "Replace front & rear brake pads, engine oil, oil filter, and inspect suspension bushings.", status: "in_progress", priority: "high", due_at: day(3), started_at: iso(-14), completed_at: null, odometer_at_service: 118400, labour_cost_minor: 125000, parts_cost_minor: 185000, total_cost_minor: 310000, notes: "Parts issued from Accra store.", items: [{ id: 1, part_id: 200, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", quantity: 2, unit_cost_minor: 25000, line_total_minor: 50000 }, { id: 2, part_id: 201, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", quantity: 1, unit_cost_minor: 135000, line_total_minor: 135000 }], created_at: iso(-24), updated_at: iso(-6) }],
-    [141, { id: 141, company_id: 1, branch_id: 2, vehicle_id: 10, created_by: 9, assigned_to: 5, title: "30,000 km Routine Oil & Filter Service", description: "Synthetic 5W-30 oil change and multi-point safety inspection.", status: "completed", priority: "normal", due_at: day(-10), started_at: iso(-260), completed_at: iso(-250), odometer_at_service: 27900, labour_cost_minor: 65000, parts_cost_minor: 55000, total_cost_minor: 120000, notes: "Passed road safety test.", items: [], created_at: iso(-270), updated_at: iso(-250) }],
+    [140, { id: 140, company_id: 1, branch_id: 2, vehicle_id: 13, created_by: 9, assigned_to: 5, title: "120,000 km Major Service & Brake Overhaul", description: "Replace front & rear brake pads, engine oil, oil filter, and inspect suspension bushings.", status: "in_progress", priority: "high", due_at: day(3), started_at: iso(-14), completed_at: null, odometer_at_service: 118400, labour_cost_minor: 125000, parts_cost_minor: 185000, total_cost_minor: 310000, notes: "Parts issued from Accra store.", maintenance_route: "internal_workshop", dealer_name: null, warranty_override_reason: null, warranty_override_by: null, requires_ratification: false, sla_tier: "tier_2_major", loto_verified: true, loto_tag_number: "LOTO-ACC-0140", loto_verified_by: "Kojo Yeboah (Lead Mechanic)", loto_verified_at: iso(-14), rts_certificate: null, schedule_id: null, incident_id: null, items: [{ id: 1, part_id: 200, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", quantity: 2, unit_cost_minor: 25000, line_total_minor: 50000 }, { id: 2, part_id: 201, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", quantity: 1, unit_cost_minor: 135000, line_total_minor: 135000 }], created_at: iso(-24), updated_at: iso(-6) }],
+    [141, { id: 141, company_id: 1, branch_id: 2, vehicle_id: 10, created_by: 9, assigned_to: 5, title: "30,000 km Routine Oil & Filter Service", description: "Synthetic 5W-30 oil change and multi-point safety inspection.", status: "completed", priority: "normal", due_at: day(-10), started_at: iso(-260), completed_at: iso(-250), odometer_at_service: 27900, labour_cost_minor: 65000, parts_cost_minor: 55000, total_cost_minor: 120000, notes: "Passed road safety test.", maintenance_route: "internal_workshop", dealer_name: null, warranty_override_reason: null, warranty_override_by: null, requires_ratification: false, sla_tier: "tier_4_minor", loto_verified: true, loto_tag_number: "LOTO-ACC-0141", loto_verified_by: "Kojo Yeboah (Lead Mechanic)", loto_verified_at: iso(-260), rts_certificate: { hydraulic_pressure_test_passed: true, electrical_load_test_passed: true, safety_validation_passed: true, planner_signed_by: "Sena Agyeman (Maintenance Planner)", manager_signed_by: "Kwabena Yeboah (Maintenance Mgr)", signed_at: iso(-250), notes: "Full brake, lighting, and fluid pressure validation passed." }, schedule_id: null, incident_id: null, items: [], created_at: iso(-270), updated_at: iso(-250) }],
   ]);
 
   incidents = new Map([
-    [150, { id: 150, company_id: 1, branch_id: 2, vehicle_id: 15, vehicle_registration: "GW-6090-23", rental_id: null, driver_name: "Yaw Obeng (Fleet Driver)", incident_type: "accident", severity: "moderate", occurred_at: day(-4), location: "Tema Motorway Km 11", description: "Rear-bumper impact in rain traffic; taillight assembly cracked.", insurance_claim_number: "CLM-ENT-2026-0842", estimated_cost_minor: 480000, work_order_id: null, status: "assessing", created_at: iso(-96) }],
+    [150, { id: 150, company_id: 1, branch_id: 2, vehicle_id: 15, vehicle_registration: "GW-6090-23", rental_id: null, driver_name: "Yaw Obeng (Fleet Driver)", incident_type: "accident", severity: "moderate", sla_tier: "tier_3_moderate", loto_required: false, occurred_at: iso(-96), triaged_at: iso(-95), diagnosed_at: iso(-93), parts_issued_at: null, repaired_at: null, gm_escalated_at: iso(-70), rca_due_at: null, rca: null, location: "Tema Motorway Km 11", description: "Rear-bumper impact in rain traffic; taillight assembly cracked.", insurance_claim_number: "CLM-ENT-2026-0842", estimated_cost_minor: 480000, work_order_id: null, status: "assessing", created_at: iso(-96) }],
+    [151, { id: 151, company_id: 1, branch_id: 2, vehicle_id: 15, vehicle_registration: "GW-6090-23", rental_id: null, driver_name: "Yaw Obeng (Fleet Driver)", incident_type: "breakdown", severity: "major", sla_tier: "tier_1_critical", loto_required: true, occurred_at: iso(-2), triaged_at: iso(-1.7), diagnosed_at: null, parts_issued_at: null, repaired_at: null, gm_escalated_at: null, rca_due_at: iso(46), rca: null, location: "GoldFields Tarkwa Haul Road", description: "Sudden hydraulic brake pressure loss — vehicle immobilised and isolated with LOTO.", insurance_claim_number: null, estimated_cost_minor: 650000, work_order_id: null, status: "reported", created_at: iso(-2) }],
   ]);
 
   maintenanceSchedules = new Map([
-    [160, { id: 160, company_id: 1, branch_id: 2, vehicle_id: 11, service_name: "10,000 km Engine Oil & Filter", interval_km: 10000, interval_days: 180, last_service_odometer: 53000, last_service_at: day(-140), next_due_at: day(40), is_active: true }],
-    [161, { id: 161, company_id: 1, branch_id: 2, vehicle_id: 10, service_name: "Tyre Rotation & Alignment", interval_km: 15000, interval_days: 180, last_service_odometer: 14000, last_service_at: day(-110), next_due_at: day(70), is_active: true }],
+    [160, { id: 160, company_id: 1, branch_id: 2, vehicle_id: 11, service_name: "10,000 km Engine Oil & Filter", pm_tier: "monthly_250h", interval_km: 10000, interval_hours: null, interval_days: 180, last_service_odometer: 53000, last_service_hours: 0, last_service_at: day(-140), next_due_at: day(40), checklist_notes: "Replace 15W-40 oil, OEM oil/fuel filters, inspect drivetrain.", is_active: true }],
+    [161, { id: 161, company_id: 1, branch_id: 2, vehicle_id: 10, service_name: "Tyre Rotation & Alignment", pm_tier: "quarterly_1000h", interval_km: 15000, interval_hours: null, interval_days: 180, last_service_odometer: 14000, last_service_hours: 0, last_service_at: day(-110), next_due_at: day(70), checklist_notes: "Rotate 5 tyres, verify lug torque & wheel alignment.", is_active: true }],
+    [162, { id: 162, company_id: 1, branch_id: 2, vehicle_id: 16, service_name: "250-Hour Hydraulic & 24V Electrical PM", pm_tier: "monthly_250h", interval_km: null, interval_hours: 250, interval_days: 30, last_service_odometer: 0, last_service_hours: 1000, last_service_at: day(-28), next_due_at: day(2), checklist_notes: "ISO 4406 hydraulic oil lab sample, 24V alternator load test, boom pins lubrication, OEM filter kit.", is_active: true }],
+    [163, { id: 163, company_id: 1, branch_id: 2, vehicle_id: 17, service_name: "50-Hour Coolant, Fuel Water Separator & Load Bank Check", pm_tier: "weekly_50h", interval_km: null, interval_hours: 50, interval_days: 7, last_service_odometer: 0, last_service_hours: 910, last_service_at: day(-9), next_due_at: day(-2), checklist_notes: "Drain fuel water separator, check coolant DCA level, 24V battery specific gravity & load test.", is_active: true }],
+  ]);
+
+  yardPreservations = new Map([
+    [185, { id: 185, company_id: 1, branch_id: 2, vehicle_id: 17, vehicle_registration: "HE-GEN150-24", checked_at: day(-3), rust_proofing_ok: true, shelter_storage_ok: true, engine_turn_ok: true, fluid_sampling_ok: true, engine_hours: 980, inspector_name: "Sena Agyeman (Maintenance Planner)", notes: "Canopy weather seals intact; 15-min no-load engine turn completed.", created_at: iso(-72) }],
+  ]);
+
+  dailyInspections = new Map([
+    [188, { id: 188, company_id: 1, branch_id: 2, vehicle_id: 16, vehicle_registration: "HE-CAT320-25", shift_type: "pre_start", inspected_at: day(0), odometer: 0, engine_hours: 1245, engine_oil_ok: true, coolant_ok: true, hydraulic_sight_glass_ok: true, hose_leaks_none: true, battery_24v_ok: true, lights_warnings_ok: true, brakes_ok: true, tyres_tracks_ok: true, safety_gear_ok: true, overall_passed: true, supervisor_signed_by: "Ama Yeboah (Operations Mgr)", supervisor_signed_at: iso(-4), recorded_by_name: "Yaw Obeng (Fleet Driver)", auto_incident_id: null, notes: "All 9 SOP pre-start checks passed; ready for Tema yard dispatch.", created_at: iso(-4) }],
   ]);
 
   vehicleComponents = new Map([
@@ -1474,9 +1491,17 @@ function seedDemo() {
   ]);
 
   parts = new Map([
-    [200, { id: 200, company_id: 1, branch_id: 2, sku: "FLT-TOY-001", name: "Toyota Genuine Oil Filter", category: "Filters", unit: "pcs", on_hand: 24, min_stock: 10, is_low_stock: false, unit_cost_minor: 25000, created_at: iso(-300), updated_at: iso(-12) }],
-    [201, { id: 201, company_id: 1, branch_id: 2, sku: "BRK-PAD-004", name: "Heavy-Duty Ceramic Brake Pads", category: "Brakes", unit: "set", on_hand: 3, min_stock: 6, is_low_stock: true, unit_cost_minor: 135000, created_at: iso(-300), updated_at: iso(-12) }],
-    [202, { id: 202, company_id: 1, branch_id: 2, sku: "TYR-AT-265", name: "Michelin LTX All-Terrain 265/65R17", category: "Tyres", unit: "pcs", on_hand: 8, min_stock: 4, is_low_stock: false, unit_cost_minor: 215000, created_at: iso(-300), updated_at: iso(-12) }],
+    [200, { id: 200, company_id: 1, branch_id: 2, sku: "FLT-TOY-001", oem_part_number: "TOY-90915-YZZD4", part_condition: "brand_new_oem", name: "Toyota Genuine Oil Filter", category: "Filters", unit: "pcs", on_hand: 24, min_stock: 10, is_low_stock: false, unit_cost_minor: 25000, created_at: iso(-300), updated_at: iso(-12) }],
+    [201, { id: 201, company_id: 1, branch_id: 2, sku: "BRK-PAD-004", oem_part_number: "TOY-04465-26421", part_condition: "brand_new_oem", name: "Heavy-Duty Ceramic Brake Pads", category: "Brakes", unit: "set", on_hand: 3, min_stock: 6, is_low_stock: true, unit_cost_minor: 135000, created_at: iso(-300), updated_at: iso(-12) }],
+    [202, { id: 202, company_id: 1, branch_id: 2, sku: "TYR-AT-265", oem_part_number: "MCH-LTX-2656517", part_condition: "approved_equivalent", name: "Michelin LTX All-Terrain 265/65R17", category: "Tyres", unit: "pcs", on_hand: 8, min_stock: 4, is_low_stock: false, unit_cost_minor: 215000, created_at: iso(-300), updated_at: iso(-12) }],
+    [203, { id: 203, company_id: 1, branch_id: 2, sku: "HYD-FLT-320D", oem_part_number: "CAT-1R-0777", part_condition: "brand_new_oem", name: "CAT 320D High-Pressure Hydraulic Filter", category: "Hydraulics", unit: "pcs", on_hand: 6, min_stock: 3, is_low_stock: false, unit_cost_minor: 85000, created_at: iso(-200), updated_at: iso(-12) }],
+  ]);
+
+  stockMovements = new Map([
+    [205, { id: 205, company_id: 1, branch_id: 2, part_id: 200, recorded_by: 18, quantity: 24, unit_cost_minor: 25000, reason: "Opening OEM stock receipt", work_order_id: null, purchase_order_id: null, created_at: iso(-300) }],
+    [206, { id: 206, company_id: 1, branch_id: 2, part_id: 201, recorded_by: 18, quantity: 3, unit_cost_minor: 135000, reason: "Opening OEM stock receipt", work_order_id: null, purchase_order_id: 220, created_at: iso(-120) }],
+    [207, { id: 207, company_id: 1, branch_id: 2, part_id: 202, recorded_by: 18, quantity: 8, unit_cost_minor: 215000, reason: "Opening OEM stock receipt", work_order_id: null, purchase_order_id: null, created_at: iso(-300) }],
+    [208, { id: 208, company_id: 1, branch_id: 2, part_id: 203, recorded_by: 18, quantity: 6, unit_cost_minor: 85000, reason: "Opening CAT OEM hydraulic filter receipt", work_order_id: null, purchase_order_id: null, created_at: iso(-200) }],
   ]);
 
   suppliers = new Map([
@@ -5840,6 +5865,18 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         created_at: w.created_at ?? null,
       }));
     const vehInc = [...incidents.values()].filter((i) => i.vehicle_id === vid);
+    const vehDocs = [...documents.values()]
+      .filter((d) => d.entity_type === "vehicle" && d.entity_id === vid)
+      .sort((a, b) => b.id - a.id)
+      .map((d) => ({
+        id: d.id,
+        category: d.category ?? null,
+        original_name: d.original_name,
+        mime_type: d.mime_type,
+        size: d.size,
+        expires_at: d.expires_at ?? null,
+        created_at: d.created_at ?? null,
+      }));
     json(200, {
       data: {
         vehicle_id: vid,
@@ -5854,8 +5891,347 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           roadworthy_expires_at: veh.roadworthy_expires_at ?? null,
           licence_expires_at: veh.licence_expires_at ?? null,
         },
+        compliance_documents: vehDocs,
       },
     });
+    return;
+  }
+
+  const vehComplianceMatch = url.pathname.match(
+    /^\/api\/v1\/vehicles\/(\d+)\/compliance$/,
+  );
+  if (vehComplianceMatch && req.method === "PATCH") {
+    if (
+      !user.is_platform_admin &&
+      !user.permissions.includes("vehicles.manage") &&
+      !user.permissions.includes("documents.manage")
+    ) {
+      fail(403);
+      return;
+    }
+    const vid = Number(vehComplianceMatch[1]);
+    const veh = vehicles.get(vid);
+    if (!veh) {
+      fail(404);
+      return;
+    }
+    if (veh.status === "sold" || veh.status === "decommissioned") {
+      fail(422, {
+        status: ["Compliance dates cannot be updated on disposed assets."],
+      });
+      return;
+    }
+    for (const key of [
+      "insurance_provider",
+      "insurance_policy_number",
+      "insurance_expires_at",
+      "roadworthy_expires_at",
+      "licence_expires_at",
+    ]) {
+      if (key in input) {
+        const rawVal = input[key];
+        veh[key] =
+          rawVal === null || rawVal === "" ? null : String(rawVal).trim();
+      }
+    }
+    veh.updated_at = new Date().toISOString();
+    const auditId = nextId++;
+    auditEvents.set(auditId, {
+      id: auditId,
+      company_id: veh.company_id,
+      actor_name: user.name,
+      action: "vehicle.compliance_updated",
+      entity_type: "vehicle",
+      entity_id: veh.id,
+      summary: `Updated statutory compliance dates for ${veh.registration} (Ins: ${veh.insurance_expires_at ?? "—"}, RW: ${veh.roadworthy_expires_at ?? "—"}, Lic: ${veh.licence_expires_at ?? "—"}).`,
+      created_at: veh.updated_at,
+    });
+    completedWrites++;
+    json(200, { data: decorateVehicle(veh) });
+    return;
+  }
+
+  if (url.pathname === "/api/v1/yard-preservations") {
+    if (req.method === "GET") {
+      const companyId = Number(url.searchParams.get("company_id"));
+      const vid = url.searchParams.get("vehicle_id")
+        ? Number(url.searchParams.get("vehicle_id"))
+        : null;
+      const rows = [...yardPreservations.values()]
+        .filter(
+          (p) => p.company_id === companyId && (vid === null || p.vehicle_id === vid),
+        )
+        .sort((a, b) => b.id - a.id);
+      json(200, {
+        data: rows,
+        meta: { current_page: 1, last_page: 1, per_page: 25, total: rows.length },
+      });
+      return;
+    }
+    if (req.method === "POST") {
+      const vid = Number(input.vehicle_id);
+      const veh = vehicles.get(vid);
+      if (!veh) {
+        fail(422, { vehicle_id: ["Select a valid fleet asset."] });
+        return;
+      }
+      const id = nextId++;
+      const nowIso = new Date().toISOString();
+      const hrs =
+        input.engine_hours !== undefined &&
+        input.engine_hours !== null &&
+        input.engine_hours !== ""
+          ? Number(input.engine_hours)
+          : (veh.engine_hours ?? null);
+      if (hrs !== null && !Number.isNaN(hrs) && hrs > (veh.engine_hours ?? 0)) {
+        veh.engine_hours = hrs;
+      }
+      const rec = {
+        id,
+        company_id: Number(input.company_id ?? veh.company_id),
+        branch_id: Number(input.branch_id ?? veh.branch_id),
+        vehicle_id: vid,
+        vehicle_registration: veh.registration,
+        checked_at: String(input.checked_at ?? nowIso.slice(0, 10)),
+        rust_proofing_ok: Boolean(input.rust_proofing_ok),
+        shelter_storage_ok: Boolean(input.shelter_storage_ok),
+        engine_turn_ok: Boolean(input.engine_turn_ok),
+        fluid_sampling_ok: Boolean(input.fluid_sampling_ok),
+        engine_hours: hrs,
+        inspector_name: user.name,
+        notes: input.notes ? String(input.notes) : null,
+        created_at: nowIso,
+      };
+      yardPreservations.set(id, rec);
+      const auditId = nextId++;
+      auditEvents.set(auditId, {
+        id: auditId,
+        company_id: rec.company_id,
+        actor_name: user.name,
+        action: "yard_preservation.logged",
+        entity_type: "vehicle",
+        entity_id: veh.id,
+        summary: `Logged SOP yard preservation protocol for ${veh.registration}.`,
+        created_at: nowIso,
+      });
+      completedWrites++;
+      json(201, { data: rec });
+      return;
+    }
+  }
+
+  if (url.pathname === "/api/v1/daily-inspections") {
+    if (req.method === "GET") {
+      const companyId = Number(url.searchParams.get("company_id"));
+      const vid = url.searchParams.get("vehicle_id")
+        ? Number(url.searchParams.get("vehicle_id"))
+        : null;
+      const shiftType = url.searchParams.get("shift_type");
+      const rows = [...dailyInspections.values()]
+        .filter(
+          (i) =>
+            i.company_id === companyId &&
+            (vid === null || i.vehicle_id === vid) &&
+            (!shiftType || i.shift_type === shiftType),
+        )
+        .sort((a, b) => b.id - a.id);
+      json(200, {
+        data: rows,
+        meta: { current_page: 1, last_page: 1, per_page: 25, total: rows.length },
+      });
+      return;
+    }
+    if (req.method === "POST") {
+      const vid = Number(input.vehicle_id);
+      const veh = vehicles.get(vid);
+      if (!veh) {
+        fail(422, { vehicle_id: ["Select a valid fleet asset."] });
+        return;
+      }
+      const supervisor = String(input.supervisor_signed_by ?? "").trim();
+      if (!supervisor) {
+        fail(422, {
+          supervisor_signed_by: [
+            "Site Supervisor digital sign-off name is required.",
+          ],
+        });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const checks = {
+        engine_oil_ok: Boolean(input.engine_oil_ok),
+        coolant_ok: Boolean(input.coolant_ok),
+        hydraulic_sight_glass_ok: Boolean(input.hydraulic_sight_glass_ok),
+        hose_leaks_none: Boolean(input.hose_leaks_none),
+        battery_24v_ok: Boolean(input.battery_24v_ok),
+        lights_warnings_ok: Boolean(input.lights_warnings_ok),
+        brakes_ok: Boolean(input.brakes_ok),
+        tyres_tracks_ok: Boolean(input.tyres_tracks_ok),
+        safety_gear_ok: Boolean(input.safety_gear_ok),
+      };
+      const criticalFailures = [];
+      if (!checks.brakes_ok) criticalFailures.push("Brakes");
+      if (!checks.hose_leaks_none) criticalFailures.push("Hydraulic hose leaks");
+      if (!checks.battery_24v_ok) criticalFailures.push("24V battery / electrical");
+      if (!checks.tyres_tracks_ok) criticalFailures.push("Tyres / tracks");
+      if (!checks.safety_gear_ok) criticalFailures.push("Fire extinguisher / safety kit");
+
+      const overallPassed = Object.values(checks).every(Boolean);
+      const odo = Number(input.odometer ?? veh.odometer ?? 0);
+      const hrs =
+        input.engine_hours !== undefined &&
+        input.engine_hours !== null &&
+        input.engine_hours !== ""
+          ? Number(input.engine_hours)
+          : (veh.engine_hours ?? null);
+      if (odo > (veh.odometer ?? 0)) veh.odometer = odo;
+      if (hrs !== null && !Number.isNaN(hrs) && hrs > (veh.engine_hours ?? 0)) {
+        veh.engine_hours = hrs;
+      }
+
+      let autoIncidentId = null;
+      if (criticalFailures.length > 0) {
+        autoIncidentId = nextId++;
+        const rcaDue = new Date(Date.now() + 48 * 3600000).toISOString();
+        const autoInc = {
+          id: autoIncidentId,
+          company_id: veh.company_id,
+          branch_id: veh.branch_id,
+          vehicle_id: veh.id,
+          vehicle_registration: veh.registration,
+          rental_id: null,
+          driver_name: user.name,
+          incident_type: "breakdown",
+          severity: "major",
+          sla_tier: "tier_1_critical",
+          loto_required: true,
+          occurred_at: nowIso,
+          triaged_at: null,
+          diagnosed_at: null,
+          parts_issued_at: null,
+          repaired_at: null,
+          gm_escalated_at: null,
+          rca_due_at: rcaDue,
+          rca: null,
+          location: veh.current_location ?? "Site / Yard Inspection",
+          description: `Auto-escalated from Daily ${input.shift_type === "post_shift" ? "Post-Shift" : "Pre-Start"} Check — critical safety defects: ${criticalFailures.join(", ")}. ${input.notes ? String(input.notes) : ""}`.trim(),
+          insurance_claim_number: null,
+          estimated_cost_minor: null,
+          work_order_id: null,
+          status: "reported",
+          created_at: nowIso,
+        };
+        incidents.set(autoIncidentId, autoInc);
+        veh.status = "awaiting_inspection";
+        veh.updated_at = nowIso;
+
+        const nid = nextId++;
+        notifications.set(nid, {
+          id: nid,
+          company_id: veh.company_id,
+          branch_id: veh.branch_id,
+          required_permission: "work_orders.view",
+          severity: "danger",
+          title: `Safety Hold Triggered — ${veh.registration} (Incident #${autoIncidentId})`,
+          body: `Critical pre-start defect (${criticalFailures.join(", ")}). Asset locked in Awaiting Inspection with LOTO required.`,
+          href: `/companies/${veh.company_id}/maintenance?tab=incidents&branch=all`,
+          read_by: [],
+          created_at: nowIso,
+        });
+        const auditId = nextId++;
+        auditEvents.set(auditId, {
+          id: auditId,
+          company_id: veh.company_id,
+          actor_name: user.name,
+          action: "daily_inspection.safety_hold_triggered",
+          entity_type: "vehicle",
+          entity_id: veh.id,
+          summary: `Daily check failed (${criticalFailures.join(", ")}) on ${veh.registration}; auto-opened Tier 1 Incident #${autoIncidentId} with LOTO and safety hold.`,
+          created_at: nowIso,
+        });
+      }
+
+      const id = nextId++;
+      const rec = {
+        id,
+        company_id: Number(input.company_id ?? veh.company_id),
+        branch_id: Number(input.branch_id ?? veh.branch_id),
+        vehicle_id: vid,
+        vehicle_registration: veh.registration,
+        shift_type: input.shift_type === "post_shift" ? "post_shift" : "pre_start",
+        inspected_at: String(input.inspected_at ?? nowIso.slice(0, 10)),
+        odometer: odo,
+        engine_hours: hrs,
+        ...checks,
+        overall_passed: overallPassed,
+        supervisor_signed_by: supervisor,
+        supervisor_signed_at: nowIso,
+        recorded_by_name: user.name,
+        auto_incident_id: autoIncidentId,
+        notes: input.notes ? String(input.notes) : null,
+        created_at: nowIso,
+      };
+      dailyInspections.set(id, rec);
+      completedWrites++;
+      json(201, { data: rec });
+      return;
+    }
+  }
+
+  const incRcaMatch = url.pathname.match(/^\/api\/v1\/incidents\/(\d+)\/rca$/);
+  if (incRcaMatch && req.method === "POST") {
+    const inc = incidents.get(Number(incRcaMatch[1]));
+    if (!inc) {
+      fail(404);
+      return;
+    }
+    const fieldsToCheck = [
+      ["why_1", "Why #1"],
+      ["why_2", "Why #2"],
+      ["why_3", "Why #3"],
+      ["why_4", "Why #4"],
+      ["why_5", "Why #5"],
+      ["corrective_action", "Corrective action"],
+      ["preventive_action", "Preventive action"],
+    ];
+    const fieldErrs = {};
+    for (const [k, label] of fieldsToCheck) {
+      if (String(input[k] ?? "").trim().length < 5) {
+        fieldErrs[k] = [`${label} must be at least 5 characters.`];
+      }
+    }
+    if (Object.keys(fieldErrs).length > 0) {
+      fail(422, fieldErrs);
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    inc.rca = {
+      why_1: String(input.why_1).trim(),
+      why_2: String(input.why_2).trim(),
+      why_3: String(input.why_3).trim(),
+      why_4: String(input.why_4).trim(),
+      why_5: String(input.why_5).trim(),
+      root_cause_summary: input.root_cause_summary
+        ? String(input.root_cause_summary).trim()
+        : String(input.why_5).trim(),
+      corrective_action: String(input.corrective_action).trim(),
+      preventive_action: String(input.preventive_action).trim(),
+      completed_by: user.name,
+      completed_at: nowIso,
+    };
+    const auditId = nextId++;
+    auditEvents.set(auditId, {
+      id: auditId,
+      company_id: inc.company_id,
+      actor_name: user.name,
+      action: "incident.rca_completed",
+      entity_type: "incident",
+      entity_id: inc.id,
+      summary: `Completed 5-Why Root Cause Analysis for Incident #${inc.id} (${inc.vehicle_registration ?? "Asset"}).`,
+      created_at: nowIso,
+    });
+    completedWrites++;
+    json(200, { data: inc });
     return;
   }
 
@@ -5866,8 +6242,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       fail(404);
       return;
     }
+    const veh = vehicles.get(inc.vehicle_id);
     const woId = nextId++;
     const nowIso = new Date().toISOString();
+    const route = veh?.maintenance_responsibility ?? "internal_workshop";
     const wo = {
       id: woId,
       company_id: inc.company_id,
@@ -5882,11 +6260,26 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       due_at: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
       started_at: null,
       completed_at: null,
-      odometer_at_service: vehicles.get(inc.vehicle_id)?.odometer ?? 0,
-      labor_cost_minor: inc.estimated_cost_minor ?? 0,
+      odometer_at_service: veh?.odometer ?? 0,
+      labour_cost_minor: inc.estimated_cost_minor ?? 0,
       parts_cost_minor: 0,
       total_cost_minor: inc.estimated_cost_minor ?? 0,
       notes: inc.insurance_claim_number ? `Insurance claim ${inc.insurance_claim_number}` : null,
+      completion_notes: null,
+      expense_id: null,
+      maintenance_route: route,
+      dealer_name: route === "external_dealer" ? (veh?.dealer_name ?? null) : null,
+      warranty_override_reason: null,
+      warranty_override_by: null,
+      requires_ratification: false,
+      sla_tier: inc.sla_tier ?? "tier_3_moderate",
+      loto_verified: false,
+      loto_tag_number: null,
+      loto_verified_by: null,
+      loto_verified_at: null,
+      rts_certificate: null,
+      schedule_id: null,
+      incident_id: inc.id,
       items: [],
       created_at: nowIso,
       updated_at: nowIso,
@@ -5894,8 +6287,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     workOrders.set(woId, wo);
     inc.work_order_id = woId;
     inc.status = "repairing";
+    if (!inc.triaged_at) inc.triaged_at = nowIso;
+    if (!inc.diagnosed_at) inc.diagnosed_at = nowIso;
     completedWrites++;
-    json(201, { data: { incident: inc, work_order: wo } });
+    json(201, { data: { incident: inc, work_order: decorateWorkOrder(wo) } });
     return;
   }
 
@@ -5924,6 +6319,24 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       const id = nextId++;
       const vid = Number(input.vehicle_id);
       const veh = vehicles.get(vid);
+      const nowIso = new Date().toISOString();
+      const slaTier =
+        input.sla_tier ??
+        (input.severity === "total_loss" || input.severity === "major"
+          ? "tier_1_critical"
+          : input.severity === "moderate"
+            ? "tier_3_moderate"
+            : "tier_4_minor");
+      const occurredAt = String(
+        input.occurred_at ?? input.incident_date ?? nowIso,
+      );
+      const occurredMs = Date.parse(occurredAt);
+      const rcaDueAt =
+        slaTier === "tier_1_critical"
+          ? new Date(
+              (Number.isNaN(occurredMs) ? Date.now() : occurredMs) + 48 * 3600000,
+            ).toISOString()
+          : null;
       const rec = {
         id,
         company_id: Number(input.company_id ?? veh?.company_id ?? 1),
@@ -5934,9 +6347,19 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         driver_name: input.driver_name ? String(input.driver_name) : null,
         incident_type: String(input.incident_type ?? "accident"),
         severity: String(input.severity ?? "minor"),
-        occurred_at: String(
-          input.occurred_at ?? input.incident_date ?? new Date().toISOString().slice(0, 10),
-        ),
+        sla_tier: slaTier,
+        loto_required:
+          input.loto_required !== undefined
+            ? Boolean(input.loto_required)
+            : slaTier === "tier_1_critical",
+        occurred_at: occurredAt,
+        triaged_at: null,
+        diagnosed_at: null,
+        parts_issued_at: null,
+        repaired_at: null,
+        gm_escalated_at: null,
+        rca_due_at: rcaDueAt,
+        rca: null,
         location: input.location ? String(input.location) : null,
         description: String(input.description ?? ""),
         insurance_claim_number: input.insurance_claim_number
@@ -5946,7 +6369,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           input.estimated_cost_minor != null ? Number(input.estimated_cost_minor) : null,
         work_order_id: null,
         status: "reported",
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
       };
       incidents.set(id, rec);
       if (veh && (input.mark_vehicle_unsafe || input.mark_vehicle_status)) {
@@ -5965,6 +6388,28 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       if (!rec) {
         fail(404);
         return;
+      }
+      if (
+        input.status === "closed" &&
+        rec.sla_tier === "tier_1_critical" &&
+        !rec.rca?.why_5
+      ) {
+        fail(422, {
+          rca: [
+            "SOP §4B Step 8: Complete the mandatory 48-hour 5-Why Root Cause Analysis before closing a Tier 1 Critical incident.",
+          ],
+        });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      if (input.status === "assessing" && !rec.triaged_at) {
+        rec.triaged_at = nowIso;
+      }
+      if (input.status === "repairing" && !rec.diagnosed_at) {
+        rec.diagnosed_at = nowIso;
+      }
+      if (input.status === "closed" && !rec.repaired_at) {
+        rec.repaired_at = nowIso;
       }
       Object.assign(rec, input, { id: incId });
       completedWrites++;
@@ -6289,6 +6734,61 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return;
   }
 
+  const schedGenMatch = url.pathname.match(
+    /^\/api\/v1\/maintenance-schedules\/(\d+)\/generate-work-order$/,
+  );
+  if (schedGenMatch && req.method === "POST") {
+    const sched = maintenanceSchedules.get(Number(schedGenMatch[1]));
+    if (!sched) {
+      fail(404);
+      return;
+    }
+    const v = vehicles.get(sched.vehicle_id);
+    const route = v?.maintenance_responsibility ?? "internal_workshop";
+    const woId = nextId++;
+    const nowIso = new Date().toISOString();
+    const created = {
+      id: woId,
+      company_id: sched.company_id,
+      branch_id: sched.branch_id,
+      vehicle_id: sched.vehicle_id,
+      created_by: user.id,
+      title: `PM: ${sched.service_name}`,
+      status: "open",
+      due_at:
+        sched.next_due_at ||
+        new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
+      started_at: null,
+      completed_at: null,
+      labour_cost_minor: 0,
+      parts_cost_minor: 0,
+      notes: sched.checklist_notes
+        ? `Generated from PM Schedule #${sched.id}: ${sched.checklist_notes}`
+        : `Generated from PM Schedule #${sched.id}.`,
+      completion_notes: null,
+      expense_id: null,
+      maintenance_route: route,
+      dealer_name: route === "external_dealer" ? (v?.dealer_name ?? null) : null,
+      warranty_override_reason: null,
+      warranty_override_by: null,
+      requires_ratification: false,
+      sla_tier: "tier_4_minor",
+      loto_verified: false,
+      loto_tag_number: null,
+      loto_verified_by: null,
+      loto_verified_at: null,
+      rts_certificate: null,
+      schedule_id: sched.id,
+      incident_id: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    workOrders.set(woId, created);
+    completedWrites++;
+    json(201, { data: decorateWorkOrder(created) });
+    return;
+  }
+
   const schedMatch = url.pathname.match(
     /^\/api\/v1\/maintenance-schedules(?:\/(\d+))?$/,
   );
@@ -6297,16 +6797,36 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const decorateSched = (s) => {
       const v = vehicles.get(s.vehicle_id);
       const curOdo = v?.odometer ?? 0;
+      const curHours = Number(v?.engine_hours ?? 0);
       const nextOdo = s.interval_km ? s.last_service_odometer + s.interval_km : null;
+      const nextHours = s.interval_hours
+        ? Number(s.last_service_hours ?? 0) + Number(s.interval_hours)
+        : null;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const soonIso = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
       let status = "ok";
-      if (nextOdo !== null && curOdo >= nextOdo) status = "overdue";
-      else if (nextOdo !== null && curOdo >= nextOdo - 1000) status = "due_soon";
+      if (
+        (nextOdo !== null && curOdo >= nextOdo) ||
+        (nextHours !== null && curHours >= nextHours) ||
+        (s.next_due_at && s.next_due_at.slice(0, 10) < todayIso)
+      ) {
+        status = "overdue";
+      } else if (
+        (nextOdo !== null && curOdo >= nextOdo - Math.max(500, s.interval_km * 0.1)) ||
+        (nextHours !== null &&
+          curHours >= nextHours - Math.max(10, Number(s.interval_hours) * 0.1)) ||
+        (s.next_due_at && s.next_due_at.slice(0, 10) <= soonIso)
+      ) {
+        status = "due_soon";
+      }
       return {
         ...s,
         vehicle_registration: v?.registration ?? null,
         vehicle_label: v ? `${v.make} ${v.model}` : null,
         current_odometer: curOdo,
+        current_engine_hours: curHours,
         next_due_odometer: nextOdo,
+        next_due_hours: nextHours,
         next_due_at: s.next_due_at ?? null,
         status,
       };
@@ -6327,17 +6847,29 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     }
     if (req.method === "POST" && !scId) {
       const id = nextId++;
+      const intervalDays = input.interval_days ? Number(input.interval_days) : null;
+      const nextDueAt =
+        input.next_due_at ||
+        (intervalDays
+          ? new Date(Date.now() + intervalDays * 86400000).toISOString().slice(0, 10)
+          : null);
       const rec = {
         id,
         company_id: Number(input.company_id),
         branch_id: Number(input.branch_id ?? 2),
         vehicle_id: Number(input.vehicle_id),
         service_name: String(input.service_name ?? "").trim(),
+        pm_tier: input.pm_tier ? String(input.pm_tier) : null,
         interval_km: input.interval_km ? Number(input.interval_km) : null,
-        interval_days: input.interval_days ? Number(input.interval_days) : null,
+        interval_hours: input.interval_hours ? Number(input.interval_hours) : null,
+        interval_days: intervalDays,
         last_service_odometer: Number(input.last_service_odometer ?? 0),
+        last_service_hours: Number(input.last_service_hours ?? 0),
         last_service_at: input.last_service_at ?? null,
-        next_due_at: null,
+        next_due_at: nextDueAt,
+        checklist_notes: input.checklist_notes
+          ? String(input.checklist_notes)
+          : null,
         is_active: true,
       };
       maintenanceSchedules.set(id, rec);
@@ -8142,7 +8674,45 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(403);
         return;
       }
+      const veh = vehicles.get(Number(input.vehicle_id));
+      const requestedRoute =
+        input.maintenance_route === "external_dealer"
+          ? "external_dealer"
+          : "internal_workshop";
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const underActiveWarranty =
+        veh?.maintenance_responsibility === "external_dealer" &&
+        (!veh.warranty_ends_at || veh.warranty_ends_at.slice(0, 10) >= todayIso);
+      const overrideReason = String(input.warranty_override_reason ?? "").trim();
+      const canOverride =
+        user.is_platform_admin ||
+        user.roles.includes("maintenance-manager") ||
+        user.roles.includes("system-administrator") ||
+        user.roles.includes("company-admin");
+      let requiresRatification = false;
+      let warrantyOverrideBy = null;
+      if (underActiveWarranty && requestedRoute === "internal_workshop") {
+        if (!canOverride) {
+          fail(422, {
+            maintenance_route: [
+              `SOP Phase 1 Warranty Lock: ${veh.registration} is under active OEM dealer warranty (${veh.dealer_name ?? "External Dealer"}). Route to External Dealer — only Maintenance Manager can grant an emergency override.`,
+            ],
+          });
+          return;
+        }
+        if (overrideReason.length < 10) {
+          fail(422, {
+            warranty_override_reason: [
+              `SOP Phase 1 Warranty Lock: ${veh.registration} is under active OEM warranty (${veh.dealer_name ?? "External Dealer"}). Route to External Dealer or provide a written Emergency Override justification (min 10 chars) for GM/COO ratification.`,
+            ],
+          });
+          return;
+        }
+        requiresRatification = true;
+        warrantyOverrideBy = user.name;
+      }
       const id = nextId++;
+      const nowIso = new Date().toISOString();
       const created = {
         id,
         company_id: Number(input.company_id),
@@ -8159,10 +8729,52 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         notes: input.notes ? String(input.notes) : null,
         completion_notes: null,
         expense_id: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        maintenance_route: requestedRoute,
+        dealer_name:
+          requestedRoute === "external_dealer"
+            ? String(input.dealer_name ?? veh?.dealer_name ?? "").trim() || null
+            : null,
+        warranty_override_reason: requiresRatification ? overrideReason : null,
+        warranty_override_by: warrantyOverrideBy,
+        requires_ratification: requiresRatification,
+        sla_tier: input.sla_tier ? String(input.sla_tier) : null,
+        loto_verified: false,
+        loto_tag_number: null,
+        loto_verified_by: null,
+        loto_verified_at: null,
+        rts_certificate: null,
+        schedule_id: input.schedule_id ? Number(input.schedule_id) : null,
+        incident_id: input.incident_id ? Number(input.incident_id) : null,
+        created_at: nowIso,
+        updated_at: nowIso,
       };
       workOrders.set(id, created);
+      if (requiresRatification) {
+        const auditId = nextId++;
+        auditEvents.set(auditId, {
+          id: auditId,
+          company_id: created.company_id,
+          actor_name: user.name,
+          action: "work_order.warranty_override",
+          entity_type: "work_order",
+          entity_id: id,
+          summary: `Emergency Warranty Override on WO #${id} (${veh?.registration}): ${overrideReason}. Flagged for next-day GM/COO ratification.`,
+          created_at: nowIso,
+        });
+        const nid = nextId++;
+        notifications.set(nid, {
+          id: nid,
+          company_id: created.company_id,
+          branch_id: created.branch_id,
+          required_permission: "approvals.view",
+          severity: "warning",
+          title: `Warranty Override Ratification Required — WO #${id}`,
+          body: `${user.name} invoked an Emergency Warranty Override on ${veh?.registration} (${veh?.dealer_name ?? "Dealer"}). GM/COO ratification required next business day.`,
+          href: `/companies/${created.company_id}/maintenance?branch=all`,
+          read_by: [],
+          created_at: nowIso,
+        });
+      }
       completedWrites++;
       json(201, { data: decorateWorkOrder(created) });
       return;
@@ -8201,10 +8813,35 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           fail(409);
           return;
         }
+        const lotoTag = String(input.loto_tag_number ?? "").trim();
+        if (input.loto_verified !== true || lotoTag.length < 2) {
+          fail(422, {
+            loto_tag_number: [
+              "SOP §4B Step 1: Confirm Lock-Out / Tag-Out (LOTO) isolation and record the LOTO tag number before starting work.",
+            ],
+          });
+          return;
+        }
+        const nowIso = new Date().toISOString();
         wo.status = "in_progress";
-        wo.started_at = new Date().toISOString();
-        wo.updated_at = wo.started_at;
+        wo.started_at = nowIso;
+        wo.updated_at = nowIso;
+        wo.loto_verified = true;
+        wo.loto_tag_number = lotoTag;
+        wo.loto_verified_by = user.name;
+        wo.loto_verified_at = nowIso;
         v.status = "maintenance";
+        const auditId = nextId++;
+        auditEvents.set(auditId, {
+          id: auditId,
+          company_id: wo.company_id,
+          actor_name: user.name,
+          action: "work_order.loto_verified",
+          entity_type: "work_order",
+          entity_id: wo.id,
+          summary: `Verified LOTO tag ${lotoTag} and started WO #${wo.id} (${v.registration}).`,
+          created_at: nowIso,
+        });
         completedWrites++;
         json(200, { data: decorateWorkOrder(wo) });
         return;
@@ -8218,6 +8855,17 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         const qty = Number(input.quantity);
         if (!part || !Number.isInteger(qty) || qty < 1) {
           fail(422, { quantity: ["Select a valid part and positive quantity."] });
+          return;
+        }
+        if (
+          part.part_condition === "used" ||
+          part.part_condition === "refurbished"
+        ) {
+          fail(422, {
+            part_id: [
+              "SOP §4B prohibits used or refurbished spare parts. Only Brand-New OEM or Approved Equivalent parts may be issued.",
+            ],
+          });
           return;
         }
         if (partOnHand(part.id) < qty) {
@@ -8241,6 +8889,12 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         const lineCost = qty * part.unit_cost_minor;
         wo.parts_cost_minor += lineCost;
         wo.updated_at = new Date().toISOString();
+        if (wo.incident_id) {
+          const linkedInc = incidents.get(wo.incident_id);
+          if (linkedInc && !linkedInc.parts_issued_at) {
+            linkedInc.parts_issued_at = wo.updated_at;
+          }
+        }
         if (lineCost > 0) {
           postJournalEntry({
             companyId: wo.company_id,
@@ -8265,16 +8919,69 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           fail(409);
           return;
         }
+        const rts = input.rts_certificate;
+        const plannerSigner = String(rts?.planner_signed_by ?? "").trim();
+        const managerSigner = String(rts?.manager_signed_by ?? "").trim();
+        if (
+          !rts ||
+          rts.hydraulic_pressure_test_passed !== true ||
+          rts.electrical_load_test_passed !== true ||
+          rts.safety_validation_passed !== true ||
+          !plannerSigner ||
+          !managerSigner
+        ) {
+          fail(422, {
+            rts_certificate: [
+              "SOP §4B Step 7: Complete the Return-to-Service Certificate (Hydraulic, Electrical & Safety checks passed + Planner & Manager sign-offs) before releasing the asset.",
+            ],
+          });
+          return;
+        }
+        if (plannerSigner.toLowerCase() === managerSigner.toLowerCase()) {
+          fail(422, {
+            rts_certificate: [
+              "SOP §1.4 Segregation of Duties: Maintenance Planner and Maintenance Manager sign-offs on the Return-to-Service Certificate must be distinct people.",
+            ],
+          });
+          return;
+        }
         if (input.labour_cost_minor !== undefined) {
           wo.labour_cost_minor = Math.max(0, Number(input.labour_cost_minor));
         }
         if (input.completion_notes) {
           wo.completion_notes = String(input.completion_notes);
         }
+        const nowIso = new Date().toISOString();
+        wo.rts_certificate = {
+          hydraulic_pressure_test_passed: true,
+          electrical_load_test_passed: true,
+          safety_validation_passed: true,
+          planner_signed_by: plannerSigner,
+          manager_signed_by: managerSigner,
+          signed_at: nowIso,
+          notes: rts.notes ? String(rts.notes) : null,
+        };
         wo.status = "completed";
-        wo.completed_at = new Date().toISOString();
-        wo.updated_at = wo.completed_at;
+        wo.completed_at = nowIso;
+        wo.updated_at = nowIso;
         if (v) v.status = "available";
+        if (wo.incident_id) {
+          const linkedInc = incidents.get(wo.incident_id);
+          if (linkedInc && !linkedInc.repaired_at) {
+            linkedInc.repaired_at = nowIso;
+          }
+        }
+        const auditId = nextId++;
+        auditEvents.set(auditId, {
+          id: auditId,
+          company_id: wo.company_id,
+          actor_name: user.name,
+          action: "work_order.rts_certified",
+          entity_type: "work_order",
+          entity_id: wo.id,
+          summary: `Issued Return-to-Service Certificate for WO #${wo.id} (${v?.registration}); asset released to Available. Signed by ${plannerSigner} & ${managerSigner}.`,
+          created_at: nowIso,
+        });
         const total = wo.labour_cost_minor + wo.parts_cost_minor;
         if (total > 0) {
           const expId = nextId++;
@@ -8382,6 +9089,15 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(403);
         return;
       }
+      const cond = String(input.part_condition ?? "brand_new_oem");
+      if (cond === "used" || cond === "refurbished") {
+        fail(422, {
+          part_condition: [
+            "SOP §4B prohibits used or refurbished spare parts. Only Brand-New OEM or Approved Equivalent parts are permitted.",
+          ],
+        });
+        return;
+      }
       const id = nextId++;
       const created = {
         id,
@@ -8389,6 +9105,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         branch_id: Number(input.branch_id),
         sku: String(input.sku ?? "").trim().toUpperCase(),
         name: String(input.name ?? "").trim(),
+        oem_part_number: input.oem_part_number
+          ? String(input.oem_part_number).trim()
+          : null,
+        part_condition: cond,
         unit_cost_minor: Math.max(0, Number(input.unit_cost_minor ?? 0)),
         min_stock: Math.max(0, Number(input.min_stock ?? 0)),
         created_at: new Date().toISOString(),
@@ -8409,9 +9129,27 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(404);
         return;
       }
+      if (
+        input.part_condition === "used" ||
+        input.part_condition === "refurbished"
+      ) {
+        fail(422, {
+          part_condition: [
+            "SOP §4B prohibits used or refurbished spare parts. Only Brand-New OEM or Approved Equivalent parts are permitted.",
+          ],
+        });
+        return;
+      }
       Object.assign(p, {
         sku: input.sku ? String(input.sku).trim().toUpperCase() : p.sku,
         name: input.name ? String(input.name).trim() : p.name,
+        oem_part_number:
+          input.oem_part_number !== undefined
+            ? input.oem_part_number
+              ? String(input.oem_part_number).trim()
+              : null
+            : p.oem_part_number,
+        part_condition: input.part_condition ?? p.part_condition ?? "brand_new_oem",
         unit_cost_minor:
           input.unit_cost_minor !== undefined
             ? Math.max(0, Number(input.unit_cost_minor))
@@ -10147,6 +10885,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         company_id: Number(fields.company_id),
         branch_id: Number(fields.branch_id),
         uploaded_by: user.id,
+        category: fields.category || "other",
         entity_type: entityType,
         entity_id: entityId,
         original_name: multipartData.file.original_name,
@@ -10238,6 +10977,8 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
     const typeFilter = url.searchParams.get("type");
     const statusFilter = url.searchParams.get("status");
+    const assetClassFilter = url.searchParams.get("asset_class");
+    const maintRespFilter = url.searchParams.get("maintenance_responsibility");
     const includeStats =
       isStatsEndpoint || url.searchParams.get("include_stats") === "1";
     const from = url.searchParams.get("from") ?? "";
@@ -10285,6 +11026,14 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           return false;
       } else {
         if (statusFilter && r.status !== statusFilter) return false;
+        if (assetClassFilter && (r.asset_class ?? "vehicle") !== assetClassFilter)
+          return false;
+        if (
+          maintRespFilter &&
+          (r.maintenance_responsibility ?? "internal_workshop") !==
+            maintRespFilter
+        )
+          return false;
         if (minRate !== null && r.daily_rate_minor < minRate) return false;
         if (maxRate !== null && r.daily_rate_minor > maxRate) return false;
         if (unpricedOnly && r.daily_rate_minor > 0) return false;

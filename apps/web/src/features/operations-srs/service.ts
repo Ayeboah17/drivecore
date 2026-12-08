@@ -9,11 +9,13 @@ import {
   rateCardSchema,
   vehicleComponentSchema,
   vehicleInspectionSchema,
+  workOrderSchema,
   type FuelTransaction,
   type MaintenanceSchedule,
   type RateCard,
   type VehicleComponent,
   type VehicleInspection,
+  type WorkOrder,
 } from "@/lib/api/contracts";
 import { getCompanySettings } from "@/features/quotations/service";
 import {
@@ -134,6 +136,21 @@ export async function createMaintenanceSchedule(
     signal,
   });
   return z.object({ data: maintenanceScheduleSchema }).parse(payload).data;
+}
+
+export async function generateWorkOrderFromSchedule(
+  scheduleId: number,
+  signal?: AbortSignal,
+): Promise<WorkOrder> {
+  const payload = await request(
+    `api/v1/maintenance-schedules/${scheduleId}/generate-work-order`,
+    {
+      method: "POST",
+      body: {},
+      signal,
+    },
+  );
+  return z.object({ data: workOrderSchema }).parse(payload).data;
 }
 
 export async function listVehicleComponents(

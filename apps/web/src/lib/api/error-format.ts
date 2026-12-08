@@ -49,6 +49,13 @@ const FIELD_LABELS: Record<string, string> = {
   min_stock: "Minimum stock",
   sku: "Part SKU",
   completion_notes: "Completion notes",
+  maintenance_route: "Maintenance route",
+  warranty_override_reason: "Warranty override justification",
+  loto_tag_number: "LOTO tag #",
+  rts_certificate: "Return-to-Service Certificate",
+  part_condition: "Part condition",
+  rca: "5-Why Root Cause Analysis",
+  supervisor_signed_by: "Site Supervisor sign-off",
 };
 
 const MESSAGE_REPLACEMENTS: readonly [RegExp, string][] = [

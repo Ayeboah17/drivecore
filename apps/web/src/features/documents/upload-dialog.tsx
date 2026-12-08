@@ -10,8 +10,11 @@ import {
   humanizeFieldMessage,
 } from "@/lib/api/error-format";
 import {
+  complianceCategories,
+  complianceCategoryLabels,
   documentEntityLabels,
   documentEntityTypes,
+  type ComplianceCategory,
   type DocumentEntityType,
   type DocumentRecord,
 } from "@/lib/api/contracts";
@@ -37,6 +40,7 @@ function UploadDocumentForm({
   fixedBranchId,
   fixedEntityType,
   fixedEntityId,
+  defaultCategory,
   onBusyChange,
   onCancel,
   onUploaded,
@@ -44,6 +48,7 @@ function UploadDocumentForm({
   fixedBranchId?: number;
   fixedEntityType?: DocumentEntityType;
   fixedEntityId?: number;
+  defaultCategory?: ComplianceCategory;
   onBusyChange: (busy: boolean) => void;
   onCancel: () => void;
   onUploaded: (doc: DocumentRecord, meta: { requestedExpiry: boolean }) => void;
@@ -67,6 +72,14 @@ function UploadDocumentForm({
         : "";
 
   const [branchId, setBranchId] = useState(defaultBranch);
+  const [category, setCategory] = useState<ComplianceCategory>(
+    defaultCategory ??
+      (fixedEntityType === "vehicle"
+        ? "roadworthy"
+        : fixedEntityType === "customer"
+          ? "kyc"
+          : "other"),
+  );
   const [entityType, setEntityType] = useState<DocumentEntityType | "">(
     fixedEntityType ?? "",
   );
@@ -123,6 +136,7 @@ function UploadDocumentForm({
           companyId: Number(scope.companyId),
           branchId: Number(branchId),
           file,
+          category,
           entityType: entityType || undefined,
           entityId: entityType ? Number(entityId) : undefined,
           expiresAt: expiresAt || undefined,
@@ -170,6 +184,24 @@ function UploadDocumentForm({
               Selected: {file.name} ({formatFileSize(file.size)})
             </p>
           ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor={`${formId}-category`}
+            className="text-sm font-medium"
+          >
+            Compliance / document category
+          </label>
+          <DriveCoreSelect
+            id={`${formId}-category`}
+            value={category}
+            onValueChange={(val) => setCategory(val as ComplianceCategory)}
+            options={complianceCategories.map((c) => ({
+              value: c,
+              label: complianceCategoryLabels[c],
+            }))}
+          />
         </div>
 
         {!fixedBranchId ? (
@@ -314,6 +346,7 @@ export function UploadDocumentDialog({
   fixedBranchId,
   fixedEntityType,
   fixedEntityId,
+  defaultCategory,
   onUploaded,
 }: {
   open: boolean;
@@ -321,6 +354,7 @@ export function UploadDocumentDialog({
   fixedBranchId?: number;
   fixedEntityType?: DocumentEntityType;
   fixedEntityId?: number;
+  defaultCategory?: ComplianceCategory;
   onUploaded: (doc: DocumentRecord, meta: { requestedExpiry: boolean }) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -354,6 +388,7 @@ export function UploadDocumentDialog({
             fixedBranchId={fixedBranchId}
             fixedEntityType={fixedEntityType}
             fixedEntityId={fixedEntityId}
+            defaultCategory={defaultCategory}
             onBusyChange={setBusy}
             onCancel={() => onOpenChange(false)}
             onUploaded={(doc, meta) => {

@@ -5,6 +5,9 @@ import {
   pageSchema,
   vehicleSummarySchema,
   workOrderSchema,
+  type MaintenanceResponsibility,
+  type RtsCertificate,
+  type SlaTier,
   type VehicleSummary,
   type WorkOrder,
 } from "@/lib/api/contracts";
@@ -68,6 +71,10 @@ export async function createWorkOrder(
     due_at: string;
     labour_cost_minor: number;
     notes?: string;
+    maintenance_route?: MaintenanceResponsibility;
+    dealer_name?: string | null;
+    warranty_override_reason?: string | null;
+    sla_tier?: SlaTier | null;
   },
   signal: AbortSignal,
 ): Promise<WorkOrder> {
@@ -85,11 +92,12 @@ export async function createWorkOrder(
 
 export async function startWorkOrder(
   workOrderId: number,
+  body: { loto_verified: boolean; loto_tag_number: string },
   signal: AbortSignal,
 ): Promise<WorkOrder> {
   const payload = await request(`api/v1/work-orders/${workOrderId}/start`, {
     method: "POST",
-    body: {},
+    body,
     signal,
   });
   const parsed = z.object({ data: workOrderSchema }).safeParse(payload);
@@ -117,7 +125,19 @@ export async function consumeWorkOrderParts(
 
 export async function completeWorkOrder(
   workOrderId: number,
-  body: { labour_cost_minor?: number; completion_notes?: string },
+  body: {
+    labour_cost_minor?: number;
+    completion_notes?: string;
+    rts_certificate: Pick<
+      RtsCertificate,
+      | "hydraulic_pressure_test_passed"
+      | "electrical_load_test_passed"
+      | "safety_validation_passed"
+      | "planner_signed_by"
+      | "manager_signed_by"
+      | "notes"
+    >;
+  },
   signal: AbortSignal,
 ): Promise<WorkOrder> {
   const payload = await request(`api/v1/work-orders/${workOrderId}/complete`, {

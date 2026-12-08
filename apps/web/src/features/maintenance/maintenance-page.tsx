@@ -11,9 +11,12 @@ import {
   CheckCircle2,
   Clock,
   Fuel,
+  Lock,
   PackageMinus,
   Play,
   Plus,
+  ShieldAlert,
+  ShieldCheck,
   Wrench,
   X,
 } from "lucide-react";
@@ -39,8 +42,17 @@ import { ApiError, errorText } from "@/lib/api/client";
 import {
   can,
   canAccessMaintenance,
+  canOverrideWarranty,
   formatMoneyMinor,
+  getVehicleWarrantyState,
+  maintenanceResponsibilities,
+  maintenanceResponsibilityLabels,
   parseMajorToMinor,
+  partConditionLabels,
+  slaTierSpecs,
+  slaTiers,
+  type MaintenanceResponsibility,
+  type SlaTier,
   type Vehicle,
   type WorkOrder,
 } from "@/lib/api/contracts";
@@ -525,8 +537,31 @@ export function LiveMaintenancePage() {
                         {wo.vehicle_registration ?? `Vehicle #${wo.vehicle_id}`}
                       </PlateTag>
                     </DataTableCell>
-                    <DataTableCell className="max-w-[16rem] truncate font-medium">
-                      {wo.title}
+                    <DataTableCell className="max-w-[18rem] font-medium">
+                      <span className="block truncate">{wo.title}</span>
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            wo.maintenance_route === "external_dealer"
+                              ? "bg-link/10 text-link"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {wo.maintenance_route === "external_dealer"
+                            ? `Dealer: ${wo.dealer_name ?? "External"}`
+                            : "Internal Workshop"}
+                        </span>
+                        {wo.loto_verified && wo.loto_tag_number ? (
+                          <span className="rounded bg-success/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-success-foreground">
+                            LOTO: {wo.loto_tag_number}
+                          </span>
+                        ) : null}
+                        {wo.requires_ratification ? (
+                          <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                            GM/COO Ratification
+                          </span>
+                        ) : null}
+                      </div>
                     </DataTableCell>
                     <DataTableCell numeric>{fmtDate(wo.due_at)}</DataTableCell>
                     <DataTableCell align="right" numeric className="font-semibold">
@@ -680,6 +715,10 @@ function CreateWorkOrderForm({
   );
   const [labourText, setLabourText] = useState("0.00");
   const [notes, setNotes] = useState("");
+  const [maintenanceRoute, setMaintenanceRoute] =
+    useState<MaintenanceResponsibility>("internal_workshop");
+  const [slaTier, setSlaTier] = useState<SlaTier | "">("");
+  const [warrantyOverrideReason, setWarrantyOverrideReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const lock = useRef(false);
@@ -704,6 +743,22 @@ function CreateWorkOrderForm({
     enabled: !!branchId,
   });
   const vehicleItems = (vehiclesQuery.data?.items ?? []) as Vehicle[];
+  const selectedVehicle = vehicleItems.find((v) => String(v.id) === vehicleId);
+  const warrantyState = selectedVehicle
+    ? getVehicleWarrantyState(selectedVehicle)
+    : "internal";
+  const allowOverride = !!session.user && canOverrideWarranty(session.user);
+
+  function handleVehicleChange(nextId: string) {
+    setVehicleId(nextId);
+    const chosen = vehicleItems.find((v) => String(v.id) === nextId);
+    if (chosen && getVehicleWarrantyState(chosen) === "active_dealer_warranty") {
+      setMaintenanceRoute("external_dealer");
+    } else {
+      setMaintenanceRoute("internal_workshop");
+    }
+    setWarrantyOverrideReason("");
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -739,6 +794,15 @@ function CreateWorkOrderForm({
           title: title.trim(),
           due_at: new Date(`${dueDate}T17:00:00Z`).toISOString(),
           labour_cost_minor: labourMinor,
+          maintenance_route: maintenanceRoute,
+          dealer_name:
+            maintenanceRoute === "external_dealer"
+              ? selectedVehicle?.dealer_name ?? null
+              : null,
+          ...(warrantyOverrideReason.trim()
+            ? { warranty_override_reason: warrantyOverrideReason.trim() }
+            : {}),
+          ...(slaTier ? { sla_tier: slaTier } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
         controller.current.signal,
@@ -794,17 +858,115 @@ function CreateWorkOrderForm({
             <DriveCoreSelect
               id={`${formId}-vehicle`}
               value={vehicleId}
-              onValueChange={setVehicleId}
+              onValueChange={handleVehicleChange}
               options={[
-                { value: "", label: "Select vehicle" },
+                { value: "", label: "Select asset" },
                 ...vehicleItems.map((v) => ({
                   value: String(v.id),
-                  label: `${v.registration} · ${v.make} ${v.model}`,
+                  label: `${v.registration} · ${v.make} ${v.model}${
+                    getVehicleWarrantyState(v) === "active_dealer_warranty"
+                      ? " [OEM Warranty]"
+                      : ""
+                  }`,
                 })),
               ]}
             />
           </div>
         </div>
+
+        {warrantyState === "active_dealer_warranty" && selectedVehicle ? (
+          <div
+            role="status"
+            className="rounded-xl border border-link/40 bg-link/5 p-3 text-xs text-foreground"
+          >
+            <p className="font-semibold text-link">
+              Active OEM Dealer Warranty Lock —{" "}
+              {selectedVehicle.dealer_name ?? "External Dealer"}
+            </p>
+            <p className="mt-0.5 text-muted-foreground">
+              Warranty valid until{" "}
+              <strong>
+                {selectedVehicle.warranty_ends_at?.slice(0, 10) ?? "active"}
+              </strong>
+              . Per SOP Phase 1, repair work orders must route to the Authorized
+              External Dealer unless Maintenance Manager documents an Emergency
+              Override for next-day GM/COO ratification.
+            </p>
+          </div>
+        ) : warrantyState === "expired_dealer_warranty" && selectedVehicle ? (
+          <div
+            role="status"
+            className="rounded-xl border border-warning/60 bg-warning/10 p-3 text-xs text-warning-foreground"
+          >
+            Warranty expired (
+            {selectedVehicle.warranty_ends_at?.slice(0, 10)}). Review this asset
+            for transition to Internal Workshop responsibility.
+          </div>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor={`${formId}-route`} className="text-sm font-medium">
+              Maintenance route (SOP Phase 1)
+            </label>
+            <DriveCoreSelect
+              id={`${formId}-route`}
+              value={maintenanceRoute}
+              onValueChange={(v) =>
+                setMaintenanceRoute(v as MaintenanceResponsibility)
+              }
+              options={maintenanceResponsibilities.map((r) => ({
+                value: r,
+                label: maintenanceResponsibilityLabels[r],
+              }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={`${formId}-sla`} className="text-sm font-medium">
+              Breakdown SLA tier (optional)
+            </label>
+            <DriveCoreSelect
+              id={`${formId}-sla`}
+              value={slaTier}
+              onValueChange={(v) => setSlaTier(v as SlaTier | "")}
+              options={[
+                { value: "", label: "Preventive / Routine" },
+                ...slaTiers.map((t) => ({
+                  value: t,
+                  label: `${slaTierSpecs[t].shortLabel} (MTTR ≤ ${slaTierSpecs[t].mttrHours}h)`,
+                })),
+              ]}
+            />
+          </div>
+        </div>
+
+        {warrantyState === "active_dealer_warranty" &&
+        maintenanceRoute === "internal_workshop" ? (
+          <div className="space-y-1.5 rounded-xl border border-warning/60 bg-warning/10 p-3">
+            <label
+              htmlFor={`${formId}-override`}
+              className="text-xs font-semibold text-warning-foreground"
+            >
+              {allowOverride
+                ? "Maintenance Manager Emergency / Warranty Override Justification (GM/COO ratification required)"
+                : "Warranty Lock: Internal Workshop route is blocked for this role"}
+            </label>
+            {allowOverride ? (
+              <Textarea
+                id={`${formId}-override`}
+                rows={2}
+                placeholder="Document emergency safety/operational justification (min 10 chars)..."
+                value={warrantyOverrideReason}
+                onChange={(e) => setWarrantyOverrideReason(e.target.value)}
+              />
+            ) : (
+              <p className="text-xs text-warning-foreground">
+                Switch route back to External Dealer, or ask the Maintenance
+                Manager to log an audited Emergency Override.
+              </p>
+            )}
+          </div>
+        ) : null}
 
         <div className="space-y-1.5">
           <label htmlFor={`${formId}-title`} className="text-sm font-medium">
@@ -889,11 +1051,18 @@ export function LiveWorkOrderDetailPage({
   const canManage = !!user && can(user, "work_orders.manage");
   const canViewDocs = !!user && can(user, "documents.view");
   const canUploadDocs = !!user && can(user, "documents.manage");
+  const canViewCosts =
+    !!user &&
+    (!user.roles.includes("mechanic-technician") ||
+      user.is_platform_admin ||
+      can(user, "invoices.view") ||
+      can(user, "expenses.view"));
   const currency = scope.company?.currency || "GHC";
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busyAction, setBusyAction] = useState<"" | "start" | "cancel">("");
+  const [startLotoOpen, setStartLotoOpen] = useState(false);
   const [consumeOpen, setConsumeOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
 
@@ -959,22 +1128,6 @@ export function LiveWorkOrderDetailPage({
   const wo = query.data;
   const totalCost = wo.total_cost_minor || wo.labour_cost_minor + wo.parts_cost_minor;
 
-  async function handleStart() {
-    if (busyAction) return;
-    setBusyAction("start");
-    setError(null);
-    const ac = new AbortController();
-    try {
-      await startWorkOrder(wo.id, ac.signal);
-      setNotice(`Work order #${wo.id} started — vehicle moved to maintenance.`);
-      await refreshAll();
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusyAction("");
-    }
-  }
-
   async function handleCancel() {
     if (busyAction) return;
     setBusyAction("cancel");
@@ -1029,13 +1182,11 @@ export function LiveWorkOrderDetailPage({
                 <Button
                   type="button"
                   disabled={busyAction !== ""}
-                  onClick={() => {
-                    void handleStart();
-                  }}
+                  onClick={() => setStartLotoOpen(true)}
                   className="gap-1.5"
                 >
                   <Play className="size-4" aria-hidden="true" />
-                  {busyAction === "start" ? "Starting…" : "Start work"}
+                  Start work
                 </Button>
                 <Button
                   type="button"
@@ -1097,26 +1248,87 @@ export function LiveWorkOrderDetailPage({
         conflictMessage="Cannot start maintenance while the vehicle is rented, has an active/future confirmed reservation, or has another work order in progress."
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
-          <p className="text-label text-muted-foreground">Labour cost</p>
-          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
-            {formatMoneyMinor(wo.labour_cost_minor, currency)}
+          <p className="text-label text-muted-foreground">Maintenance route</p>
+          <p className="mt-1 text-sm font-bold">
+            {wo.maintenance_route === "external_dealer"
+              ? `External Dealer${wo.dealer_name ? ` · ${wo.dealer_name}` : ""}`
+              : "Internal Workshop"}
           </p>
+          {wo.requires_ratification ? (
+            <p className="mt-1 text-[11px] font-semibold text-warning-foreground">
+              Emergency Override by {wo.warranty_override_by} — GM/COO
+              Ratification Pending
+            </p>
+          ) : null}
         </div>
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
-          <p className="text-label text-muted-foreground">Parts consumed</p>
-          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
-            {formatMoneyMinor(wo.parts_cost_minor, currency)}
+          <p className="text-label text-muted-foreground">
+            Step 1 · LOTO Isolation
           </p>
+          {wo.loto_verified ? (
+            <div className="mt-1 space-y-0.5">
+              <p className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-success-foreground">
+                <Lock className="size-3.5" aria-hidden="true" />
+                {wo.loto_tag_number ?? "Verified"}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Verified by {wo.loto_verified_by ?? "Technician"}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Required before starting workshop execution
+            </p>
+          )}
         </div>
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
-          <p className="text-label text-muted-foreground">Total cost</p>
-          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
-            {formatMoneyMinor(totalCost, currency)}
+          <p className="text-label text-muted-foreground">
+            Step 7 · Return-to-Service Certificate
           </p>
+          {wo.rts_certificate ? (
+            <div className="mt-1 space-y-0.5">
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-success-foreground">
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                Certified &amp; Released
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Planner: {wo.rts_certificate.planner_signed_by} · Manager:{" "}
+                {wo.rts_certificate.manager_signed_by}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Hydraulic, electrical &amp; safety pass + dual sign-off required
+              on completion
+            </p>
+          )}
         </div>
       </div>
+
+      {canViewCosts ? (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
+            <p className="text-label text-muted-foreground">Labour cost</p>
+            <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
+              {formatMoneyMinor(wo.labour_cost_minor, currency)}
+            </p>
+          </div>
+          <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
+            <p className="text-label text-muted-foreground">Parts consumed</p>
+            <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
+              {formatMoneyMinor(wo.parts_cost_minor, currency)}
+            </p>
+          </div>
+          <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
+            <p className="text-label text-muted-foreground">Total cost</p>
+            <p className="mt-1 font-mono text-lg font-extrabold tabular-nums">
+              {formatMoneyMinor(totalCost, currency)}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <section className="dc-shadow-card space-y-3 rounded-2xl border bg-surface p-card">
         <h2 className="text-section-heading">Parts consumed on this job</h2>
@@ -1169,11 +1381,22 @@ export function LiveWorkOrderDetailPage({
         />
       ) : null}
 
+      <StartWorkLotoDialog
+        workOrder={startLotoOpen ? wo : null}
+        onClose={() => setStartLotoOpen(false)}
+        onStarted={(updated) => {
+          setNotice(
+            `LOTO ${updated.loto_tag_number} verified — Work order #${wo.id} started and asset locked in maintenance.`,
+          );
+          void refreshAll();
+        }}
+      />
+
       <ConsumePartsDialog
         workOrder={consumeOpen ? wo : null}
         onClose={() => setConsumeOpen(false)}
         onConsumed={() => {
-          setNotice("Spare parts deducted from inventory and posted to WIP.");
+          setNotice("Brand-New OEM spare parts deducted from inventory and posted to WIP.");
           void refreshAll();
         }}
       />
@@ -1184,12 +1407,118 @@ export function LiveWorkOrderDetailPage({
         onClose={() => setCompleteOpen(false)}
         onCompleted={() => {
           setNotice(
-            `Work order #${wo.id} completed — vehicle restored to available and maintenance expense posted.`,
+            `Return-to-Service Certificate issued — Work order #${wo.id} completed and asset restored to available.`,
           );
           void refreshAll();
         }}
       />
     </ViewFadeIn>
+  );
+}
+
+function StartWorkLotoDialog({
+  workOrder,
+  onClose,
+  onStarted,
+}: {
+  workOrder: WorkOrder | null;
+  onClose: () => void;
+  onStarted: (wo: WorkOrder) => void;
+}) {
+  const formId = useId();
+  const [lotoVerified, setLotoVerified] = useState(false);
+  const [lotoTag, setLotoTag] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!workOrder || busy) return;
+    setBusy(true);
+    setError(null);
+    const ac = new AbortController();
+    try {
+      const updated = await startWorkOrder(
+        workOrder.id,
+        { loto_verified: lotoVerified, loto_tag_number: lotoTag.trim() },
+        ac.signal,
+      );
+      setLotoVerified(false);
+      setLotoTag("");
+      onClose();
+      onStarted(updated);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={!!workOrder}
+      onOpenChange={(next) => {
+        if (!next && !busy) {
+          setError(null);
+          onClose();
+        }
+      }}
+    >
+      <DialogContent className="rounded-2xl p-card sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldAlert className="size-4 text-warning-foreground" aria-hidden="true" />
+            SOP §4B Step 1 · LOTO Isolation Verification
+          </DialogTitle>
+          <DialogDescription>
+            Confirm Lock-Out / Tag-Out (LOTO) energy isolation before starting
+            repairs on {workOrder?.vehicle_registration ?? "this asset"}.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          <label className="flex items-start gap-2.5 rounded-xl border bg-muted/25 p-3 text-xs font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={lotoVerified}
+              onChange={(e) => setLotoVerified(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-border"
+            />
+            <span>
+              I confirm electrical battery disconnect, hydraulic pressure bleed,
+              wheel chocks, and physical LOTO padlock/tag are applied.
+            </span>
+          </label>
+          <div className="space-y-1.5">
+            <label htmlFor={`${formId}-loto`} className="text-sm font-medium">
+              LOTO Tag #
+            </label>
+            <Input
+              id={`${formId}-loto`}
+              placeholder="e.g. LOTO-ACC-0412"
+              value={lotoTag}
+              onChange={(e) => setLotoTag(e.target.value)}
+            />
+          </div>
+          <ErrorBox
+            error={error}
+            conflictMessage="Cannot start maintenance while the asset is rented, has an active reservation, or has another work order in progress."
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Verifying…" : "Verify LOTO & start work"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1288,10 +1617,14 @@ function ConsumePartsDialog({
                 { value: "", label: "Select part" },
                 ...(partsQuery.data?.items ?? []).map((p) => ({
                   value: String(p.id),
-                  label: `${p.sku} · ${p.name} (${p.on_hand} on hand)`,
+                  label: `${p.sku} · ${p.name} [${partConditionLabels[p.part_condition ?? "brand_new_oem"]}] (${p.on_hand} on hand)`,
                 })),
               ]}
             />
+            <p className="text-[11px] text-muted-foreground">
+              SOP §4B Step 5: Only Brand-New OEM or Approved Equivalent parts
+              may be issued.
+            </p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor={`${formId}-qty`} className="text-sm font-medium">
@@ -1340,6 +1673,15 @@ function CompleteWorkOrderDialog({
     workOrder ? (workOrder.labour_cost_minor / 100).toFixed(2) : "0.00",
   );
   const [notes, setNotes] = useState("");
+  const [hydraulicPass, setHydraulicPass] = useState(true);
+  const [electricalPass, setElectricalPass] = useState(true);
+  const [safetyPass, setSafetyPass] = useState(true);
+  const [plannerSignedBy, setPlannerSignedBy] = useState(
+    "Sena Agyeman (Maintenance Planner)",
+  );
+  const [managerSignedBy, setManagerSignedBy] = useState(
+    "Kwabena Yeboah (Maintenance Mgr)",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -1360,6 +1702,14 @@ function CompleteWorkOrderDialog({
         {
           labour_cost_minor: labourMinor,
           ...(notes.trim() ? { completion_notes: notes.trim() } : {}),
+          rts_certificate: {
+            hydraulic_pressure_test_passed: hydraulicPass,
+            electrical_load_test_passed: electricalPass,
+            safety_validation_passed: safetyPass,
+            planner_signed_by: plannerSignedBy.trim(),
+            manager_signed_by: managerSignedBy.trim(),
+            notes: notes.trim() || null,
+          },
         },
         ac.signal,
       );
@@ -1382,12 +1732,16 @@ function CompleteWorkOrderDialog({
         }
       }}
     >
-      <DialogContent className="rounded-2xl p-card sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-card sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Complete work order</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="size-4 text-success-foreground" aria-hidden="true" />
+            SOP §4B Step 7 · Return-to-Service Certificate
+          </DialogTitle>
           <DialogDescription>
-            Restores the vehicle to available and posts a maintenance expense to
-            Finance &amp; GL.
+            Verify all technical validations and record distinct Planner and
+            Manager sign-offs to release the asset to available and post
+            maintenance expenses.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -1397,6 +1751,64 @@ function CompleteWorkOrderDialog({
           }}
           className="space-y-4"
         >
+          <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Technical Return-to-Service Validation
+            </p>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={hydraulicPass}
+                onChange={(e) => setHydraulicPass(e.target.checked)}
+                className="size-4 rounded border-border"
+              />
+              Hydraulic / brake pressure test passed (zero leaks)
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={electricalPass}
+                onChange={(e) => setElectricalPass(e.target.checked)}
+                className="size-4 rounded border-border"
+              />
+              24V / 12V electrical load &amp; ECU diagnostics passed
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={safetyPass}
+                onChange={(e) => setSafetyPass(e.target.checked)}
+                className="size-4 rounded border-border"
+              />
+              LOTO cleared &amp; road/site safety validation passed
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-planner`} className="text-xs font-medium">
+                Maintenance Planner sign-off
+              </label>
+              <Input
+                id={`${formId}-planner`}
+                value={plannerSignedBy}
+                onChange={(e) => setPlannerSignedBy(e.target.value)}
+                placeholder="Planner full name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-mgr`} className="text-xs font-medium">
+                Maintenance Manager sign-off
+              </label>
+              <Input
+                id={`${formId}-mgr`}
+                value={managerSignedBy}
+                onChange={(e) => setManagerSignedBy(e.target.value)}
+                placeholder="Manager full name (distinct)"
+              />
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <label htmlFor={`${formId}-labour`} className="text-sm font-medium">
               Final labour cost ({currency})
@@ -1410,12 +1822,12 @@ function CompleteWorkOrderDialog({
           </div>
           <div className="space-y-1.5">
             <label htmlFor={`${formId}-notes`} className="text-sm font-medium">
-              Completion notes (optional)
+              Completion &amp; road-test notes (optional)
             </label>
             <Textarea
               id={`${formId}-notes`}
-              rows={3}
-              placeholder="Summary of repairs and road-test result…"
+              rows={2}
+              placeholder="Summary of repairs and road/site test result…"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -1431,7 +1843,7 @@ function CompleteWorkOrderDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Completing…" : "Confirm completion"}
+              {busy ? "Certifying…" : "Confirm completion"}
             </Button>
           </div>
         </form>

@@ -286,7 +286,36 @@ export const vehicleStatsRollupSchema = z.object({
 });
 export type VehicleStatsRollup = z.infer<typeof vehicleStatsRollupSchema>;
 
-export const vehicleCategories = [
+export const assetClasses = ["vehicle", "heavy_equipment"] as const;
+export type AssetClass = (typeof assetClasses)[number];
+export const assetClassLabels: Record<AssetClass, string> = {
+  vehicle: "Road Vehicle",
+  heavy_equipment: "Heavy Equipment",
+};
+
+export const primaryMeterTypes = ["km", "hours", "both"] as const;
+export type PrimaryMeterType = (typeof primaryMeterTypes)[number];
+export const primaryMeterLabels: Record<PrimaryMeterType, string> = {
+  km: "Odometer (km)",
+  hours: "Operating Hours (hrs)",
+  both: "Dual (km + Operating Hours)",
+};
+
+export const maintenanceResponsibilities = [
+  "internal_workshop",
+  "external_dealer",
+] as const;
+export type MaintenanceResponsibility =
+  (typeof maintenanceResponsibilities)[number];
+export const maintenanceResponsibilityLabels: Record<
+  MaintenanceResponsibility,
+  string
+> = {
+  internal_workshop: "Internal Workshop",
+  external_dealer: "External Dealer (OEM Warranty)",
+};
+
+export const roadVehicleCategories = [
   "sedan",
   "suv",
   "pickup_4x4",
@@ -295,6 +324,22 @@ export const vehicleCategories = [
   "luxury",
   "commercial",
   "other",
+] as const;
+
+export const heavyEquipmentCategories = [
+  "excavator",
+  "bulldozer",
+  "wheel_loader",
+  "grader",
+  "compactor",
+  "tipper",
+  "forklift",
+  "generator",
+] as const;
+
+export const vehicleCategories = [
+  ...roadVehicleCategories,
+  ...heavyEquipmentCategories,
 ] as const;
 export type VehicleCategory = (typeof vehicleCategories)[number];
 export const vehicleCategoryLabels: Record<VehicleCategory, string> = {
@@ -306,7 +351,41 @@ export const vehicleCategoryLabels: Record<VehicleCategory, string> = {
   luxury: "Executive / Luxury",
   commercial: "Commercial",
   other: "Other",
+  excavator: "Excavator",
+  bulldozer: "Bulldozer",
+  wheel_loader: "Wheel Loader",
+  grader: "Motor Grader",
+  compactor: "Compactor / Roller",
+  tipper: "Tipper Truck",
+  forklift: "Forklift",
+  generator: "Power Generator",
 };
+
+export function isHeavyEquipmentCategory(
+  category?: string | null,
+): boolean {
+  return Boolean(
+    category &&
+      (heavyEquipmentCategories as readonly string[]).includes(category),
+  );
+}
+
+export function getVehicleWarrantyState(
+  vehicle: {
+    maintenance_responsibility?: string | null;
+    warranty_ends_at?: string | null;
+  },
+  todayIso?: string,
+): "active_dealer_warranty" | "expired_dealer_warranty" | "internal" {
+  if (vehicle.maintenance_responsibility !== "external_dealer") {
+    return "internal";
+  }
+  const today = (todayIso ?? new Date().toISOString()).slice(0, 10);
+  if (vehicle.warranty_ends_at && vehicle.warranty_ends_at.slice(0, 10) < today) {
+    return "expired_dealer_warranty";
+  }
+  return "active_dealer_warranty";
+}
 
 export const vehicleFuelTypes = [
   "petrol",
@@ -460,6 +539,26 @@ export const vehicleSchema = z.object({
   insurance_expires_at: z.string().nullable().optional(),
   roadworthy_expires_at: z.string().nullable().optional(),
   licence_expires_at: z.string().nullable().optional(),
+  asset_class: z.enum(assetClasses).optional(),
+  primary_meter: z.enum(primaryMeterTypes).optional(),
+  engine_hours: z
+    .union([
+      z.number().nonnegative(),
+      z
+        .string()
+        .regex(/^\d+(?:\.\d+)?$/)
+        .transform((v) => Number(v))
+        .pipe(z.number().nonnegative()),
+    ])
+    .optional(),
+  motor_serial_number: z.string().nullable().optional(),
+  hydraulic_system_spec: z.string().nullable().optional(),
+  electrical_system_voltage: z.string().nullable().optional(),
+  maintenance_responsibility: z.enum(maintenanceResponsibilities).optional(),
+  dealer_name: z.string().nullable().optional(),
+  dealer_contact: z.string().nullable().optional(),
+  warranty_starts_at: z.string().nullable().optional(),
+  warranty_ends_at: z.string().nullable().optional(),
   stats: vehicleStatsRollupSchema.optional(),
 });
 export const documentEntityTypes = [
@@ -876,12 +975,28 @@ export const journalEntrySchema = z.object({
   lines: z.array(journalLineSchema),
 });
 
+export const partConditions = [
+  "brand_new_oem",
+  "approved_equivalent",
+  "used",
+  "refurbished",
+] as const;
+export type PartCondition = (typeof partConditions)[number];
+export const partConditionLabels: Record<PartCondition, string> = {
+  brand_new_oem: "Brand-New OEM",
+  approved_equivalent: "Approved Equivalent",
+  used: "Used (Prohibited)",
+  refurbished: "Refurbished (Prohibited)",
+};
+
 export const partSchema = z.object({
   id: numericId,
   company_id: numericId,
   branch_id: numericId,
   sku: z.string(),
   name: z.string(),
+  oem_part_number: z.string().nullable().optional().default(null),
+  part_condition: z.enum(partConditions).optional().default("brand_new_oem"),
   unit_cost_minor: nonNegInt,
   min_stock: nonNegInt,
   on_hand: z.coerce.number().int().optional().default(0),
@@ -906,6 +1021,80 @@ export const stockMovementSchema = z.object({
   created_at: z.string(),
 });
 
+export const slaTiers = [
+  "tier_1_critical",
+  "tier_2_major",
+  "tier_3_moderate",
+  "tier_4_minor",
+] as const;
+export type SlaTier = (typeof slaTiers)[number];
+
+export const slaTierSpecs: Record<
+  SlaTier,
+  {
+    label: string;
+    shortLabel: string;
+    triageMinutes: number;
+    diagnosticHours: number;
+    partsHours: number | null;
+    partsLabel: string;
+    mttrHours: number;
+    requiresRca: boolean;
+  }
+> = {
+  tier_1_critical: {
+    label: "Tier 1 — Critical (Safety / Complete Immobilisation)",
+    shortLabel: "Tier 1 Critical",
+    triageMinutes: 30,
+    diagnosticHours: 2,
+    partsHours: 4,
+    partsLabel: "4h",
+    mttrHours: 8,
+    requiresRca: true,
+  },
+  tier_2_major: {
+    label: "Tier 2 — Major (Primary System Degraded)",
+    shortLabel: "Tier 2 Major",
+    triageMinutes: 60,
+    diagnosticHours: 3,
+    partsHours: 6,
+    partsLabel: "6h",
+    mttrHours: 12,
+    requiresRca: false,
+  },
+  tier_3_moderate: {
+    label: "Tier 3 — Moderate (Operational with Restrictions)",
+    shortLabel: "Tier 3 Moderate",
+    triageMinutes: 120,
+    diagnosticHours: 4,
+    partsHours: 12,
+    partsLabel: "12h",
+    mttrHours: 24,
+    requiresRca: false,
+  },
+  tier_4_minor: {
+    label: "Tier 4 — Minor (Non-Critical / Next PM)",
+    shortLabel: "Tier 4 Minor",
+    triageMinutes: 240,
+    diagnosticHours: 8,
+    partsHours: null,
+    partsLabel: "Next PM",
+    mttrHours: 48,
+    requiresRca: false,
+  },
+};
+
+export const rtsCertificateSchema = z.object({
+  hydraulic_pressure_test_passed: z.boolean().default(false),
+  electrical_load_test_passed: z.boolean().default(false),
+  safety_validation_passed: z.boolean().default(false),
+  planner_signed_by: z.string().nullable().optional().default(null),
+  manager_signed_by: z.string().nullable().optional().default(null),
+  signed_at: z.string().nullable().optional().default(null),
+  notes: z.string().nullable().optional().default(null),
+});
+export type RtsCertificate = z.infer<typeof rtsCertificateSchema>;
+
 export const workOrderSchema = z.object({
   id: numericId,
   company_id: numericId,
@@ -925,6 +1114,22 @@ export const workOrderSchema = z.object({
   notes: z.string().nullable().optional().default(null),
   completion_notes: z.string().nullable().optional().default(null),
   expense_id: numericId.nullable().optional().default(null),
+  maintenance_route: z
+    .enum(maintenanceResponsibilities)
+    .optional()
+    .default("internal_workshop"),
+  dealer_name: z.string().nullable().optional().default(null),
+  warranty_override_reason: z.string().nullable().optional().default(null),
+  warranty_override_by: z.string().nullable().optional().default(null),
+  requires_ratification: z.boolean().optional().default(false),
+  sla_tier: z.enum(slaTiers).nullable().optional().default(null),
+  loto_verified: z.boolean().optional().default(false),
+  loto_tag_number: z.string().nullable().optional().default(null),
+  loto_verified_by: z.string().nullable().optional().default(null),
+  loto_verified_at: z.string().nullable().optional().default(null),
+  rts_certificate: rtsCertificateSchema.nullable().optional().default(null),
+  schedule_id: numericId.nullable().optional().default(null),
+  incident_id: numericId.nullable().optional().default(null),
   created_at: z.string(),
   updated_at: z.string(),
   movements: z.array(stockMovementSchema).optional().default([]),
@@ -1162,6 +1367,7 @@ export const documentSchema = z.object({
   original_name: z.string(),
   mime_type: z.string(),
   size: nonNegInt,
+  category: z.string().nullable().optional().default(null),
   entity_type: z.enum(documentEntityTypes).nullable().optional().default(null),
   entity_id: numericId.nullable().optional().default(null),
   expires_at: z.string().nullable().optional().default(null),
@@ -1527,6 +1733,20 @@ export const vehicleInspectionSchema = z.object({
 });
 export type VehicleInspection = z.infer<typeof vehicleInspectionSchema>;
 
+export const pmTiers = [
+  "daily",
+  "weekly_50h",
+  "monthly_250h",
+  "quarterly_1000h",
+] as const;
+export type PmTier = (typeof pmTiers)[number];
+export const pmTierLabels: Record<PmTier, string> = {
+  daily: "Daily (Operator Pre-Start)",
+  weekly_50h: "Weekly / 50 hrs",
+  monthly_250h: "Monthly / 250 hrs",
+  quarterly_1000h: "Quarterly / 1,000–2,000 hrs",
+};
+
 const rawMaintenanceScheduleSchema = z.object({
   id: numericId,
   company_id: numericId,
@@ -1535,13 +1755,19 @@ const rawMaintenanceScheduleSchema = z.object({
   vehicle_registration: z.string().nullable().optional().default(null),
   vehicle_label: z.string().nullable().optional().default(null),
   current_odometer: nonNegInt.optional().default(0),
+  current_engine_hours: nonNegNumber.optional().default(0),
   service_name: z.string(),
+  pm_tier: z.enum(pmTiers).nullable().optional().default(null),
   interval_km: nonNegInt.nullable().optional().default(null),
+  interval_hours: nonNegInt.nullable().optional().default(null),
   interval_days: nonNegInt.nullable().optional().default(null),
   last_service_odometer: nonNegInt.optional().default(0),
+  last_service_hours: nonNegNumber.optional().default(0),
   last_service_at: z.string().nullable().optional().default(null),
   next_due_odometer: nonNegInt.nullable().optional().default(null),
+  next_due_hours: nonNegNumber.nullable().optional().default(null),
   next_due_at: z.string().nullable().optional().default(null),
+  checklist_notes: z.string().nullable().optional().default(null),
   status: z.enum(["ok", "scheduled", "due_soon", "overdue", "inactive"]).optional(),
   due_status: z.enum(["ok", "scheduled", "due_soon", "overdue", "inactive"]).optional(),
   is_active: z.boolean().optional().default(true),
@@ -1564,19 +1790,76 @@ export const maintenanceScheduleSchema = rawMaintenanceScheduleSchema.transform(
       vehicle_registration: raw.vehicle_registration ?? null,
       vehicle_label: raw.vehicle_label ?? null,
       current_odometer: raw.current_odometer ?? 0,
+      current_engine_hours: raw.current_engine_hours ?? 0,
       service_name: raw.service_name,
+      pm_tier: raw.pm_tier ?? null,
       interval_km: raw.interval_km ?? null,
+      interval_hours: raw.interval_hours ?? null,
       interval_days: raw.interval_days ?? null,
       last_service_odometer: raw.last_service_odometer ?? 0,
+      last_service_hours: raw.last_service_hours ?? 0,
       last_service_at: raw.last_service_at ?? null,
       next_due_odometer: raw.next_due_odometer ?? null,
+      next_due_hours: raw.next_due_hours ?? null,
       next_due_at: raw.next_due_at ?? null,
+      checklist_notes: raw.checklist_notes ?? null,
       status: normalizedStatus,
       is_active: raw.is_active ?? true,
     };
   },
 );
 export type MaintenanceSchedule = z.infer<typeof maintenanceScheduleSchema>;
+
+export const yardPreservationSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  branch_id: numericId,
+  vehicle_id: numericId,
+  vehicle_registration: z.string().nullable().optional().default(null),
+  checked_at: z.string(),
+  rust_proofing_ok: z.boolean(),
+  shelter_storage_ok: z.boolean(),
+  engine_turn_ok: z.boolean(),
+  fluid_sampling_ok: z.boolean(),
+  engine_hours: nonNegNumber.nullable().optional().default(null),
+  inspector_name: z.string().nullable().optional().default(null),
+  notes: z.string().nullable().optional().default(null),
+  created_at: z.string().nullable().optional().default(null),
+});
+export type YardPreservation = z.infer<typeof yardPreservationSchema>;
+
+export const dailyInspectionShiftTypes = ["pre_start", "post_shift"] as const;
+export type DailyInspectionShiftType =
+  (typeof dailyInspectionShiftTypes)[number];
+
+export const dailyInspectionSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  branch_id: numericId,
+  vehicle_id: numericId,
+  vehicle_registration: z.string().nullable().optional().default(null),
+  shift_type: z.enum(dailyInspectionShiftTypes),
+  inspected_at: z.string(),
+  odometer: nonNegInt.optional().default(0),
+  engine_hours: nonNegNumber.nullable().optional().default(null),
+  engine_oil_ok: z.boolean(),
+  coolant_ok: z.boolean(),
+  hydraulic_sight_glass_ok: z.boolean(),
+  hose_leaks_none: z.boolean(),
+  battery_24v_ok: z.boolean(),
+  lights_warnings_ok: z.boolean(),
+  brakes_ok: z.boolean(),
+  tyres_tracks_ok: z.boolean(),
+  safety_gear_ok: z.boolean(),
+  overall_passed: z.boolean(),
+  supervisor_signed_by: z.string().nullable().optional().default(null),
+  supervisor_signed_at: z.string().nullable().optional().default(null),
+  recorded_by_name: z.string().nullable().optional().default(null),
+  auto_incident_id: numericId.nullable().optional().default(null),
+  notes: z.string().nullable().optional().default(null),
+  created_at: z.string().nullable().optional().default(null),
+});
+export type DailyInspection = z.infer<typeof dailyInspectionSchema>;
 
 export const componentPositions = [
   "FL",
@@ -1793,6 +2076,15 @@ export const complianceCategories = [
   "other",
 ] as const;
 export type ComplianceCategory = (typeof complianceCategories)[number];
+export const complianceCategoryLabels: Record<ComplianceCategory, string> = {
+  insurance: "Insurance Policy",
+  roadworthy: "Roadworthy Certificate",
+  vehicle_licence: "Vehicle Licence",
+  driver_licence: "Driver Licence",
+  contract: "Lease Contract",
+  kyc: "KYC / Identification",
+  other: "Other Document",
+};
 
 export const complianceBuckets = [
   "expired",
@@ -2470,6 +2762,20 @@ export const incidentStatuses = [
 ] as const;
 export type IncidentStatus = (typeof incidentStatuses)[number];
 
+export const incidentRcaSchema = z.object({
+  why_1: z.string(),
+  why_2: z.string(),
+  why_3: z.string(),
+  why_4: z.string(),
+  why_5: z.string(),
+  root_cause_summary: z.string().nullable().optional().default(null),
+  corrective_action: z.string(),
+  preventive_action: z.string(),
+  completed_by: z.string().nullable().optional().default(null),
+  completed_at: z.string().nullable().optional().default(null),
+});
+export type IncidentRca = z.infer<typeof incidentRcaSchema>;
+
 export const vehicleIncidentSchema = z.object({
   id: numericId,
   company_id: numericId,
@@ -2479,7 +2785,16 @@ export const vehicleIncidentSchema = z.object({
   rental_id: numericId.nullable().optional().default(null),
   incident_type: z.enum(incidentTypes),
   severity: z.enum(incidentSeverities),
+  sla_tier: z.enum(slaTiers).optional().default("tier_3_moderate"),
+  loto_required: z.boolean().optional().default(false),
   occurred_at: z.string(),
+  triaged_at: z.string().nullable().optional().default(null),
+  diagnosed_at: z.string().nullable().optional().default(null),
+  parts_issued_at: z.string().nullable().optional().default(null),
+  repaired_at: z.string().nullable().optional().default(null),
+  gm_escalated_at: z.string().nullable().optional().default(null),
+  rca_due_at: z.string().nullable().optional().default(null),
+  rca: incidentRcaSchema.nullable().optional().default(null),
   location: z.string().nullable().optional().default(null),
   driver_name: z.string().nullable().optional().default(null),
   insurance_claim_number: z.string().nullable().optional().default(null),
@@ -2490,6 +2805,75 @@ export const vehicleIncidentSchema = z.object({
   created_at: z.string().nullable().optional().default(null),
 });
 export type VehicleIncident = z.infer<typeof vehicleIncidentSchema>;
+
+export function canOverrideWarranty(user: User): boolean {
+  return (
+    user.is_platform_admin ||
+    user.roles.includes("maintenance-manager") ||
+    user.roles.includes("system-administrator") ||
+    user.roles.includes("company-admin")
+  );
+}
+
+export function evaluateIncidentSla(
+  incident: Pick<
+    VehicleIncident,
+    "sla_tier" | "occurred_at" | "status" | "repaired_at" | "rca_due_at" | "rca"
+  >,
+  nowMs = Date.now(),
+) {
+  const tier = incident.sla_tier ?? "tier_3_moderate";
+  const spec = slaTierSpecs[tier];
+  const occurredMs = new Date(incident.occurred_at).getTime();
+  const endMs =
+    incident.status === "closed" && incident.repaired_at
+      ? new Date(incident.repaired_at).getTime()
+      : nowMs;
+  const elapsedHours = Number.isNaN(occurredMs)
+    ? 0
+    : Math.max(0, (endMs - occurredMs) / 3_600_000);
+  const remainingHours = spec.mttrHours - elapsedHours;
+  const slaStatus: "resolved" | "breached" | "at_risk" | "on_track" =
+    incident.status === "closed"
+      ? "resolved"
+      : remainingHours < 0
+        ? "breached"
+        : remainingHours <= spec.mttrHours * 0.25
+          ? "at_risk"
+          : "on_track";
+  const gmEscalationRequired =
+    incident.status !== "closed" && elapsedHours > 24;
+  const rcaRequired = spec.requiresRca;
+  const rcaCompleted = Boolean(
+    incident.rca?.why_1 &&
+      incident.rca?.why_2 &&
+      incident.rca?.why_3 &&
+      incident.rca?.why_4 &&
+      incident.rca?.why_5 &&
+      incident.rca?.preventive_action,
+  );
+  const rcaDueMs = incident.rca_due_at
+    ? new Date(incident.rca_due_at).getTime()
+    : Number.isNaN(occurredMs)
+      ? NaN
+      : occurredMs + 48 * 3_600_000;
+  const rcaOverdue =
+    rcaRequired &&
+    !rcaCompleted &&
+    !Number.isNaN(rcaDueMs) &&
+    nowMs > rcaDueMs;
+  return {
+    tier,
+    spec,
+    elapsedHours,
+    remainingHours,
+    slaStatus,
+    gmEscalationRequired,
+    rcaRequired,
+    rcaCompleted,
+    rcaOverdue,
+  };
+}
 
 const vehicleComplianceSummarySchema = z.object({
   insurance_policy_number: z.string().nullable().optional().default(null),
@@ -2593,6 +2977,9 @@ export const vehicleHistorySchema = z
       ])
       .optional()
       .default([]),
+    compliance_documents: z
+      .array(vehicleComplianceDocumentSchema)
+      .optional(),
   })
   .transform((raw) => {
     const compliance: z.infer<typeof vehicleComplianceSummarySchema> =
@@ -2601,7 +2988,7 @@ export const vehicleHistorySchema = z
       raw.compliance,
     )
       ? raw.compliance
-      : [];
+      : (raw.compliance_documents ?? []);
     return {
       vehicle_id: raw.vehicle_id,
       rentals: raw.rentals,

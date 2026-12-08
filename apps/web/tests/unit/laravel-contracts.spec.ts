@@ -10,16 +10,26 @@ import {
   companyMailSettingsSchema,
   complianceExpiryRowSchema,
   complianceSummarySchema,
+  dailyInspectionSchema,
+  evaluateIncidentSla,
+  getVehicleWarrantyState,
+  heavyEquipmentCategories,
+  isHeavyEquipmentCategory,
   isPrivilegedRole,
   maintenanceScheduleSchema,
   meetingSchema,
   normalizePage,
   pageSchema,
+  partSchema,
   pnlStatementSchema,
   resolveQuotationApprovalChain,
   resolveVehicleReadiness,
   vatReturnSchema,
   vehicleHistorySchema,
+  vehicleIncidentSchema,
+  vehicleSchema,
+  workOrderSchema,
+  yardPreservationSchema,
 } from "../../src/lib/api/contracts";
 
 test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON payloads", () => {
@@ -367,4 +377,163 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
       "2026-12-07",
     ),
   ).toBe("expired_compliance");
+
+  // 12. M18 Heavy Equipment, Warranty State, Multi-Meter PM, Daily Check, Yard Preservation, LOTO/RTS & 4-Tier SLA
+  expect(heavyEquipmentCategories).toHaveLength(8);
+  expect(isHeavyEquipmentCategory("excavator")).toBe(true);
+  expect(isHeavyEquipmentCategory("generator")).toBe(true);
+  expect(isHeavyEquipmentCategory("suv")).toBe(false);
+
+  const excavator = vehicleSchema.parse({
+    id: 16,
+    company_id: 1,
+    branch_id: 2,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-08T00:00:00Z",
+    registration: "HE-CAT320-25",
+    make: "Caterpillar",
+    model: "320D",
+    year: 2025,
+    category: "excavator",
+    odometer: 0,
+    status: "available",
+    asset_class: "heavy_equipment",
+    primary_meter: "hours",
+    engine_hours: "1245.5",
+    motor_serial_number: "CAT-C7.1-88412",
+    maintenance_responsibility: "external_dealer",
+    dealer_name: "Zonda Triton Motors",
+    warranty_starts_at: "2026-01-01",
+    warranty_ends_at: "2027-06-01",
+  });
+  expect(excavator.engine_hours).toBe(1245.5);
+  expect(getVehicleWarrantyState(excavator, "2026-12-08")).toBe(
+    "active_dealer_warranty",
+  );
+  expect(getVehicleWarrantyState(excavator, "2027-08-01")).toBe(
+    "expired_dealer_warranty",
+  );
+  expect(
+    getVehicleWarrantyState(
+      { maintenance_responsibility: "internal_workshop" },
+      "2026-12-08",
+    ),
+  ).toBe("internal");
+
+  const pmHours = maintenanceScheduleSchema.parse({
+    id: 162,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 16,
+    service_name: "250h Hydraulic PM",
+    pm_tier: "monthly_250h",
+    interval_hours: 250,
+    last_service_hours: 1000,
+    next_due_hours: 1250,
+    current_engine_hours: 1245,
+    status: "due_soon",
+  });
+  expect(pmHours.pm_tier).toBe("monthly_250h");
+  expect(pmHours.next_due_hours).toBe(1250);
+
+  const yardLog = yardPreservationSchema.parse({
+    id: 185,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 17,
+    checked_at: "2026-12-05",
+    rust_proofing_ok: true,
+    shelter_storage_ok: true,
+    engine_turn_ok: true,
+    fluid_sampling_ok: true,
+    engine_hours: 980,
+  });
+  expect(yardLog.fluid_sampling_ok).toBe(true);
+
+  const dailyCheck = dailyInspectionSchema.parse({
+    id: 188,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 16,
+    shift_type: "pre_start",
+    inspected_at: "2026-12-08",
+    odometer: 0,
+    engine_hours: 1245,
+    engine_oil_ok: true,
+    coolant_ok: true,
+    hydraulic_sight_glass_ok: true,
+    hose_leaks_none: false,
+    battery_24v_ok: true,
+    lights_warnings_ok: true,
+    brakes_ok: true,
+    tyres_tracks_ok: true,
+    safety_gear_ok: true,
+    overall_passed: false,
+    supervisor_signed_by: "Ama Yeboah",
+    auto_incident_id: 155,
+  });
+  expect(dailyCheck.auto_incident_id).toBe(155);
+
+  const oemPart = partSchema.parse({
+    id: 203,
+    company_id: 1,
+    branch_id: 2,
+    sku: "HYD-FLT-320D",
+    oem_part_number: "CAT-1R-0777",
+    part_condition: "brand_new_oem",
+    name: "CAT Hydraulic Filter",
+    unit_cost_minor: 85000,
+    min_stock: 3,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z",
+  });
+  expect(oemPart.part_condition).toBe("brand_new_oem");
+
+  const wo = workOrderSchema.parse({
+    id: 141,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 10,
+    created_by: 9,
+    title: "Major Overhaul",
+    status: "completed",
+    due_at: "2026-12-10",
+    labour_cost_minor: 100000,
+    parts_cost_minor: 50000,
+    maintenance_route: "internal_workshop",
+    loto_verified: true,
+    loto_tag_number: "LOTO-0141",
+    rts_certificate: {
+      hydraulic_pressure_test_passed: true,
+      electrical_load_test_passed: true,
+      safety_validation_passed: true,
+      planner_signed_by: "Sena Agyeman",
+      manager_signed_by: "Kwabena Yeboah",
+    },
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-02T00:00:00Z",
+  });
+  expect(wo.rts_certificate?.safety_validation_passed).toBe(true);
+
+  const tier1Inc = vehicleIncidentSchema.parse({
+    id: 151,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 15,
+    incident_type: "breakdown",
+    severity: "major",
+    sla_tier: "tier_1_critical",
+    loto_required: true,
+    occurred_at: "2026-12-07T00:00:00Z",
+    description: "Hydraulic failure",
+    status: "reported",
+  });
+  const slaEval = evaluateIncidentSla(
+    tier1Inc,
+    Date.parse("2026-12-08T02:00:00Z"),
+  );
+  expect(slaEval.slaStatus).toBe("breached");
+  expect(slaEval.gmEscalationRequired).toBe(true);
+  expect(slaEval.rcaRequired).toBe(true);
+  expect(slaEval.rcaCompleted).toBe(false);
 });

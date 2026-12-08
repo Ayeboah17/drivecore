@@ -39,9 +39,9 @@ test.describe("Milestone 17 — 360° Enterprise SOP Priority 1 Governance & Aud
   }) => {
     await signInDemo(page, "sysadmin@drivecore.demo");
 
-    // 1. Dashboard 6/6 Fleet Readiness Split & SOP >= 85% Physical Availability KPI
+    // 1. Dashboard 8/8 Fleet Readiness Split & SOP >= 85% Physical Availability KPI
     await expect(page.getByText("SOP ≥ 85%")).toBeVisible();
-    await expect(page.getByText("6 / 6")).toBeVisible();
+    await expect(page.getByText("8 / 8")).toBeVisible();
     await expect(page.getByText("Reserved (24h)").first()).toBeVisible();
 
     // 2. CSRF refresh mid-session never drops authenticated session

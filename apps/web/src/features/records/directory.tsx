@@ -8,6 +8,8 @@ import {
   formatMinorCurrency,
   formatMoneyMinor,
   formatVehicleFunction,
+  getVehicleWarrantyState,
+  isHeavyEquipmentCategory,
   kycStatusLabels,
   resolveVehicleReadiness,
   type Customer,
@@ -823,7 +825,7 @@ export function RecordDirectory({
                     activeDir={dir}
                     onSort={handleSort}
                   >
-                    Odometer
+                    Meter
                   </DataTableHeaderCell>
                   <DataTableHeaderCell>Functions</DataTableHeaderCell>
                   <DataTableHeaderCell
@@ -1011,15 +1013,45 @@ export function RecordDirectory({
                             </PlateTag>
                           </Link>
                         </DataTableCell>
-                        <DataTableCell className="max-w-[14rem]">
-                          <span className="font-medium">
-                            {vehicle.make} {vehicle.model}
-                          </span>
-                          {vehicle.year ? (
-                            <span className="ml-1.5 font-mono text-xs text-muted-foreground tabular-nums">
-                              ({vehicle.year})
-                            </span>
-                          ) : null}
+                        <DataTableCell className="max-w-[16rem]">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <div>
+                              <span className="font-medium">
+                                {vehicle.make} {vehicle.model}
+                              </span>
+                              {vehicle.year ? (
+                                <span className="ml-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                                  ({vehicle.year})
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {vehicle.asset_class === "heavy_equipment" ||
+                              isHeavyEquipmentCategory(vehicle.category) ? (
+                                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                  Heavy Equipment
+                                </span>
+                              ) : null}
+                              {(() => {
+                                const wState = getVehicleWarrantyState(vehicle);
+                                if (wState === "active_dealer_warranty") {
+                                  return (
+                                    <span className="rounded bg-link/10 px-1.5 py-0.5 text-[10px] font-semibold text-link">
+                                      Dealer Warranty
+                                    </span>
+                                  );
+                                }
+                                if (wState === "expired_dealer_warranty") {
+                                  return (
+                                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                                      Warranty Expired
+                                    </span>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </div>
+                          </div>
                         </DataTableCell>
                         <DataTableCell
                           align="right"
@@ -1036,8 +1068,23 @@ export function RecordDirectory({
                           numeric
                           className="text-muted-foreground"
                         >
-                          {vehicle.odometer.toLocaleString()}{" "}
-                          {vehicle.odometer_unit ?? "km"}
+                          {vehicle.primary_meter === "hours" ? (
+                            <span>
+                              {Number(vehicle.engine_hours ?? 0).toLocaleString()}{" "}
+                              hrs
+                            </span>
+                          ) : vehicle.primary_meter === "both" ? (
+                            <span>
+                              {vehicle.odometer.toLocaleString()} km ·{" "}
+                              {Number(vehicle.engine_hours ?? 0).toLocaleString()}{" "}
+                              hrs
+                            </span>
+                          ) : (
+                            <span>
+                              {vehicle.odometer.toLocaleString()}{" "}
+                              {vehicle.odometer_unit ?? "km"}
+                            </span>
+                          )}
                         </DataTableCell>
                         <DataTableCell>
                           {vehicle.functions.length === 0 ? (

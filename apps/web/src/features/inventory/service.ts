@@ -5,6 +5,7 @@ import {
   pageSchema,
   partSchema,
   stockMovementSchema,
+  type PartCondition,
   type PartRecord,
   type StockMovementRecord,
 } from "@/lib/api/contracts";
@@ -51,6 +52,8 @@ export async function createPart(
     branch_id: number;
     sku: string;
     name: string;
+    oem_part_number?: string | null;
+    part_condition?: PartCondition;
     unit_cost_minor: number;
     min_stock: number;
   },
@@ -73,6 +76,8 @@ export async function updatePart(
   body: {
     sku: string;
     name: string;
+    oem_part_number?: string | null;
+    part_condition?: PartCondition;
     unit_cost_minor: number;
     min_stock: number;
   },

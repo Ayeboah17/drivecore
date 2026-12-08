@@ -8,11 +8,18 @@ import { listRecords } from "@/features/records/service";
 import { createWorkOrder } from "@/features/maintenance/service";
 import {
   createMaintenanceSchedule,
+  generateWorkOrderFromSchedule,
   listMaintenanceSchedules,
   useUnitPreferences,
 } from "@/features/operations-srs/service";
-import { errorText } from "@/lib/api/client";
-import type { MaintenanceSchedule, Vehicle } from "@/lib/api/contracts";
+import { ApiError, errorText } from "@/lib/api/client";
+import {
+  pmTierLabels,
+  pmTiers,
+  type MaintenanceSchedule,
+  type PmTier,
+  type Vehicle,
+} from "@/lib/api/contracts";
 import { formatDistance } from "@/lib/units";
 import {
   DataTable,
@@ -38,6 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { DriveCoreSelect } from "@/components/ui/drivecore-select";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 const STATUS_TONE: Record<MaintenanceSchedule["status"], StatusDotTone> = {
   ok: "success",
@@ -61,8 +69,11 @@ export function PreventiveSchedulesPanel({
   const [open, setOpen] = useState(false);
   const [vehicleId, setVehicleId] = useState("");
   const [serviceName, setServiceName] = useState("");
-  const [intervalKm, setIntervalKm] = useState("10000");
-  const [intervalDays, setIntervalDays] = useState("180");
+  const [pmTier, setPmTier] = useState<PmTier>("monthly_250h");
+  const [intervalKm, setIntervalKm] = useState("");
+  const [intervalHours, setIntervalHours] = useState("250");
+  const [intervalDays, setIntervalDays] = useState("30");
+  const [checklistNotes, setChecklistNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,9 +119,12 @@ export function PreventiveSchedulesPanel({
       return;
     }
     const kmVal = intervalKm.trim() ? Number(intervalKm.trim()) : null;
+    const hrsVal = intervalHours.trim() ? Number(intervalHours.trim()) : null;
     const daysVal = intervalDays.trim() ? Number(intervalDays.trim()) : null;
-    if (!kmVal && !daysVal) {
-      setError("Specify an interval in kilometres, days, or both.");
+    if (!kmVal && !hrsVal && !daysVal) {
+      setError(
+        "Specify an interval in kilometres, operating hours, days, or a combination.",
+      );
       return;
     }
     const chosen = vehicles.find((v) => String(v.id) === vehicleId);
@@ -121,11 +135,16 @@ export function PreventiveSchedulesPanel({
         branch_id: chosen?.branch_id ?? (branchId ? Number(branchId) : 2),
         vehicle_id: Number(vehicleId),
         service_name: serviceName.trim(),
+        pm_tier: pmTier,
         interval_km: kmVal,
+        interval_hours: hrsVal,
         interval_days: daysVal,
         last_service_odometer: chosen?.odometer ?? 0,
+        last_service_hours: chosen?.engine_hours ?? 0,
+        checklist_notes: checklistNotes.trim() || null,
       });
       setServiceName("");
+      setChecklistNotes("");
       setVehicleId("");
       setOpen(false);
       await client.invalidateQueries({
@@ -142,26 +161,46 @@ export function PreventiveSchedulesPanel({
     setBusy(true);
     setError(null);
     try {
-      await createWorkOrder(
-        {
-          company_id: s.company_id,
-          branch_id: s.branch_id,
-          vehicle_id: s.vehicle_id,
-          title: `Preventive: ${s.service_name}`,
-          due_at: s.next_due_at ?? new Date().toISOString().slice(0, 10),
-          notes: `Opened from preventive schedule #${s.id}.`,
-          labour_cost_minor: 0,
-        },
-        new AbortController().signal,
-      );
+      let wo;
+      try {
+        wo = await generateWorkOrderFromSchedule(
+          s.id,
+          new AbortController().signal,
+        );
+      } catch (genErr) {
+        if (genErr instanceof ApiError && genErr.status === 404) {
+          wo = await createWorkOrder(
+            {
+              company_id: s.company_id,
+              branch_id: s.branch_id,
+              vehicle_id: s.vehicle_id,
+              title: `Preventive: ${s.service_name}`,
+              due_at: s.next_due_at ?? new Date().toISOString().slice(0, 10),
+              notes: `Opened from preventive schedule #${s.id}.`,
+              labour_cost_minor: 0,
+            },
+            new AbortController().signal,
+          );
+        } else {
+          throw genErr;
+        }
+      }
       await client.invalidateQueries({
         queryKey: [...scope.key, "work-orders"],
       });
+      const routeLabel =
+        wo.maintenance_route === "external_dealer"
+          ? `routed to External Dealer (${wo.dealer_name ?? "OEM"})`
+          : "routed to Internal Workshop";
       onWorkOrderOpened?.(
-        `Opened preventive work order for ${s.vehicle_registration ?? `Vehicle #${s.vehicle_id}`}: ${s.service_name}.`,
+        `Generated PM Work Order #${wo.id} for ${s.vehicle_registration ?? `Asset #${s.vehicle_id}`}: ${s.service_name} (${routeLabel}).`,
       );
     } catch (err) {
-      setError(errorText(err));
+      if (err instanceof ApiError && err.status === 422) {
+        setError(Object.values(err.fields).flat()[0] || errorText(err));
+      } else {
+        setError(errorText(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -226,8 +265,8 @@ export function PreventiveSchedulesPanel({
           <DataTable>
             <DataTableHead>
               <tr>
-                <DataTableHeaderCell>Vehicle</DataTableHeaderCell>
-                <DataTableHeaderCell>Service</DataTableHeaderCell>
+                <DataTableHeaderCell>Asset</DataTableHeaderCell>
+                <DataTableHeaderCell>Service &amp; PM Tier</DataTableHeaderCell>
                 <DataTableHeaderCell align="right">Interval</DataTableHeaderCell>
                 <DataTableHeaderCell align="right">Next due</DataTableHeaderCell>
                 <DataTableHeaderCell>Status</DataTableHeaderCell>
@@ -239,15 +278,31 @@ export function PreventiveSchedulesPanel({
                 <DataTableRow key={s.id}>
                   <DataTableCell>
                     <PlateTag>{s.vehicle_registration ?? `#${s.vehicle_id}`}</PlateTag>
+                    {s.vehicle_label ? (
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        {s.vehicle_label}
+                      </span>
+                    ) : null}
                   </DataTableCell>
-                  <DataTableCell className="font-medium">
-                    {s.service_name}
+                  <DataTableCell className="max-w-[20rem]">
+                    <span className="font-medium">{s.service_name}</span>
+                    {s.pm_tier ? (
+                      <span className="ml-1.5 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                        {pmTierLabels[s.pm_tier]}
+                      </span>
+                    ) : null}
+                    {s.checklist_notes ? (
+                      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                        {s.checklist_notes}
+                      </span>
+                    ) : null}
                   </DataTableCell>
                   <DataTableCell align="right" numeric className="text-muted-foreground">
                     {[
                       s.interval_km
                         ? formatDistance(s.interval_km, units.distance)
                         : null,
+                      s.interval_hours ? `${s.interval_hours.toLocaleString()} hrs` : null,
                       s.interval_days ? `${s.interval_days}d` : null,
                     ]
                       .filter(Boolean)
@@ -257,6 +312,9 @@ export function PreventiveSchedulesPanel({
                     {[
                       s.next_due_odometer !== null
                         ? formatDistance(s.next_due_odometer, units.distance)
+                        : null,
+                      s.next_due_hours !== null
+                        ? `${s.next_due_hours.toLocaleString()} hrs (now ${s.current_engine_hours.toLocaleString()})`
                         : null,
                       s.next_due_at,
                     ]
@@ -279,7 +337,7 @@ export function PreventiveSchedulesPanel({
                         className="h-7 gap-1 px-2 text-xs"
                       >
                         <Wrench className="size-3" aria-hidden="true" />
-                        Open Work Order
+                        Generate PM WO
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
@@ -322,19 +380,48 @@ export function PreventiveSchedulesPanel({
             </div>
 
             <div className="space-y-1">
+              <span className="block text-xs font-medium">SOP §4A PM Tier</span>
+              <DriveCoreSelect
+                ariaLabel="SOP PM Tier"
+                value={pmTier}
+                onValueChange={(val) => {
+                  const tier = val as PmTier;
+                  setPmTier(tier);
+                  if (tier === "weekly_50h") {
+                    setIntervalHours("50");
+                    setIntervalDays("7");
+                  } else if (tier === "monthly_250h") {
+                    setIntervalHours("250");
+                    setIntervalDays("30");
+                  } else if (tier === "quarterly_1000h") {
+                    setIntervalHours("1000");
+                    setIntervalDays("90");
+                  } else {
+                    setIntervalHours("");
+                    setIntervalDays("1");
+                  }
+                }}
+                options={pmTiers.map((t) => ({
+                  value: t,
+                  label: pmTierLabels[t],
+                }))}
+              />
+            </div>
+
+            <div className="space-y-1">
               <label htmlFor="pm-name" className="text-xs font-medium">
                 Service name
               </label>
               <Input
                 id="pm-name"
-                placeholder="e.g. 10,000 km Oil & Filter Service"
+                placeholder="e.g. 250-Hour Hydraulic & 24V Electrical PM"
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
                 disabled={busy}
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
                 <label htmlFor="pm-km" className="text-xs font-medium">
                   Interval (km)
@@ -342,8 +429,22 @@ export function PreventiveSchedulesPanel({
                 <Input
                   id="pm-km"
                   inputMode="numeric"
+                  placeholder="Optional"
                   value={intervalKm}
                   onChange={(e) => setIntervalKm(e.target.value)}
+                  disabled={busy}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="pm-hours" className="text-xs font-medium">
+                  Interval (hrs)
+                </label>
+                <Input
+                  id="pm-hours"
+                  inputMode="numeric"
+                  placeholder="e.g. 250"
+                  value={intervalHours}
+                  onChange={(e) => setIntervalHours(e.target.value)}
                   disabled={busy}
                 />
               </div>
@@ -354,11 +455,26 @@ export function PreventiveSchedulesPanel({
                 <Input
                   id="pm-days"
                   inputMode="numeric"
+                  placeholder="Optional"
                   value={intervalDays}
                   onChange={(e) => setIntervalDays(e.target.value)}
                   disabled={busy}
                 />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="pm-checklist" className="text-xs font-medium">
+                Technical checklist scope (optional)
+              </label>
+              <Textarea
+                id="pm-checklist"
+                rows={2}
+                placeholder="Hydraulics, 24V electrical load test, ISO 4406 fluid sample, ECU scan..."
+                value={checklistNotes}
+                onChange={(e) => setChecklistNotes(e.target.value)}
+                disabled={busy}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

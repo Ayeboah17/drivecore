@@ -4,6 +4,7 @@ import {
   documentSchema,
   normalizePage,
   pageSchema,
+  type ComplianceCategory,
   type DocumentEntityType,
   type DocumentRecord,
 } from "@/lib/api/contracts";
@@ -105,6 +106,7 @@ export async function uploadDocument(
     companyId: number;
     branchId: number;
     file: File;
+    category?: ComplianceCategory;
     entityType?: DocumentEntityType | "";
     entityId?: number;
     expiresAt?: string;
@@ -129,6 +131,9 @@ export async function uploadDocument(
   form.append("company_id", String(params.companyId));
   form.append("branch_id", String(params.branchId));
   form.append("file", params.file);
+  if (params.category) {
+    form.append("category", params.category);
+  }
   if (params.entityType && params.entityId) {
     form.append("entity_type", params.entityType);
     form.append("entity_id", String(params.entityId));

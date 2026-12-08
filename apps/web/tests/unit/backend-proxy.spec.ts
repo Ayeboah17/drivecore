@@ -1079,3 +1079,36 @@ test("M17 360 SOP routes (kyc-clearance, confirm-payment, 20 SOP roles, d15 comp
     expect(res.status).toBe(200);
   }
 });
+
+test("M18 CMMS & compliance routes (vehicles/{id}/compliance, yard-preservations, daily-inspections, schedule generate-work-order, incidents/{id}/rca) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/yard-preservations"],
+    ["GET", "api/v1/daily-inspections"],
+    ["GET", "api/v1/daily-inspections?company_id=1&shift_type=bogus"],
+    ["GET", "api/v1/vehicles?company_id=1&asset_class=spaceship"],
+    ["GET", "api/v1/vehicles?company_id=1&maintenance_responsibility=unknown"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["PATCH", "api/v1/vehicles/11/compliance"],
+    ["GET", "api/v1/vehicles?company_id=1&asset_class=heavy_equipment&maintenance_responsibility=external_dealer"],
+    ["GET", "api/v1/yard-preservations?company_id=1&vehicle_id=17"],
+    ["POST", "api/v1/yard-preservations"],
+    ["GET", "api/v1/daily-inspections?company_id=1&vehicle_id=16&shift_type=pre_start"],
+    ["POST", "api/v1/daily-inspections"],
+    ["POST", "api/v1/maintenance-schedules/162/generate-work-order"],
+    ["POST", "api/v1/incidents/151/rca"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
