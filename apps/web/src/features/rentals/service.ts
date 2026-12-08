@@ -138,6 +138,22 @@ export async function cancelReservation(
   return parsed.data.data;
 }
 
+export async function confirmReservationPayment(
+  id: number,
+  signal?: AbortSignal,
+): Promise<Reservation> {
+  const payload = await request(`api/v1/reservations/${id}/confirm-payment`, {
+    method: "POST",
+    body: {},
+    signal,
+  });
+  const parsed = z.object({ data: reservationSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected payment confirmation response.");
+  }
+  return parsed.data.data;
+}
+
 export async function listRentals(
   params: {
     companyId: string;

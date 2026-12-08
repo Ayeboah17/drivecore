@@ -1043,3 +1043,39 @@ test("M16.5.7 Laravel PR #13–#14 aligned routes (ap/invoices/ageing, collectio
     expect(res.status).toBe(200);
   }
 });
+
+test("M17 360 SOP routes (kyc-clearance, confirm-payment, 20 SOP roles, d15 compliance bucket, pending_payment reservations) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/users?company_id=1&role=unknown-role"],
+    ["GET", "api/v1/compliance/expiries?company_id=1&bucket=d99"],
+    ["GET", "api/v1/reservations?company_id=1&status=bogus"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["POST", "api/v1/customers/14/kyc-clearance"],
+    ["POST", "api/v1/reservations/505/confirm-payment"],
+    ["GET", "api/v1/users?company_id=1&role=commercial-manager"],
+    ["GET", "api/v1/users?company_id=1&role=legal-compliance"],
+    ["GET", "api/v1/users?company_id=1&role=board-member"],
+    ["GET", "api/v1/users?company_id=1&role=coo"],
+    ["GET", "api/v1/users?company_id=1&role=internal-auditor"],
+    ["GET", "api/v1/users?company_id=1&role=maintenance-planner"],
+    ["GET", "api/v1/users?company_id=1&role=hse-officer"],
+    ["GET", "api/v1/users?company_id=1&role=storekeeper"],
+    ["GET", "api/v1/users?company_id=1&role=external-dealer-engineer"],
+    ["GET", "api/v1/compliance/expiries?company_id=1&bucket=d15"],
+    ["GET", "api/v1/reservations?company_id=1&status=pending_payment"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});

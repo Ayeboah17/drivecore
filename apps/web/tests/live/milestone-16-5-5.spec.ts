@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const fixtureUrl = "http://127.0.0.1:4201";
+const fixtureUrl = `http://127.0.0.1:${process.env.DRIVECORE_FIXTURE_PORT ?? "4201"}`;
 
 async function login(
   page: import("@playwright/test").Page,
@@ -11,7 +11,18 @@ async function login(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("demo123456");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/companies/);
+  const outcome = await Promise.race([
+    page.waitForURL(/\/companies/).then(() => "workspace" as const),
+    page
+      .getByLabel("Verification code")
+      .waitFor({ state: "visible" })
+      .then(() => "2fa" as const),
+  ]);
+  if (outcome === "2fa") {
+    await page.getByLabel("Verification code").fill("123456");
+    await page.getByRole("button", { name: /Verify & sign in/i }).click();
+    await page.waitForURL(/\/companies/);
+  }
   await page.goto(dest);
 }
 

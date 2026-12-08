@@ -557,7 +557,15 @@ export function LiveFinancePage() {
       ) : null}
 
       {activeTab === "credit" && canViewInvoices ? (
-        <CreditControlPanel canManage={canManageInvoices} />
+        <CreditControlPanel
+          canManage={
+            canManageInvoices ||
+            (!!user &&
+              (can(user, "credit.manage") ||
+                user.roles.includes("credit-control-manager") ||
+                user.roles.includes("legal-compliance")))
+          }
+        />
       ) : null}
 
       {activeTab === "payables" && hasApAccess ? <PayablesPanel /> : null}

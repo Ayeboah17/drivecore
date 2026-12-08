@@ -8,6 +8,8 @@ import {
   formatMinorCurrency,
   formatMoneyMinor,
   formatVehicleFunction,
+  kycStatusLabels,
+  resolveVehicleReadiness,
   type Customer,
   type CustomerStatsSummaryMeta,
   type Domain,
@@ -893,6 +895,16 @@ export function RecordDirectory({
                         >
                           {customer.name}
                         </Link>
+                        {customer.is_on_credit_hold ? (
+                          <span className="mt-0.5 inline-block rounded bg-danger/10 px-1.5 py-0.5 text-[10px] font-semibold text-danger-foreground">
+                            Credit Hold
+                          </span>
+                        ) : customer.kyc_status &&
+                          customer.kyc_status !== "cleared" ? (
+                          <span className="mt-0.5 inline-block rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                            {kycStatusLabels[customer.kyc_status]}
+                          </span>
+                        ) : null}
                       </DataTableCell>
                       <DataTableCell>
                         <StatusDotBadge
@@ -986,6 +998,7 @@ export function RecordDirectory({
                     },
                   ).map((vehicle) => {
                     const statusMeta = VEHICLE_STATUS_META[vehicle.status];
+                    const readiness = resolveVehicleReadiness(vehicle);
                     return (
                       <DataTableRow key={vehicle.id}>
                         <DataTableCell>
@@ -1050,9 +1063,28 @@ export function RecordDirectory({
                           )}
                         </DataTableCell>
                         <DataTableCell>
-                          <StatusDotBadge tone={statusMeta.tone}>
-                            {statusMeta.label}
-                          </StatusDotBadge>
+                          <div className="flex flex-col items-start gap-1">
+                            {readiness === "expired_compliance" ? (
+                              <StatusDotBadge tone="danger">
+                                Compliance Expired
+                              </StatusDotBadge>
+                            ) : readiness === "reserved" &&
+                              vehicle.status === "available" ? (
+                              <StatusDotBadge tone="info">
+                                Reserved (24h)
+                              </StatusDotBadge>
+                            ) : (
+                              <StatusDotBadge tone={statusMeta.tone}>
+                                {statusMeta.label}
+                              </StatusDotBadge>
+                            )}
+                            {vehicle.next_reservation_starts_at ? (
+                              <span className="font-mono text-[10px] text-muted-foreground">
+                                Booked{" "}
+                                {vehicle.next_reservation_starts_at.slice(0, 10)}
+                              </span>
+                            ) : null}
+                          </div>
                         </DataTableCell>
                         {hasStats ? (
                           <>

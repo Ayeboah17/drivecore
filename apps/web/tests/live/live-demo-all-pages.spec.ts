@@ -15,6 +15,8 @@ test("live-demo loads every module and tab with zero contract mismatches or 404/
   await page.getByLabel("Email").fill("sysadmin@drivecore.demo");
   await page.getByLabel("Password").fill("demo123456");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Verification code").fill("123456");
+  await page.getByRole("button", { name: /Verify & sign in/i }).click();
   await page.waitForURL(/\/companies/);
 
   const badResponses: string[] = [];
@@ -34,6 +36,7 @@ test("live-demo loads every module and tab with zero contract mismatches or 404/
     "/companies/1/customers?branch=all",
     "/companies/1/rentals?branch=all",
     "/companies/1/quotations?branch=all",
+    "/companies/1/quotations?tab=leads&branch=all",
     "/companies/1/maintenance?branch=all",
     "/companies/1/inventory?branch=all",
     "/companies/1/finance?tab=invoices&branch=all",

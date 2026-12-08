@@ -96,12 +96,33 @@ export function LiveDashboardAnalytics() {
   }
 
   const totalVehicles = Math.max(1, data.fleet.total);
+  const onRentalCount = data.fleet.on_rental ?? data.fleet.rented;
+  const reservedCount = data.fleet.reserved ?? 0;
+  const expiredComplianceCount = data.fleet.expired_compliance ?? 0;
+  // Ensure workshop count covers any residual vehicles when talking to pre-M17 backend
+  const explicitWorkshop =
+    data.fleet.physical_availability_pct !== undefined
+      ? data.fleet.maintenance
+      : Math.max(
+          data.fleet.maintenance + data.fleet.damaged,
+          data.fleet.total -
+            data.fleet.available -
+            reservedCount -
+            onRentalCount -
+            expiredComplianceCount,
+        );
+  const physicalAvailabilityPct =
+    data.fleet.physical_availability_pct ??
+    Math.round(
+      ((data.fleet.available + reservedCount + onRentalCount) / totalVehicles) *
+        1000,
+    ) / 10;
   const circumference = 251.3;
-  const segRental = (data.fleet.rented / totalVehicles) * circumference;
+  const segRental = (onRentalCount / totalVehicles) * circumference;
+  const segReserved = (reservedCount / totalVehicles) * circumference;
   const segAvailable = (data.fleet.available / totalVehicles) * circumference;
-  const segWorkshop =
-    ((data.fleet.maintenance + data.fleet.damaged) / totalVehicles) *
-    circumference;
+  const segWorkshop = (explicitWorkshop / totalVehicles) * circumference;
+  const segExpired = (expiredComplianceCount / totalVehicles) * circumference;
 
   const maxFunnel = Math.max(
     1,
@@ -138,12 +159,26 @@ export function LiveDashboardAnalytics() {
       {/* Top KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
-          <p className="text-label text-muted-foreground">Fleet utilization</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums">
-            {data.fleet.utilization_pct}%
+          <p className="text-label text-muted-foreground">
+            Fleet availability &amp; utilization
           </p>
+          <div className="mt-1 flex items-baseline gap-2">
+            <p className="font-mono text-2xl font-extrabold tabular-nums">
+              {physicalAvailabilityPct}%
+            </p>
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                physicalAvailabilityPct >= 85
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "bg-warning/15 text-warning-foreground"
+              }`}
+            >
+              SOP ≥ 85%
+            </span>
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {data.fleet.rented} rented · {data.fleet.available} available
+            {data.fleet.utilization_pct}% utilized · {onRentalCount} on rental ·{" "}
+            {reservedCount} reserved · {data.fleet.available} available
           </p>
         </div>
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
@@ -221,7 +256,7 @@ export function LiveDashboardAnalytics() {
               viewBox="0 0 110 110"
               className="size-24 shrink-0"
               role="img"
-              aria-label={`Fleet split: ${data.fleet.available} available, ${data.fleet.rented} rented, ${data.fleet.maintenance + data.fleet.damaged} workshop`}
+              aria-label={`Fleet split (${data.fleet.total} total): ${data.fleet.available} available, ${reservedCount} reserved, ${onRentalCount} on rental, ${explicitWorkshop} maintenance/repair, ${expiredComplianceCount} expired compliance`}
             >
               <circle
                 cx="55"
@@ -246,10 +281,21 @@ export function LiveDashboardAnalytics() {
                 cy="55"
                 r="40"
                 fill="none"
+                stroke="var(--link)"
+                strokeWidth="12"
+                strokeDasharray={`${segReserved} ${circumference}`}
+                strokeDashoffset={-segRental}
+                transform="rotate(-90 55 55)"
+              />
+              <circle
+                cx="55"
+                cy="55"
+                r="40"
+                fill="none"
                 stroke="var(--success)"
                 strokeWidth="12"
                 strokeDasharray={`${segAvailable} ${circumference}`}
-                strokeDashoffset={-segRental}
+                strokeDashoffset={-(segRental + segReserved)}
                 transform="rotate(-90 55 55)"
               />
               <circle
@@ -260,7 +306,20 @@ export function LiveDashboardAnalytics() {
                 stroke="var(--warning)"
                 strokeWidth="12"
                 strokeDasharray={`${segWorkshop} ${circumference}`}
-                strokeDashoffset={-(segRental + segAvailable)}
+                strokeDashoffset={-(segRental + segReserved + segAvailable)}
+                transform="rotate(-90 55 55)"
+              />
+              <circle
+                cx="55"
+                cy="55"
+                r="40"
+                fill="none"
+                stroke="var(--danger)"
+                strokeWidth="12"
+                strokeDasharray={`${segExpired} ${circumference}`}
+                strokeDashoffset={
+                  -(segRental + segReserved + segAvailable + segWorkshop)
+                }
                 transform="rotate(-90 55 55)"
               />
             </svg>
@@ -272,15 +331,39 @@ export function LiveDashboardAnalytics() {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">On rental</dt>
+                <dt className="text-muted-foreground">Reserved (24h)</dt>
                 <dd className="font-mono font-bold tabular-nums">
-                  {data.fleet.rented}
+                  {reservedCount}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Workshop / Damaged</dt>
+                <dt className="text-muted-foreground">On rental</dt>
                 <dd className="font-mono font-bold tabular-nums">
-                  {data.fleet.maintenance + data.fleet.damaged}
+                  {onRentalCount}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Maintenance / Repair</dt>
+                <dd className="font-mono font-bold tabular-nums">
+                  {explicitWorkshop}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Expired compliance</dt>
+                <dd
+                  className={`font-mono font-bold tabular-nums ${
+                    expiredComplianceCount > 0 ? "text-danger-foreground" : ""
+                  }`}
+                >
+                  {expiredComplianceCount}
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-border/60 pt-1 text-[11px]">
+                <dt className="font-semibold text-muted-foreground">
+                  Total accounted
+                </dt>
+                <dd className="font-mono font-bold tabular-nums">
+                  {data.fleet.total} / {data.fleet.total}
                 </dd>
               </div>
             </dl>

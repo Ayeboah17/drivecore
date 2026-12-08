@@ -134,15 +134,24 @@ export function mergeVehicleFunctions(
 }
 
 export const assignableRoleNames = [
+  "board-member",
   "ceo",
+  "coo",
   "general-manager",
+  "commercial-manager",
   "business-accounts-manager",
+  "legal-compliance",
+  "internal-auditor",
   "operations-manager",
   "maintenance-manager",
+  "maintenance-planner",
   "finance-manager",
   "credit-control-manager",
   "hr-admin-manager",
+  "hse-officer",
+  "storekeeper",
   "mechanic-technician",
+  "external-dealer-engineer",
   "system-administrator",
   "driver",
 ] as const;
@@ -162,25 +171,38 @@ export const managedRoleNames = [
 export type ManagedRoleName = (typeof managedRoleNames)[number];
 
 export const privilegedRoleNames: readonly ManagedRoleName[] = [
+  "board-member",
   "ceo",
+  "coo",
   "general-manager",
   "finance-manager",
   "credit-control-manager",
+  "legal-compliance",
+  "internal-auditor",
   "system-administrator",
   "company-admin",
   "finance",
 ];
 
 export const managedRoleLabels: Record<ManagedRoleName, string> = {
+  "board-member": "Board of Directors",
   ceo: "CEO",
+  coo: "COO",
   "general-manager": "General Manager",
+  "commercial-manager": "Commercial Manager",
   "business-accounts-manager": "Business Accounts Manager",
+  "legal-compliance": "Legal & Compliance",
+  "internal-auditor": "Internal Auditor",
   "operations-manager": "Operations Manager",
   "maintenance-manager": "Maintenance Manager",
+  "maintenance-planner": "Maintenance Planner",
   "finance-manager": "Finance Manager",
   "credit-control-manager": "Credit Control Manager",
   "hr-admin-manager": "HR/Admin Manager",
+  "hse-officer": "HSE Officer",
+  storekeeper: "Storekeeper",
   "mechanic-technician": "Mechanic / Technician",
+  "external-dealer-engineer": "External Dealer Engineer",
   "system-administrator": "System Administrator",
   driver: "Driver",
   "company-admin": "Company Admin (Legacy)",
@@ -324,6 +346,42 @@ export const vehicleFinancingLabels: Record<VehicleFinancingType, string> = {
   operating_lease: "Operating lease",
 };
 
+export const kycStatuses = [
+  "pending_kyc",
+  "under_review",
+  "cleared",
+  "rejected",
+] as const;
+export type KycStatus = (typeof kycStatuses)[number];
+
+export const kycStatusLabels: Record<KycStatus, string> = {
+  pending_kyc: "Pending KYC",
+  under_review: "Under Review",
+  cleared: "Cleared for Reservation",
+  rejected: "KYC Rejected",
+};
+
+export const kycChecklistSchema = z.object({
+  national_id_verified: z.boolean().optional().default(false),
+  driver_licence_verified: z.boolean().optional().default(false),
+  incorporation_cert_verified: z.boolean().optional().default(false),
+  tin_verified: z.boolean().optional().default(false),
+  bank_reference_verified: z.boolean().optional().default(false),
+  credit_registry_checked: z.boolean().optional().default(false),
+  guarantor_executed: z.boolean().optional().default(false),
+});
+export type KycChecklist = z.infer<typeof kycChecklistSchema>;
+
+export const vehicleOperationalReadinessValues = [
+  "available",
+  "reserved",
+  "on_rental",
+  "maintenance",
+  "expired_compliance",
+] as const;
+export type VehicleOperationalReadiness =
+  (typeof vehicleOperationalReadinessValues)[number];
+
 export const customerSchema = z.object({
   ...ownership,
   name: z.string(),
@@ -340,6 +398,16 @@ export const customerSchema = z.object({
   billing_address: z.string().nullable().optional(),
   credit_limit_minor: nonNegInt.nullable().optional(),
   payment_terms_days: nonNegInt.nullable().optional(),
+  is_on_credit_hold: z.boolean().optional(),
+  credit_hold_reason: z.string().nullable().optional(),
+  kyc_status: z.enum(kycStatuses).optional(),
+  kyc_checklist: kycChecklistSchema.optional(),
+  guarantor_name: z.string().nullable().optional(),
+  guarantor_phone: z.string().nullable().optional(),
+  guarantor_id_number: z.string().nullable().optional(),
+  kyc_cleared_by_name: z.string().nullable().optional(),
+  kyc_cleared_at: z.string().nullable().optional(),
+  kyc_notes: z.string().nullable().optional(),
   stats: customerStatsRollupSchema.optional(),
 });
 export const vehicleSchema = z.object({
@@ -373,6 +441,12 @@ export const vehicleSchema = z.object({
     "sold",
     "decommissioned",
   ]),
+  operational_readiness: z
+    .enum(vehicleOperationalReadinessValues)
+    .optional(),
+  has_expired_compliance: z.boolean().optional(),
+  next_reservation_starts_at: z.string().nullable().optional().default(null),
+  next_reservation_ends_at: z.string().nullable().optional().default(null),
   acquisition_date: z.string().nullable().optional(),
   acquisition_cost_minor: nonNegInt.nullable().optional(),
   financing_type: z.enum(vehicleFinancingTypes).nullable().optional(),
@@ -485,6 +559,10 @@ export const quotationSchema = z.object({
   customer_accepted_at: z.string().nullable().optional().default(null),
   customer_acceptance_ref: z.string().nullable().optional().default(null),
   discount_decision_notes: z.string().nullable().optional().default(null),
+  has_custom_terms: z.boolean().optional().default(false),
+  custom_terms_notes: z.string().nullable().optional().default(null),
+  required_approver_chain: z.array(z.string()).optional(),
+  current_approver_role: z.string().nullable().optional().default(null),
   subtotal_minor: nonNegInt,
   discount_minor: nonNegInt,
   vat_rate_pct: nonNegNumber.pipe(z.number().max(100)),
@@ -498,6 +576,79 @@ export const quotationSchema = z.object({
   reservation_ids: z.array(numericId).optional().default([]),
 });
 
+export function resolveQuotationApprovalChain(
+  discountPct: number,
+  hasCustomTerms = false,
+): AssignableRoleName[] {
+  if (hasCustomTerms || discountPct > 15) {
+    return ["legal-compliance", "general-manager"];
+  }
+  if (discountPct > 5) {
+    return ["general-manager"];
+  }
+  if (discountPct > 0) {
+    return ["commercial-manager"];
+  }
+  return [];
+}
+
+export function hasVehicleExpiredCompliance(
+  vehicle: {
+    has_expired_compliance?: boolean;
+    insurance_expires_at?: string | null;
+    roadworthy_expires_at?: string | null;
+    licence_expires_at?: string | null;
+  },
+  todayIso?: string,
+): boolean {
+  if (vehicle.has_expired_compliance === true) return true;
+  const today = (todayIso ?? new Date().toISOString()).slice(0, 10);
+  return [
+    vehicle.insurance_expires_at,
+    vehicle.roadworthy_expires_at,
+    vehicle.licence_expires_at,
+  ].some((d) => Boolean(d && d.slice(0, 10) < today));
+}
+
+export function resolveVehicleReadiness(
+  vehicle: {
+    status: string;
+    operational_readiness?: VehicleOperationalReadiness;
+    has_expired_compliance?: boolean;
+    insurance_expires_at?: string | null;
+    roadworthy_expires_at?: string | null;
+    licence_expires_at?: string | null;
+    next_reservation_starts_at?: string | null;
+  },
+  todayIso?: string,
+): VehicleOperationalReadiness {
+  if (vehicle.operational_readiness) return vehicle.operational_readiness;
+  if (vehicle.status === "rented") return "on_rental";
+  if (
+    [
+      "maintenance",
+      "damaged",
+      "accident",
+      "awaiting_inspection",
+      "awaiting_repair",
+    ].includes(vehicle.status)
+  ) {
+    return "maintenance";
+  }
+  if (hasVehicleExpiredCompliance(vehicle, todayIso)) {
+    return "expired_compliance";
+  }
+  if (vehicle.status === "reserved") return "reserved";
+  if (vehicle.next_reservation_starts_at) {
+    const diffMs =
+      new Date(vehicle.next_reservation_starts_at).getTime() - Date.now();
+    if (!Number.isNaN(diffMs) && diffMs <= 24 * 3_600_000) {
+      return "reserved";
+    }
+  }
+  return "available";
+}
+
 export const reservationSchema = z.object({
   ...ownership,
   customer_id: id,
@@ -505,12 +656,13 @@ export const reservationSchema = z.object({
   created_by: id,
   starts_at: z.string(),
   ends_at: z.string(),
-  status: z.enum(["confirmed", "cancelled", "completed"]),
+  status: z.enum(["pending_payment", "confirmed", "cancelled", "completed"]),
   customer_name: z.string().nullable().optional(),
   vehicle_registration: z.string().nullable().optional(),
   vehicle_label: z.string().nullable().optional(),
   has_rental: z.boolean().optional(),
   rental_id: id.nullable().optional(),
+  payment_gate_reason: z.string().nullable().optional().default(null),
 });
 
 export const rentalSchema = z.object({
@@ -873,10 +1025,14 @@ export const dashboardSummarySchema = z.object({
   fleet: z.object({
     total: nonNegInt,
     available: nonNegInt,
+    reserved: nonNegInt.optional().default(0),
     rented: nonNegInt,
+    on_rental: nonNegInt.optional(),
     maintenance: nonNegInt,
     damaged: nonNegInt,
+    expired_compliance: nonNegInt.optional().default(0),
     utilization_pct: nonNegNumber,
+    physical_availability_pct: nonNegNumber.optional(),
   }),
   pipeline: z.object({
     quotations: nonNegInt,
@@ -1488,6 +1644,14 @@ export const creditAccountSchema = z.object({
   overdue_minor: nonNegInt.optional().default(0),
   is_on_credit_hold: z.boolean().optional().default(false),
   credit_hold_reason: z.string().nullable().optional().default(null),
+  kyc_status: z.enum(kycStatuses).optional(),
+  kyc_checklist: kycChecklistSchema.optional(),
+  guarantor_name: z.string().nullable().optional(),
+  guarantor_phone: z.string().nullable().optional(),
+  guarantor_id_number: z.string().nullable().optional(),
+  kyc_cleared_by_name: z.string().nullable().optional(),
+  kyc_cleared_at: z.string().nullable().optional(),
+  kyc_notes: z.string().nullable().optional(),
 });
 export type CreditAccount = z.infer<typeof creditAccountSchema>;
 
@@ -1574,6 +1738,25 @@ export const approvalStatuses = [
 ] as const;
 export type ApprovalStatus = (typeof approvalStatuses)[number];
 
+export const approvalStepStatuses = [
+  "pending",
+  "approved",
+  "rejected",
+  "skipped",
+] as const;
+export type ApprovalStepStatus = (typeof approvalStepStatuses)[number];
+
+export const approvalStepSchema = z.object({
+  step_order: nonNegInt,
+  role: z.string(),
+  status: z.enum(approvalStepStatuses),
+  approver_id: numericId.nullable().optional().default(null),
+  approver_name: z.string().nullable().optional().default(null),
+  decided_at: z.string().nullable().optional().default(null),
+  notes: z.string().nullable().optional().default(null),
+});
+export type ApprovalStep = z.infer<typeof approvalStepSchema>;
+
 export const approvalRequestSchema = z.object({
   id: numericId,
   company_id: numericId,
@@ -1592,6 +1775,9 @@ export const approvalRequestSchema = z.object({
   reason: z.string(),
   decision_notes: z.string().nullable().optional().default(null),
   status: z.enum(approvalStatuses),
+  current_step_order: nonNegInt.optional().default(1),
+  required_role: z.string().nullable().optional().default(null),
+  steps: z.array(approvalStepSchema).optional().default([]),
   decided_at: z.string().nullable().optional().default(null),
   created_at: z.string().nullable().optional().default(null),
 });
@@ -1611,11 +1797,20 @@ export type ComplianceCategory = (typeof complianceCategories)[number];
 export const complianceBuckets = [
   "expired",
   "d7",
-  "d14",
+  "d15",
   "d30",
   "valid",
 ] as const;
 export type ComplianceBucket = (typeof complianceBuckets)[number];
+
+const rawComplianceBuckets = [
+  "expired",
+  "d7",
+  "d14",
+  "d15",
+  "d30",
+  "valid",
+] as const;
 
 const rawComplianceExpiryRowSchema = z.object({
   document_id: numericId.optional(),
@@ -1629,7 +1824,7 @@ const rawComplianceExpiryRowSchema = z.object({
   category: z.enum(complianceCategories).nullable().optional().default("other"),
   expires_at: z.string().nullable().optional().default(null),
   days_remaining: z.number().int().optional(),
-  bucket: z.enum(complianceBuckets),
+  bucket: z.enum(rawComplianceBuckets),
 });
 
 export const complianceExpiryRowSchema = rawComplianceExpiryRowSchema.transform(
@@ -1646,6 +1841,8 @@ export const complianceExpiryRowSchema = rawComplianceExpiryRowSchema.transform(
         daysRemaining = 999;
       }
     }
+    const normalizedBucket: ComplianceBucket =
+      raw.bucket === "d14" ? "d15" : raw.bucket;
     return {
       document_id: docId,
       company_id: raw.company_id,
@@ -1657,28 +1854,57 @@ export const complianceExpiryRowSchema = rawComplianceExpiryRowSchema.transform(
       category: raw.category ?? "other",
       expires_at: raw.expires_at ?? "",
       days_remaining: daysRemaining,
-      bucket: raw.bucket,
+      bucket: normalizedBucket,
     };
   },
 );
 export type ComplianceExpiryRow = z.infer<typeof complianceExpiryRowSchema>;
 
-export const complianceSummarySchema = z.object({
-  expired: nonNegInt,
-  d7: nonNegInt,
-  d14: nonNegInt,
-  d30: nonNegInt,
-  valid: nonNegInt,
-});
+export const complianceSummarySchema = z
+  .object({
+    expired: nonNegInt,
+    d7: nonNegInt,
+    d15: nonNegInt.optional(),
+    d14: nonNegInt.optional(),
+    d30: nonNegInt,
+    valid: nonNegInt,
+  })
+  .transform((raw) => ({
+    expired: raw.expired,
+    d7: raw.d7,
+    d15: raw.d15 ?? raw.d14 ?? 0,
+    d30: raw.d30,
+    valid: raw.valid,
+  }));
 export type ComplianceSummary = z.infer<typeof complianceSummarySchema>;
 
 export function canDecideApprovals(user: User): boolean {
   return (
     user.is_platform_admin ||
+    user.permissions.includes("approvals.decide") ||
     user.permissions.includes("quotations.approve_discount") ||
     user.permissions.includes("purchase_orders.approve") ||
     user.permissions.includes("invoices.manage")
   );
+}
+
+export function canDecideApprovalRequest(
+  user: User,
+  req: ApprovalRequest,
+): boolean {
+  if (req.status !== "pending") return false;
+  if (!canDecideApprovals(user)) return false;
+  if (req.requester_id === user.id) return false;
+  if (!user.is_platform_admin && !user.roles.includes("company-admin")) {
+    const alreadySigned = req.steps.some(
+      (s) => s.status === "approved" && s.approver_id === user.id,
+    );
+    if (alreadySigned) return false;
+    if (req.required_role && !user.roles.includes(req.required_role)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // ---------- Milestone 15: Full Accounting (AP, Credit Notes, Banking, Fixed Assets, Statements) ----------
@@ -2480,13 +2706,37 @@ export const vatReturnSchema = z.preprocess((raw) => {
 }, vatReturnCoreSchema);
 export type VatReturn = z.infer<typeof vatReturnSchema>;
 
-export const approvalThresholdSchema = z.object({
-  type: z.enum(approvalTypes),
-  threshold_minor: nonNegInt.nullable().optional().default(null),
-  threshold_pct: nonNegNumber.nullable().optional().default(null),
-  approver_role: z.string(),
-  is_active: z.boolean().default(true),
-});
+export const approvalThresholdSchema = z
+  .object({
+    id: numericId.optional(),
+    tier_order: nonNegInt.optional().default(1),
+    label: z.string().nullable().optional().default(null),
+    type: z.enum(approvalTypes),
+    threshold_minor: nonNegInt.nullable().optional().default(null),
+    min_minor: nonNegInt.nullable().optional().default(null),
+    max_minor: nonNegInt.nullable().optional().default(null),
+    threshold_pct: nonNegNumber.nullable().optional().default(null),
+    min_pct: nonNegNumber.nullable().optional().default(null),
+    max_pct: nonNegNumber.nullable().optional().default(null),
+    requires_custom_terms: z.boolean().optional().default(false),
+    is_international: z.boolean().optional().default(false),
+    approver_role: z.string().optional(),
+    approver_chain: z.array(z.string()).optional(),
+    is_active: z.boolean().default(true),
+  })
+  .transform((raw) => {
+    const chain =
+      raw.approver_chain && raw.approver_chain.length > 0
+        ? raw.approver_chain
+        : raw.approver_role
+          ? [raw.approver_role]
+          : ["general-manager"];
+    return {
+      ...raw,
+      approver_role: raw.approver_role ?? chain[0],
+      approver_chain: chain,
+    };
+  });
 export type ApprovalThreshold = z.infer<typeof approvalThresholdSchema>;
 
 // ---------- M16.5.5 / M16.5.6 Internal Virtual Meetings & WebRTC ----------

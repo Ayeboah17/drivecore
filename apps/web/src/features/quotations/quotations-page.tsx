@@ -21,7 +21,14 @@ import {
 } from "@/features/pdf/live-pdf-modal";
 import { useLiveEntityLookup } from "@/features/rentals/entity-lookup";
 import { ApiError, errorText } from "@/lib/api/client";
-import { can, formatMoneyMinor, type Quotation } from "@/lib/api/contracts";
+import {
+  can,
+  formatMoneyMinor,
+  managedRoleLabels,
+  resolveQuotationApprovalChain,
+  type ManagedRoleName,
+  type Quotation,
+} from "@/lib/api/contracts";
 import {
   DataSearchForm,
   DataTable,
@@ -431,7 +438,9 @@ export function QuotationDetailPage() {
     Number.isSafeInteger(Number(quotationId));
   const canView = !!user && can(user, "quotations.view");
   const canManage = !!user && can(user, "quotations.manage");
-  const canApproveDiscount = !!user && can(user, "quotations.approve_discount");
+  const canApproveDiscountPerm =
+    !!user &&
+    (can(user, "quotations.approve_discount") || can(user, "approvals.decide"));
   const canConvert =
     canManage && !!user && can(user, "reservations.manage");
 
@@ -511,6 +520,29 @@ export function QuotationDetailPage() {
   const custName = lookup.customerName(quote);
   const custHref = lookup.customerHref(quote);
   const statusMeta = quotationStatusMeta(quote.status);
+  const effectiveApprovalChain =
+    quote.required_approver_chain && quote.required_approver_chain.length > 0
+      ? quote.required_approver_chain
+      : resolveQuotationApprovalChain(
+          quote.discount_pct,
+          quote.has_custom_terms,
+        );
+  const approvalChainLabel = effectiveApprovalChain
+    .map((r) => managedRoleLabels[r as ManagedRoleName] ?? r)
+    .join(" → ");
+  const currentApproverRoleLabel = quote.current_approver_role
+    ? (managedRoleLabels[quote.current_approver_role as ManagedRoleName] ??
+      quote.current_approver_role)
+    : approvalChainLabel || "General Manager";
+  const canApproveDiscount =
+    canApproveDiscountPerm &&
+    !!user &&
+    (user.is_platform_admin ||
+      (quote.created_by !== user.id &&
+        (!quote.current_approver_role ||
+          user.roles.includes(quote.current_approver_role) ||
+          user.roles.includes("company-admin") ||
+          user.roles.includes("finance"))));
 
   async function refreshAll() {
     await Promise.all([
@@ -536,7 +568,15 @@ export function QuotationDetailPage() {
       setNotice(
         updated.status === "approved"
           ? `Discount approved for Quotation #${updated.id}.`
-          : `Discount rejected for Quotation #${updated.id}.`,
+          : updated.status === "pending_approval"
+            ? `Approval stage recorded — Quotation #${updated.id} routed to ${
+                updated.current_approver_role
+                  ? (managedRoleLabels[
+                      updated.current_approver_role as ManagedRoleName
+                    ] ?? updated.current_approver_role)
+                  : "next approver"
+              }.`
+            : `Discount rejected for Quotation #${updated.id}.`,
       );
       await refreshAll();
     } catch (failure) {
@@ -801,9 +841,12 @@ export function QuotationDetailPage() {
           role="alert"
           className="rounded-2xl border border-danger bg-danger/10 px-4 py-3 text-sm text-danger-foreground"
         >
-          {error instanceof ApiError && error.status === 409
-            ? "Quotation cannot complete this action: one or more vehicles overlap an existing reservation or the quotation status changed."
-            : errorText(error)}
+          {error instanceof ApiError &&
+          Object.keys(error.fields ?? {}).length > 0
+            ? Object.values(error.fields).flat()[0] || errorText(error)
+            : error instanceof ApiError && error.status === 409
+              ? "Quotation cannot complete this action: one or more vehicles overlap an existing reservation or the quotation status changed."
+              : errorText(error)}
         </div>
       ) : null}
 
@@ -812,9 +855,13 @@ export function QuotationDetailPage() {
           role="status"
           className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-foreground"
         >
-          Discount of <strong>{quote.discount_pct}%</strong> requires Finance or
-          Admin approval before this quotation can be converted into
-          reservations.
+          Discount of <strong>{quote.discount_pct}%</strong>
+          {quote.has_custom_terms ? (
+            <> with <strong>Custom Contractual Terms</strong></>
+          ) : null}{" "}
+          requires SOP §5 approval (<strong>{approvalChainLabel || currentApproverRoleLabel}</strong>) — currently awaiting{" "}
+          <strong>{currentApproverRoleLabel}</strong> sign-off before this
+          quotation can be converted into reservations.
         </div>
       ) : null}
 

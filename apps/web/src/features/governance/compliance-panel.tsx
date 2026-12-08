@@ -32,7 +32,7 @@ import { DriveCoreSelect } from "@/components/ui/drivecore-select";
 const BUCKET_TONE: Record<ComplianceBucket, StatusDotTone> = {
   expired: "danger",
   d7: "danger",
-  d14: "warning",
+  d15: "warning",
   d30: "warning",
   valid: "success",
 };
@@ -40,7 +40,7 @@ const BUCKET_TONE: Record<ComplianceBucket, StatusDotTone> = {
 const BUCKET_LABEL: Record<ComplianceBucket, string> = {
   expired: "Expired",
   d7: "<= 7 days",
-  d14: "<= 14 days",
+  d15: "<= 15 days",
   d30: "<= 30 days",
   valid: "Valid",
 };
@@ -115,7 +115,7 @@ export function CompliancePanel() {
             [
               ["expired", "Expired", summary.expired],
               ["d7", "Expiring <= 7d", summary.d7],
-              ["d14", "Expiring <= 14d", summary.d14],
+              ["d15", "Expiring <= 15d", summary.d15],
               ["d30", "Expiring <= 30d", summary.d30],
               ["valid", "Valid (> 30d)", summary.valid],
             ] as const

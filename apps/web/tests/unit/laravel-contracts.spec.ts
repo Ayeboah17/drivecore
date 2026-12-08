@@ -1,16 +1,23 @@
 import { expect, test } from "@playwright/test";
 import {
   apAgeingSchema,
+  approvalRequestSchema,
+  assignableRoleNames,
   auditEventSchema,
   balanceSheetSchema,
+  canDecideApprovalRequest,
   cashFlowStatementSchema,
   companyMailSettingsSchema,
   complianceExpiryRowSchema,
+  complianceSummarySchema,
+  isPrivilegedRole,
   maintenanceScheduleSchema,
   meetingSchema,
   normalizePage,
   pageSchema,
   pnlStatementSchema,
+  resolveQuotationApprovalChain,
+  resolveVehicleReadiness,
   vatReturnSchema,
   vehicleHistorySchema,
 } from "../../src/lib/api/contracts";
@@ -269,4 +276,95 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
   });
   expect(demoHistory.compliance.insurance_provider).toBe("Enterprise Insurance");
   expect(demoHistory.compliance_documents).toHaveLength(0);
+
+  // 11. M17 20-Role SOP Catalog, Multi-Step Approval Segregation, d15 Compliance & Vehicle Readiness
+  expect(assignableRoleNames).toHaveLength(20);
+  expect(isPrivilegedRole("legal-compliance")).toBe(true);
+  expect(isPrivilegedRole("coo")).toBe(true);
+  expect(isPrivilegedRole("board-member")).toBe(true);
+  expect(isPrivilegedRole("internal-auditor")).toBe(true);
+  expect(isPrivilegedRole("commercial-manager")).toBe(false);
+
+  expect(resolveQuotationApprovalChain(0, false)).toEqual([]);
+  expect(resolveQuotationApprovalChain(5, false)).toEqual(["commercial-manager"]);
+  expect(resolveQuotationApprovalChain(12, false)).toEqual(["general-manager"]);
+  expect(resolveQuotationApprovalChain(18, false)).toEqual([
+    "legal-compliance",
+    "general-manager",
+  ]);
+  expect(resolveQuotationApprovalChain(0, true)).toEqual([
+    "legal-compliance",
+    "general-manager",
+  ]);
+
+  const multiStepApr = approvalRequestSchema.parse({
+    id: 320,
+    company_id: 1,
+    branch_id: 2,
+    type: "discount",
+    entity_type: "quotation",
+    entity_id: 121,
+    title: "Quotation #121 — 18% discount",
+    requester_id: 7,
+    requested_value: "18",
+    reason: "Mining contract",
+    status: "pending",
+    current_step_order: 1,
+    required_role: "legal-compliance",
+    steps: [
+      { step_order: 1, role: "legal-compliance", status: "pending" },
+      { step_order: 2, role: "general-manager", status: "pending" },
+    ],
+  });
+
+  const makeActor = (id: number, role: string) => ({
+    id,
+    name: "Actor",
+    email: "actor@drivecore.demo",
+    is_platform_admin: false,
+    must_change_password: false,
+    two_factor_enabled: true,
+    two_factor_enrollment_required: false,
+    roles: [role],
+    permissions: ["approvals.decide", "quotations.approve_discount"],
+    companies: [{ id: 1, name: "Co", branch_id: null }],
+  });
+
+  // Legal can decide Step 1; GM cannot skip Step 1; Requester #7 cannot self-approve
+  expect(canDecideApprovalRequest(makeActor(14, "legal-compliance"), multiStepApr)).toBe(true);
+  expect(canDecideApprovalRequest(makeActor(11, "general-manager"), multiStepApr)).toBe(false);
+  expect(canDecideApprovalRequest(makeActor(7, "legal-compliance"), multiStepApr)).toBe(false);
+
+  // Legacy d14 compliance payloads normalize cleanly to SOP d15
+  const legacyCompRow = complianceExpiryRowSchema.parse({
+    id: 700,
+    company_id: 1,
+    branch_id: 2,
+    original_name: "roadworthy.pdf",
+    category: "roadworthy",
+    expires_at: "2026-12-18T00:00:00Z",
+    bucket: "d14",
+  });
+  expect(legacyCompRow.bucket).toBe("d15");
+  const legacyCompSum = complianceSummarySchema.parse({
+    expired: 1,
+    d7: 1,
+    d14: 2,
+    d30: 1,
+    valid: 4,
+  });
+  expect(legacyCompSum.d15).toBe(2);
+
+  // Vehicle operational readiness distinguishes expired compliance and 24h reservations
+  expect(
+    resolveVehicleReadiness(
+      {
+        status: "available",
+        insurance_expires_at: "2026-11-01",
+        roadworthy_expires_at: "2027-05-01",
+        licence_expires_at: "2027-05-01",
+      },
+      "2026-12-07",
+    ),
+  ).toBe("expired_compliance");
 });

@@ -84,6 +84,7 @@ import {
 } from "@/lib/table-sort";
 import {
   cancelReservation,
+  confirmReservationPayment,
   getRental,
   getReservation,
   listRentals,
@@ -91,6 +92,7 @@ import {
 } from "./service";
 
 const RESERVATION_STATUS_TONES: Record<Reservation["status"], StatusDotTone> = {
+  pending_payment: "warning",
   confirmed: "success",
   completed: "neutral",
   cancelled: "danger",
@@ -184,7 +186,7 @@ export function RentalsDirectoryPage({
           "converted",
         ]
       : activeTab === "reservations"
-        ? ["confirmed", "cancelled", "completed"]
+        ? ["pending_payment", "confirmed", "cancelled", "completed"]
         : ["draft", "active", "returned"];
   const status = validStatuses.includes(rawStatus) ? rawStatus : "";
   const parsedPage = Number(searchParams.get("page") ?? "1");
@@ -353,6 +355,7 @@ export function RentalsDirectoryPage({
     activeTab === "reservations"
       ? [
           { value: "", label: "All statuses" },
+          { value: "pending_payment", label: "Pending upfront payment" },
           { value: "confirmed", label: "Confirmed" },
           { value: "completed", label: "Completed" },
           { value: "cancelled", label: "Cancelled" },
@@ -744,8 +747,10 @@ export function RentalsDirectoryPage({
                     </DataTableCell>
                     <DataTableCell>
                       <StatusDotBadge tone={RESERVATION_STATUS_TONES[res.status]}>
-                        {res.status.charAt(0).toUpperCase() +
-                          res.status.slice(1)}
+                        {res.status === "pending_payment"
+                          ? "Pending payment"
+                          : res.status.charAt(0).toUpperCase() +
+                            res.status.slice(1)}
                       </StatusDotBadge>
                     </DataTableCell>
                     <DataTableCell align="right">
@@ -1114,7 +1119,9 @@ export function ReservationDetailPage() {
               Reservation #{res.id}
             </h1>
             <StatusDotBadge tone={RESERVATION_STATUS_TONES[res.status]}>
-              {res.status.charAt(0).toUpperCase() + res.status.slice(1)}
+              {res.status === "pending_payment"
+                ? "Pending upfront payment"
+                : res.status.charAt(0).toUpperCase() + res.status.slice(1)}
             </StatusDotBadge>
           </div>
           <p
@@ -1143,6 +1150,47 @@ export function ReservationDetailPage() {
               <CarFront className="size-4" aria-hidden="true" />
               Open rental #{res.rental_id}
             </Link>
+          ) : res.status === "pending_payment" ? (
+            <>
+              {canCancel ? (
+                <Button
+                  type="button"
+                  disabled={cancelling}
+                  onClick={async () => {
+                    setCancelling(true);
+                    setError(null);
+                    try {
+                      await confirmReservationPayment(res.id);
+                      setNotice(
+                        "Upfront invoice & security deposit payment verified — reservation confirmed.",
+                      );
+                      await client.invalidateQueries({
+                        queryKey: [...scope.key, "reservations"],
+                      });
+                    } catch (err) {
+                      setError(err);
+                    } finally {
+                      setCancelling(false);
+                    }
+                  }}
+                >
+                  Confirm upfront payment
+                </Button>
+              ) : null}
+              {canCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={cancelling}
+                  onClick={() => {
+                    void handleCancel();
+                  }}
+                >
+                  <XCircle className="mr-1.5 size-4" aria-hidden="true" />
+                  {cancelling ? "Cancelling…" : "Cancel reservation"}
+                </Button>
+              ) : null}
+            </>
           ) : res.status === "confirmed" ? (
             <>
               {canCreateRental ? (

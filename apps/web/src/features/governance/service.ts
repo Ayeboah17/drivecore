@@ -113,7 +113,43 @@ export async function updateCreditAccount(
     credit_hold_reason: body.credit_hold_reason ?? null,
     open_ar_minor: cust.stats?.open_ar_minor ?? 0,
     overdue_minor: 0,
+    kyc_status: cust.kyc_status ?? "cleared",
+    kyc_checklist: cust.kyc_checklist,
+    guarantor_name: cust.guarantor_name ?? null,
+    guarantor_phone: cust.guarantor_phone ?? null,
+    guarantor_id_number: cust.guarantor_id_number ?? null,
+    kyc_cleared_by_name: cust.kyc_cleared_by_name ?? null,
+    kyc_cleared_at: cust.kyc_cleared_at ?? null,
+    kyc_notes: cust.kyc_notes ?? null,
   };
+}
+
+export async function updateCustomerKycClearance(
+  customerId: number,
+  body: {
+    kyc_status: "pending_kyc" | "under_review" | "cleared" | "rejected";
+    kyc_checklist: {
+      national_id_verified: boolean;
+      driver_licence_verified: boolean;
+      incorporation_cert_verified: boolean;
+      tin_verified: boolean;
+      bank_reference_verified: boolean;
+      credit_registry_checked: boolean;
+      guarantor_executed: boolean;
+    };
+    guarantor_name?: string | null;
+    guarantor_phone?: string | null;
+    guarantor_id_number?: string | null;
+    kyc_notes?: string | null;
+  },
+  signal?: AbortSignal,
+) {
+  const payload = await request(`api/v1/customers/${customerId}/kyc-clearance`, {
+    method: "POST",
+    body,
+    signal,
+  });
+  return z.object({ data: customerSchema }).parse(payload).data;
 }
 
 export async function listCollectionNotes(

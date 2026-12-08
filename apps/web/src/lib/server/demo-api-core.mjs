@@ -504,6 +504,205 @@ const ROLE_DEFS = [
     ],
   },
   {
+    name: "board-member",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "vehicles.view",
+      "quotations.view",
+      "invoices.view",
+      "expenses.view",
+      "gl.view",
+      "reports.view",
+      "audit.view",
+      "approvals.view",
+      "approvals.decide",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
+    name: "coo",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "customers.view",
+      "vehicles.view",
+      "reservations.view",
+      "rentals.view",
+      "documents.view",
+      "work_orders.view",
+      "parts.view",
+      "suppliers.view",
+      "purchase_orders.view",
+      "purchase_orders.approve",
+      "invoices.view",
+      "expenses.view",
+      "reports.view",
+      "audit.view",
+      "approvals.view",
+      "approvals.decide",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
+    name: "commercial-manager",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "customers.view",
+      "customers.manage",
+      "vehicles.view",
+      "leads.view",
+      "leads.manage",
+      "quotations.view",
+      "quotations.manage",
+      "quotations.approve_discount",
+      "reservations.view",
+      "reservations.manage",
+      "documents.view",
+      "documents.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+      "reports.view",
+    ],
+  },
+  {
+    name: "legal-compliance",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "customers.view",
+      "customers.manage",
+      "vehicles.view",
+      "quotations.view",
+      "quotations.approve_discount",
+      "reservations.view",
+      "rentals.view",
+      "documents.view",
+      "documents.manage",
+      "invoices.view",
+      "audit.view",
+      "approvals.view",
+      "approvals.decide",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+      "reports.view",
+    ],
+  },
+  {
+    name: "internal-auditor",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "users.view",
+      "roles.view",
+      "customers.view",
+      "vehicles.view",
+      "leads.view",
+      "quotations.view",
+      "reservations.view",
+      "rentals.view",
+      "documents.view",
+      "invoices.view",
+      "expenses.view",
+      "gl.view",
+      "work_orders.view",
+      "parts.view",
+      "suppliers.view",
+      "purchase_orders.view",
+      "reports.view",
+      "audit.view",
+      "approvals.view",
+      "meetings.view",
+      "messages.view",
+    ],
+  },
+  {
+    name: "maintenance-planner",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "vehicles.view",
+      "work_orders.view",
+      "work_orders.manage",
+      "parts.view",
+      "suppliers.view",
+      "purchase_orders.view",
+      "documents.view",
+      "documents.manage",
+      "approvals.view",
+      "approvals.request",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
+    name: "hse-officer",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "vehicles.view",
+      "rentals.view",
+      "work_orders.view",
+      "documents.view",
+      "documents.manage",
+      "users.view",
+      "reports.view",
+      "meetings.view",
+      "meetings.manage",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
+    name: "storekeeper",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "vehicles.view",
+      "work_orders.view",
+      "parts.view",
+      "parts.manage",
+      "suppliers.view",
+      "purchase_orders.view",
+      "purchase_orders.manage",
+      "approvals.view",
+      "approvals.request",
+      "meetings.view",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
+    name: "external-dealer-engineer",
+    permissions: [
+      "companies.view",
+      "branches.view",
+      "vehicles.view",
+      "work_orders.view",
+      "work_orders.manage",
+      "documents.view",
+      "meetings.view",
+      "messages.view",
+      "messages.send",
+    ],
+  },
+  {
     name: "driver",
     permissions: ["companies.view", "branches.view"],
   },
@@ -865,14 +1064,249 @@ reset();
 
 function defaultApprovalThresholds() {
   return [
-    { type: "discount", threshold_minor: null, threshold_pct: 10, approver_role: "finance-manager", is_active: true },
-    { type: "purchase_order", threshold_minor: 500000, threshold_pct: null, approver_role: "finance-manager", is_active: true },
-    { type: "expense", threshold_minor: 250000, threshold_pct: null, approver_role: "finance-manager", is_active: true },
-    { type: "credit_limit", threshold_minor: 1000000, threshold_pct: null, approver_role: "credit-control-manager", is_active: true },
-    { type: "credit_note", threshold_minor: 100000, threshold_pct: null, approver_role: "finance-manager", is_active: true },
-    { type: "vehicle_repair", threshold_minor: 300000, threshold_pct: null, approver_role: "maintenance-manager", is_active: true },
-    { type: "vehicle_disposal", threshold_minor: 0, threshold_pct: null, approver_role: "ceo", is_active: true },
+    {
+      id: 1,
+      tier_order: 1,
+      label: "Standard discount (up to 5%)",
+      type: "discount",
+      threshold_minor: null,
+      threshold_pct: 5,
+      min_pct: 0.01,
+      max_pct: 5,
+      requires_custom_terms: false,
+      approver_role: "commercial-manager",
+      approver_chain: ["commercial-manager"],
+      is_active: true,
+    },
+    {
+      id: 2,
+      tier_order: 2,
+      label: "Executive discount (over 5% to 15%)",
+      type: "discount",
+      threshold_minor: null,
+      threshold_pct: 15,
+      min_pct: 5.01,
+      max_pct: 15,
+      requires_custom_terms: false,
+      approver_role: "general-manager",
+      approver_chain: ["general-manager"],
+      is_active: true,
+    },
+    {
+      id: 3,
+      tier_order: 3,
+      label: "High discount (>15%) or Custom Contractual Terms",
+      type: "discount",
+      threshold_minor: null,
+      threshold_pct: 100,
+      min_pct: 15.01,
+      max_pct: 100,
+      requires_custom_terms: true,
+      approver_role: "legal-compliance",
+      approver_chain: ["legal-compliance", "general-manager"],
+      is_active: true,
+    },
+    {
+      id: 4,
+      tier_order: 1,
+      label: "Corporate credit limit (up to GHS 100,000)",
+      type: "credit_limit",
+      threshold_minor: 10000000,
+      min_minor: 1,
+      max_minor: 10000000,
+      threshold_pct: null,
+      approver_role: "credit-control-manager",
+      approver_chain: ["credit-control-manager", "general-manager"],
+      is_active: true,
+    },
+    {
+      id: 5,
+      tier_order: 2,
+      label: "High-exposure credit limit (> GHS 100,000)",
+      type: "credit_limit",
+      threshold_minor: 10000000,
+      min_minor: 10000001,
+      max_minor: null,
+      threshold_pct: null,
+      approver_role: "credit-control-manager",
+      approver_chain: ["credit-control-manager", "general-manager", "ceo"],
+      is_active: true,
+    },
+    {
+      id: 6,
+      tier_order: 1,
+      label: "Standard workshop repair (up to GHS 10,000)",
+      type: "vehicle_repair",
+      threshold_minor: 1000000,
+      min_minor: 1,
+      max_minor: 1000000,
+      threshold_pct: null,
+      approver_role: "maintenance-manager",
+      approver_chain: ["maintenance-manager"],
+      is_active: true,
+    },
+    {
+      id: 7,
+      tier_order: 2,
+      label: "Major repair / overhaul (> GHS 10,000 or >24h recovery)",
+      type: "vehicle_repair",
+      threshold_minor: 1000000,
+      min_minor: 1000001,
+      max_minor: null,
+      threshold_pct: null,
+      approver_role: "maintenance-manager",
+      approver_chain: ["maintenance-manager", "general-manager", "coo"],
+      is_active: true,
+    },
+    {
+      id: 8,
+      tier_order: 1,
+      label: "Standard requisition / PO (up to GHS 5,000)",
+      type: "purchase",
+      threshold_minor: 500000,
+      min_minor: 1,
+      max_minor: 500000,
+      threshold_pct: null,
+      approver_role: "maintenance-manager",
+      approver_chain: ["maintenance-manager", "finance-manager"],
+      is_active: true,
+    },
+    {
+      id: 9,
+      tier_order: 2,
+      label: "High-value procurement (> GHS 5,000)",
+      type: "purchase",
+      threshold_minor: 500000,
+      min_minor: 500001,
+      max_minor: null,
+      threshold_pct: null,
+      approver_role: "finance-manager",
+      approver_chain: ["finance-manager", "general-manager"],
+      is_active: true,
+    },
+    {
+      id: 10,
+      tier_order: 3,
+      label: "International OEM sourcing & travel",
+      type: "purchase",
+      threshold_minor: null,
+      min_minor: null,
+      max_minor: null,
+      threshold_pct: null,
+      is_international: true,
+      approver_role: "general-manager",
+      approver_chain: ["general-manager", "ceo", "board-member"],
+      is_active: true,
+    },
+    {
+      id: 11,
+      tier_order: 1,
+      label: "Security deposit refund / deduction",
+      type: "refund_writeoff",
+      threshold_minor: 0,
+      min_minor: 0,
+      max_minor: null,
+      threshold_pct: null,
+      approver_role: "operations-manager",
+      approver_chain: [
+        "operations-manager",
+        "maintenance-manager",
+        "credit-control-manager",
+        "general-manager",
+      ],
+      is_active: true,
+    },
+    {
+      id: 12,
+      tier_order: 1,
+      label: "Fixed asset CapEx & end-of-life disposal",
+      type: "vehicle_disposal",
+      threshold_minor: 0,
+      min_minor: 0,
+      max_minor: null,
+      threshold_pct: null,
+      approver_role: "general-manager",
+      approver_chain: ["general-manager", "coo", "ceo", "board-member"],
+      is_active: true,
+    },
   ];
+}
+
+function buildStepsFromChain(chain) {
+  return chain.map((role, idx) => ({
+    step_order: idx + 1,
+    role,
+    status: "pending",
+    approver_id: null,
+    approver_name: null,
+    decided_at: null,
+    notes: null,
+  }));
+}
+
+function resolveDiscountApprovalChain(companyId, discountPct, hasCustomTerms) {
+  if (hasCustomTerms || discountPct > 15) {
+    return ["legal-compliance", "general-manager"];
+  }
+  if (discountPct > 5) {
+    return ["general-manager"];
+  }
+  if (discountPct > 0) {
+    return ["commercial-manager"];
+  }
+  return [];
+}
+
+function vehicleHasExpiredCompliance(v) {
+  if (!v) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return [
+    v.insurance_expires_at,
+    v.roadworthy_expires_at,
+    v.licence_expires_at,
+  ].some((d) => typeof d === "string" && d.length >= 10 && d.slice(0, 10) < today);
+}
+
+function decorateVehicle(v) {
+  if (!v) return v;
+  const nowMs = Date.now();
+  const upcoming = [...reservations.values()]
+    .filter(
+      (r) =>
+        r.vehicle_id === v.id &&
+        (r.status === "confirmed" || r.status === "pending_payment") &&
+        Date.parse(r.ends_at) > nowMs,
+    )
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  const expired = vehicleHasExpiredCompliance(v);
+  let readiness = "available";
+  if (v.status === "rented") {
+    readiness = "on_rental";
+  } else if (
+    [
+      "maintenance",
+      "damaged",
+      "accident",
+      "awaiting_inspection",
+      "awaiting_repair",
+    ].includes(v.status)
+  ) {
+    readiness = "maintenance";
+  } else if (expired) {
+    readiness = "expired_compliance";
+  } else if (
+    v.status === "reserved" ||
+    (upcoming && Date.parse(upcoming.starts_at) <= nowMs + 24 * 3600000)
+  ) {
+    readiness = "reserved";
+  }
+  return {
+    ...v,
+    has_expired_compliance: expired,
+    operational_readiness: readiness,
+    next_reservation_starts_at: upcoming?.starts_at ?? null,
+    next_reservation_ends_at: upcoming?.ends_at ?? null,
+  };
 }
 
 function seedDemo() {
@@ -902,7 +1336,7 @@ function seedDemo() {
         volume_unit: "l",
         fuel_efficiency_unit: "l_per_100km",
         weight_unit: "kg",
-        require_2fa_for_privileged: false,
+        require_2fa_for_privileged: true,
       },
     ],
   ]);
@@ -919,14 +1353,58 @@ function seedDemo() {
     [8, { id: 8, name: "Akua Obeng (HR / Admin)", email: "hradmin@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["hr-admin-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
     [9, { id: 9, name: "Kwabena Yeboah (Maintenance Mgr)", email: "maintmanager@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["maintenance-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
     [10, { id: 10, name: "Esi Obeng (Credit Control)", email: "creditcontrol@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["credit-control-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [11, { id: 11, name: "Kwesi Mensah (General Manager)", email: "gm@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["general-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [12, { id: 12, name: "Adwoa Boateng (COO)", email: "coo@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["coo"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [13, { id: 13, name: "Fiifi Asante (Commercial Mgr)", email: "commercial@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["commercial-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [14, { id: 14, name: "Mansa Ofori (Legal & Compliance)", email: "legal@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["legal-compliance"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [15, { id: 15, name: "Kweku Boadu (Internal Auditor)", email: "auditor@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["internal-auditor"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [16, { id: 16, name: "Sena Agyeman (Maintenance Planner)", email: "planner@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["maintenance-planner"], memberships: [{ company_id: 1, branch_id: 2 }] }],
+    [17, { id: 17, name: "Afia Danso (HSE Officer)", email: "hse@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["hse-officer"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [18, { id: 18, name: "Tetteh Quaye (Storekeeper)", email: "storekeeper@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["storekeeper"], memberships: [{ company_id: 1, branch_id: 2 }] }],
+    [19, { id: 19, name: "Dr. Araba Owusu (Board Director)", email: "board@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["board-member"], memberships: [{ company_id: 1, branch_id: null }] }],
   ]);
 
+  for (const privilegedUserId of [1, 4, 6, 10, 11, 12, 14, 15, 19]) {
+    twoFactorState.set(privilegedUserId, {
+      enabled: true,
+      secret: "JBSWY3DPEHPK3PXP",
+      recoveryCodes: new Set(["DC17-1001", "DC17-1002", "DC17-1003", "DC17-1004"]),
+    });
+  }
+
+  const fullCorpKyc = {
+    national_id_verified: true,
+    driver_licence_verified: true,
+    incorporation_cert_verified: true,
+    tin_verified: true,
+    bank_reference_verified: true,
+    credit_registry_checked: true,
+    guarantor_executed: true,
+  };
+  const fullIndKyc = {
+    national_id_verified: true,
+    driver_licence_verified: true,
+    incorporation_cert_verified: false,
+    tin_verified: false,
+    bank_reference_verified: false,
+    credit_registry_checked: false,
+    guarantor_executed: true,
+  };
+
   customers = new Map([
-    [10, { ...demoBase, id: 10, name: "GoldFields Mining Services Ltd", type: "corporate", email: "fleet@goldfields.demo", phone: "+233 30 274 1100", company_registration: "CS-2016-88412", tin: "C0019283741", contact_person_name: "Daniel Obeng", contact_person_phone: "+233 24 411 2200", billing_address: "Plot 14 Liberation Rd, Airport City, Accra", credit_limit_minor: 5000000, payment_terms_days: 30 }],
-    [11, { ...demoBase, id: 11, name: "Atlantic Energy Ghana Ltd", type: "corporate", email: "procurement@atlanticenergy.demo", phone: "+233 30 278 4410", company_registration: "CS-2019-41029", tin: "C0044128910", contact_person_name: "Grace Yeboah", contact_person_phone: "+233 20 882 9911", billing_address: "8 Ridge Towers, North Ridge, Accra", credit_limit_minor: 3500000, payment_terms_days: 30 }],
-    [12, { ...demoBase, id: 12, branch_id: 5, name: "Ashanti Infrastructure Consult", type: "corporate", email: "ops@ashanticonsult.demo", phone: "+233 32 204 5100", company_registration: "CS-2021-19044", tin: "C0098123114", contact_person_name: "Samuel Obeng", contact_person_phone: "+233 24 900 3312", billing_address: "22 Harper Road, Adum, Kumasi", credit_limit_minor: 2000000, payment_terms_days: 15 }],
-    [13, { ...demoBase, id: 13, name: "Kwame Yeboah", type: "individual", email: "kwame.yeboah@demo.gh", phone: "+233 24 555 0192", id_number: "GHA-719283741-2", driver_licence_number: "DL-ACC-2024-9910", driver_licence_expires_at: day(420), billing_address: "18 Cantonments Crescent, Accra" }],
-    [14, { ...demoBase, id: 14, name: "Abena Serwaa Obeng", type: "individual", email: "abena.obeng@demo.gh", phone: "+233 20 612 8840", id_number: "GHA-882910344-7", driver_licence_number: "DL-ACC-2025-4418", driver_licence_expires_at: day(20), billing_address: "42 East Legon Hills, Accra" }],
+    [10, { ...demoBase, id: 10, name: "GoldFields Mining Services Ltd", type: "corporate", email: "fleet@goldfields.demo", phone: "+233 30 274 1100", company_registration: "CS-2016-88412", tin: "C0019283741", contact_person_name: "Daniel Obeng", contact_person_phone: "+233 24 411 2200", billing_address: "Plot 14 Liberation Rd, Airport City, Accra", credit_limit_minor: 5000000, payment_terms_days: 30, is_on_credit_hold: false, credit_hold_reason: null, kyc_status: "cleared", kyc_checklist: fullCorpKyc, guarantor_name: "Daniel Obeng (Executive Director)", guarantor_phone: "+233 24 411 2200", guarantor_id_number: "GHA-710029381-4", kyc_cleared_by_name: "Esi Obeng (Credit Control)", kyc_cleared_at: iso(-200) }],
+    [11, { ...demoBase, id: 11, name: "Atlantic Energy Ghana Ltd", type: "corporate", email: "procurement@atlanticenergy.demo", phone: "+233 30 278 4410", company_registration: "CS-2019-41029", tin: "C0044128910", contact_person_name: "Grace Yeboah", contact_person_phone: "+233 20 882 9911", billing_address: "8 Ridge Towers, North Ridge, Accra", credit_limit_minor: 3500000, payment_terms_days: 30, is_on_credit_hold: false, credit_hold_reason: null, kyc_status: "cleared", kyc_checklist: fullCorpKyc, guarantor_name: "Grace Yeboah (CFO)", guarantor_phone: "+233 20 882 9911", guarantor_id_number: "GHA-718821902-1", kyc_cleared_by_name: "Esi Obeng (Credit Control)", kyc_cleared_at: iso(-180) }],
+    [12, { ...demoBase, id: 12, branch_id: 5, name: "Ashanti Infrastructure Consult", type: "corporate", email: "ops@ashanticonsult.demo", phone: "+233 32 204 5100", company_registration: "CS-2021-19044", tin: "C0098123114", contact_person_name: "Samuel Obeng", contact_person_phone: "+233 24 900 3312", billing_address: "22 Harper Road, Adum, Kumasi", credit_limit_minor: 2000000, payment_terms_days: 15, is_on_credit_hold: true, credit_hold_reason: "90+ days overdue balance on INV-00242", kyc_status: "cleared", kyc_checklist: fullCorpKyc, guarantor_name: "Samuel Obeng (Managing Partner)", guarantor_phone: "+233 24 900 3312", guarantor_id_number: "GHA-719001122-9", kyc_cleared_by_name: "Esi Obeng (Credit Control)", kyc_cleared_at: iso(-300) }],
+    [13, { ...demoBase, id: 13, name: "Kwame Yeboah", type: "individual", email: "kwame.yeboah@demo.gh", phone: "+233 24 555 0192", id_number: "GHA-719283741-2", driver_licence_number: "DL-ACC-2024-9910", driver_licence_expires_at: day(420), billing_address: "18 Cantonments Crescent, Accra", credit_limit_minor: 0, payment_terms_days: 0, is_on_credit_hold: false, credit_hold_reason: null, kyc_status: "cleared", kyc_checklist: fullIndKyc, guarantor_name: "Kofi Mensah", guarantor_phone: "+233 24 311 0091", guarantor_id_number: "GHA-714400219-8", kyc_cleared_by_name: "Esi Obeng (Credit Control)", kyc_cleared_at: iso(-175) }],
+    [14, { ...demoBase, id: 14, name: "Abena Serwaa Obeng", type: "individual", email: "abena.obeng@demo.gh", phone: "+233 20 612 8840", id_number: "GHA-882910344-7", driver_licence_number: "DL-ACC-2025-4418", driver_licence_expires_at: day(20), billing_address: "42 East Legon Hills, Accra", credit_limit_minor: 0, payment_terms_days: 0, is_on_credit_hold: false, credit_hold_reason: null, kyc_status: "pending_kyc", kyc_checklist: { ...fullIndKyc, guarantor_executed: false }, guarantor_name: null, guarantor_phone: null, guarantor_id_number: null, kyc_cleared_by_name: null, kyc_cleared_at: null }],
+  ]);
+
+  creditProfiles = new Map([
+    [10, { customer_id: 10, credit_limit_minor: 5000000, payment_terms_days: 30, is_on_credit_hold: false, on_credit_hold: false, credit_hold_reason: null }],
+    [11, { customer_id: 11, credit_limit_minor: 3500000, payment_terms_days: 30, is_on_credit_hold: false, on_credit_hold: false, credit_hold_reason: null }],
+    [12, { customer_id: 12, credit_limit_minor: 2000000, payment_terms_days: 15, is_on_credit_hold: true, on_credit_hold: true, credit_hold_reason: "90+ days overdue balance on INV-00242" }],
+    [13, { customer_id: 13, credit_limit_minor: 0, payment_terms_days: 0, is_on_credit_hold: false, on_credit_hold: false, credit_hold_reason: null }],
+    [14, { customer_id: 14, credit_limit_minor: 0, payment_terms_days: 0, is_on_credit_hold: false, on_credit_hold: false, credit_hold_reason: null }],
   ]);
 
   vehicles = new Map([
@@ -944,14 +1422,14 @@ function seedDemo() {
   ]);
 
   leads = new Map([
-    [110, { id: 110, company_id: 1, branch_id: 2, contact_name: "Dr. Michael Obeng", company_name: "West Africa Infrastructure Partners", email: "m.obeng@waip.demo", phone: "+233 24 881 4400", source: "corporate_rfq", stage: "qualified", estimated_value_minor: 4200000, vehicle_requirements: "3x Land Cruiser Prado + 1x HiAce for 14-day project site tour", assigned_to_user_id: 7, assigned_to_name: "Abena Yeboah (Business Accounts)", customer_id: null, quotation_id: null, lost_reason: null, notes: "Requires mining-spec safety kit and vetted chauffeurs.", created_at: iso(-72), updated_at: iso(-10) }],
-    [111, { id: 111, company_id: 1, branch_id: 2, contact_name: "Sophia Yeboah", company_name: "Accra Diplomatic Summit Secretariat", email: "protocol@summit.demo", phone: "+233 20 912 3300", source: "referral", stage: "proposal_sent", estimated_value_minor: 6500000, vehicle_requirements: "2x Mercedes E-Class Executive + 2x Prado VIP", assigned_to_user_id: 7, assigned_to_name: "Abena Yeboah (Business Accounts)", customer_id: 11, quotation_id: 120, lost_reason: null, notes: "Proposal submitted; awaiting protocol director sign-off.", created_at: iso(-120), updated_at: iso(-6) }],
-    [112, { id: 112, company_id: 1, branch_id: 5, contact_name: "Isaac Obeng", company_name: "Kumasi AgroLogistics", email: "iobeng@agrologistics.demo", phone: "+233 24 300 7721", source: "website", stage: "new", estimated_value_minor: 1800000, vehicle_requirements: "2x Hilux 4x4 for regional audit", assigned_to_user_id: 7, assigned_to_name: "Abena Yeboah (Business Accounts)", customer_id: null, quotation_id: null, lost_reason: null, notes: "Requested call back tomorrow morning.", created_at: iso(-18), updated_at: iso(-18) }],
+    [110, { id: 110, company_id: 1, branch_id: 2, contact_name: "Dr. Michael Obeng", company_name: "West Africa Infrastructure Partners", customer_type: "corporate", email: "m.obeng@waip.demo", phone: "+233 24 881 4400", source: "corporate_outreach", stage: "qualified", estimated_value_minor: 4200000, vehicle_requirements: "3x Land Cruiser Prado + 1x HiAce for 14-day project site tour", expected_start_date: day(7), expected_days: 14, assigned_to_user_id: 7, assigned_to_name: "Abena Yeboah (Business Accounts)", next_follow_up_at: day(1), customer_id: null, quotation_id: null, lost_reason: null, notes: "Requires mining-spec safety kit and vetted chauffeurs.", created_at: iso(-72), updated_at: iso(-10) }],
+    [111, { id: 111, company_id: 1, branch_id: 2, contact_name: "Sophia Yeboah", company_name: "Accra Diplomatic Summit Secretariat", customer_type: "corporate", email: "protocol@summit.demo", phone: "+233 20 912 3300", source: "referral", stage: "proposal_sent", estimated_value_minor: 6500000, vehicle_requirements: "2x Mercedes E-Class Executive + 2x Prado VIP", expected_start_date: day(3), expected_days: 5, assigned_to_user_id: 7, assigned_to_name: "Abena Yeboah (Business Accounts)", next_follow_up_at: day(2), customer_id: 11, quotation_id: 120, lost_reason: null, notes: "Proposal submitted; awaiting protocol director sign-off.", created_at: iso(-120), updated_at: iso(-6) }],
+    [112, { id: 112, company_id: 1, branch_id: 5, contact_name: "Isaac Obeng", company_name: "Kumasi AgroLogistics", customer_type: "corporate", email: "iobeng@agrologistics.demo", phone: "+233 24 300 7721", source: "website", stage: "new", estimated_value_minor: 1800000, vehicle_requirements: "2x Hilux 4x4 for regional audit", expected_start_date: day(10), expected_days: 6, assigned_to_user_id: 13, assigned_to_name: "Fiifi Asante (Commercial Mgr)", next_follow_up_at: day(1), customer_id: null, quotation_id: null, lost_reason: null, notes: "Requested call back tomorrow morning.", created_at: iso(-18), updated_at: iso(-18) }],
   ]);
 
   quotations = new Map([
-    [120, { id: 120, company_id: 1, branch_id: 2, customer_id: 11, created_by: 7, status: "approved", starts_at: iso(48), ends_at: iso(168), rental_days: 5, subtotal_minor: 2225000, discount_pct: 5, discount_minor: 111250, vat_rate_pct: 15, vat_minor: 317063, total_minor: 2430813, discount_status: "not_required", discount_decided_by: null, discount_decided_by_name: null, discount_decided_at: null, discount_decision_notes: null, customer_accepted_at: null, customer_acceptance_ref: null, notes: "VIP delegation airport transfer & conference fleet.", vehicles: [{ vehicle_id: 10, registration: "GW-4821-24", make: "Toyota", model: "Land Cruiser Prado", daily_rate_minor: 185000, line_subtotal_minor: 925000, reservation_id: null }, { vehicle_id: 12, registration: "GR-3310-25", make: "Mercedes-Benz", model: "E 300 Executive", daily_rate_minor: 260000, line_subtotal_minor: 1300000, reservation_id: null }], reservation_ids: [], created_at: iso(-36), updated_at: iso(-12) }],
-    [121, { id: 121, company_id: 1, branch_id: 2, customer_id: 10, created_by: 7, status: "pending_approval", starts_at: iso(72), ends_at: iso(312), rental_days: 10, subtotal_minor: 1850000, discount_pct: 18, discount_minor: 333000, vat_rate_pct: 15, vat_minor: 227550, total_minor: 1744550, discount_status: "pending", discount_decided_by: null, discount_decided_by_name: null, discount_decided_at: null, discount_decision_notes: null, customer_accepted_at: null, customer_acceptance_ref: null, notes: "Long-term corporate loyalty discount request (18%).", vehicles: [{ vehicle_id: 10, registration: "GW-4821-24", make: "Toyota", model: "Land Cruiser Prado", daily_rate_minor: 185000, line_subtotal_minor: 1850000, reservation_id: null }], reservation_ids: [], created_at: iso(-20), updated_at: iso(-20) }],
+    [120, { id: 120, company_id: 1, branch_id: 2, customer_id: 11, customer_name: "Atlantic Energy Ghana Ltd", created_by: 7, status: "approved", starts_at: iso(48), ends_at: iso(168), rental_days: 5, subtotal_minor: 2225000, discount_pct: 5, discount_minor: 111250, vat_rate_pct: 15, vat_minor: 317063, total_minor: 2430813, discount_status: "approved", discount_decided_by: 13, discount_decided_by_name: "Fiifi Asante (Commercial Mgr)", discount_decided_at: iso(-12), discount_decision_notes: "Approved within 5% Commercial Manager tier.", has_custom_terms: false, custom_terms_notes: null, required_approver_chain: ["commercial-manager"], current_approver_role: null, customer_accepted_at: null, customer_acceptance_ref: null, notes: "VIP delegation airport transfer & conference fleet.", vehicles: [{ vehicle_id: 10, registration: "GW-4821-24", make: "Toyota", model: "Land Cruiser Prado", daily_rate_minor: 185000, line_subtotal_minor: 925000, reservation_id: null }, { vehicle_id: 12, registration: "GR-3310-25", make: "Mercedes-Benz", model: "E 300 Executive", daily_rate_minor: 260000, line_subtotal_minor: 1300000, reservation_id: null }], reservation_ids: [], created_at: iso(-36), updated_at: iso(-12) }],
+    [121, { id: 121, company_id: 1, branch_id: 2, customer_id: 10, customer_name: "GoldFields Mining Services Ltd", created_by: 7, status: "pending_approval", starts_at: iso(96), ends_at: iso(336), rental_days: 10, subtotal_minor: 1850000, discount_pct: 18, discount_minor: 333000, vat_rate_pct: 15, vat_minor: 227550, total_minor: 1744550, discount_status: "pending", discount_decided_by: null, discount_decided_by_name: null, discount_decided_at: null, discount_decision_notes: null, has_custom_terms: false, custom_terms_notes: null, required_approver_chain: ["legal-compliance", "general-manager"], current_approver_role: "legal-compliance", customer_accepted_at: null, customer_acceptance_ref: null, notes: "Long-term corporate loyalty discount request (18%).", vehicles: [{ vehicle_id: 10, registration: "GW-4821-24", make: "Toyota", model: "Land Cruiser Prado", daily_rate_minor: 185000, line_subtotal_minor: 1850000, reservation_id: null }], reservation_ids: [], created_at: iso(-20), updated_at: iso(-20) }],
   ]);
 
   reservations = new Map([
@@ -1110,16 +1588,18 @@ function seedDemo() {
   ]);
 
   approvalRequests = new Map([
-    [320, { id: 320, company_id: 1, branch_id: 2, type: "discount", entity_type: "quotation", entity_id: 121, title: "Quotation #121 — 18% corporate loyalty discount", requester_id: 7, requester_name: "Abena Darko (Business Accounts)", approver_id: null, approver_name: null, previous_value: "10% max threshold", requested_value: "18% (GHS 3,330.00)", approved_value: null, reason: "Multi-quarter mining contract renewal", decision_notes: null, status: "pending", decided_at: null, created_at: iso(-20) }],
-    [321, { id: 321, company_id: 1, branch_id: 2, type: "purchase", entity_type: "purchase_order", entity_id: 221, title: "PO-00221 — 4x Michelin All-Terrain Tyres", requester_id: 9, requester_name: "Kwabena Owusu (Maintenance Mgr)", approver_id: null, approver_name: null, previous_value: "Threshold GHS 5,000.00", requested_value: "GHS 8,600.00", approved_value: null, reason: "Mandatory tyre replacement before rainy-season deployments", decision_notes: null, status: "pending", decided_at: null, created_at: iso(-16) }],
+    [320, { id: 320, company_id: 1, branch_id: 2, type: "discount", entity_type: "quotation", entity_id: 121, title: "Quotation #121 — 18% corporate loyalty discount", requester_id: 7, requester_name: "Abena Yeboah (Business Accounts)", approver_id: null, approver_name: null, previous_value: "SOP Tier >15% (Legal → GM)", requested_value: "18", approved_value: null, reason: "Multi-quarter mining contract renewal", decision_notes: null, status: "pending", current_step_order: 1, required_role: "legal-compliance", steps: buildStepsFromChain(["legal-compliance", "general-manager"]), decided_at: null, created_at: iso(-20) }],
+    [321, { id: 321, company_id: 1, branch_id: 2, type: "purchase", entity_type: "purchase_order", entity_id: 221, title: "PO-00221 — 4x Michelin All-Terrain Tyres", requester_id: 9, requester_name: "Kwabena Yeboah (Maintenance Mgr)", approver_id: null, approver_name: null, previous_value: "SOP Tier > GHS 5,000 (Finance → GM)", requested_value: "860000", approved_value: null, reason: "Mandatory tyre replacement before rainy-season deployments", decision_notes: null, status: "pending", current_step_order: 1, required_role: "finance-manager", steps: buildStepsFromChain(["finance-manager", "general-manager"]), decided_at: null, created_at: iso(-16) }],
   ]);
 
   documents = new Map([
-    [700, { ...demoBase, id: 700, uploaded_by: 8, entity_type: "vehicle", entity_id: 10, original_name: "GW-4821-24-roadworthy-cert.pdf", mime_type: "application/pdf", size: 2048, expires_at: iso(18 * 24) }],
-    [701, { ...demoBase, id: 701, uploaded_by: 8, entity_type: "vehicle", entity_id: 13, original_name: "GT-7742-22-insurance-policy.pdf", mime_type: "application/pdf", size: 3072, expires_at: iso(-5 * 24) }],
-    [702, { ...demoBase, id: 702, uploaded_by: 8, entity_type: "customer", entity_id: 14, original_name: "abena-driver-licence.pdf", mime_type: "application/pdf", size: 1536, expires_at: iso(20 * 24) }],
+    [700, { ...demoBase, id: 700, uploaded_by: 8, category: "roadworthy", entity_type: "vehicle", entity_id: 10, original_name: "GW-4821-24-roadworthy-cert.pdf", mime_type: "application/pdf", size: 2048, expires_at: iso(12 * 24) }],
+    [701, { ...demoBase, id: 701, uploaded_by: 8, category: "insurance", entity_type: "vehicle", entity_id: 13, original_name: "GT-7742-22-insurance-policy.pdf", mime_type: "application/pdf", size: 3072, expires_at: iso(-5 * 24) }],
+    [702, { ...demoBase, id: 702, uploaded_by: 8, category: "driver_licence", entity_type: "customer", entity_id: 14, original_name: "abena-driver-licence.pdf", mime_type: "application/pdf", size: 1536, expires_at: iso(22 * 24) }],
+    [703, { ...demoBase, id: 703, uploaded_by: 8, category: "vehicle_licence", entity_type: "vehicle", entity_id: 11, original_name: "GE-9104-23-commercial-licence.pdf", mime_type: "application/pdf", size: 2560, expires_at: iso(5 * 24) }],
+    [704, { ...demoBase, id: 704, uploaded_by: 8, category: "kyc", entity_type: "customer", entity_id: 10, original_name: "goldfields-incorporation-guarantor.pdf", mime_type: "application/pdf", size: 4096, expires_at: iso(180 * 24) }],
   ]);
-  for (const docId of [700, 701, 702]) {
+  for (const docId of [700, 701, 702, 703, 704]) {
     documentBlobs.set(docId, Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF", "utf8"));
   }
 
@@ -1599,9 +2079,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     (req.headers.cookie ?? "").split(";").map((part) => part.trim().split("=")),
   );
   if (url.pathname === "/sanctum/csrf-cookie") {
+    const existingSessionCookie = cookies.drivecore_test;
     res.setHeader("Set-Cookie", [
       `XSRF-TOKEN=${encodeURIComponent(randomUUID() + "=")}; Path=/; SameSite=Lax`,
-      `drivecore_test=${randomUUID()}; Path=/; HttpOnly; SameSite=Lax`,
+      `drivecore_test=${existingSessionCookie || randomUUID()}; Path=/; HttpOnly; SameSite=Lax`,
     ]);
     res.writeHead(204);
     res.end();
@@ -1657,15 +2138,24 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const emailStr = String(rawEmail ?? "");
     const role = emailStr.split("@")[0];
     const srsAliasMap = {
+      board: "board-member",
       ceo: "ceo",
+      coo: "coo",
       gm: "general-manager",
+      commercial: "commercial-manager",
       businessaccounts: "business-accounts-manager",
+      legal: "legal-compliance",
+      auditor: "internal-auditor",
       opsmanager: "operations-manager",
       maintmanager: "maintenance-manager",
+      planner: "maintenance-planner",
       financemanager: "finance-manager",
       creditcontrol: "credit-control-manager",
       hradmin: "hr-admin-manager",
+      hse: "hse-officer",
+      storekeeper: "storekeeper",
       mechanic: "mechanic-technician",
+      dealer: "external-dealer-engineer",
       sysadmin: "system-administrator",
     };
     const mappedSrsRole = srsAliasMap[role] ?? null;
@@ -1778,31 +2268,41 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
                     ? 8
                     : 1;
     const userRole = mappedSrsRole ?? (role === "activedriver" ? "driver" : role);
+    const demoMatchedUser = [...managedUsers.values()].find(
+      (u) => u.email.toLowerCase() === emailStr.toLowerCase(),
+    );
+    const resolvedId = demoMatchedUser?.id ?? userId;
+    const resolvedRole = demoMatchedUser?.roles?.[0] ?? userRole;
+    const resolvedPermissions = demoMatchedUser?.roles?.[0]
+      ? (ROLE_DEFS.find((r) => r.name === demoMatchedUser.roles[0])?.permissions ?? permissions)
+      : permissions;
     const privilegedSet = new Set([
+      "board-member",
       "ceo",
+      "coo",
       "general-manager",
       "finance-manager",
       "credit-control-manager",
+      "legal-compliance",
+      "internal-auditor",
       "system-administrator",
       "company-admin",
       "companyadmin",
       "finance",
     ]);
-    const tf = twoFactorState.get(userId);
+    const tf = twoFactorState.get(resolvedId);
     const tfEnabled = Boolean(tf?.enabled);
     const require2faPolicy = Boolean(companySettings.get(1)?.require_2fa_for_privileged);
-    const demoMatchedUser = [...managedUsers.values()].find(
-      (u) => u.email.toLowerCase() === emailStr.toLowerCase(),
-    );
     const primaryCompany = companies.get(1);
     const primaryCompanyName = primaryCompany?.name ?? "Synthetic One";
     const demoCurrencyField =
       primaryCompany?.currency && primaryCompany.currency !== "ZMW"
         ? { currency: primaryCompany.currency }
         : {};
+    const demoMembership = demoMatchedUser?.memberships?.find((m) => m.company_id === 1);
     return {
       user: {
-        id: demoMatchedUser?.id ?? userId,
+        id: resolvedId,
         name:
           demoMatchedUser?.name ??
           (role === "activedriver"
@@ -1823,13 +2323,13 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           (role === "activedriver"
             ? "driver-co1@example.test"
             : `${role}@example.test`),
-        roles: [userRole],
+        roles: [resolvedRole],
         is_platform_admin: role === "admin",
         must_change_password: role === "mustrotate",
         two_factor_enabled: tfEnabled,
         two_factor_enrollment_required:
-          require2faPolicy && (role === "admin" || privilegedSet.has(userRole)) && !tfEnabled,
-        permissions,
+          require2faPolicy && (role === "admin" || privilegedSet.has(resolvedRole)) && !tfEnabled,
+        permissions: resolvedPermissions,
         companies:
           role === "admin"
             ? []
@@ -1842,21 +2342,30 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
                       id: 1,
                       name: primaryCompanyName,
                       ...demoCurrencyField,
-                      branch_id: [
-                        "unrestricted",
-                        "companyadmin",
-                        "sysadmin",
-                        "ceo",
-                        "gm",
-                        "hradmin",
-                        "businessaccounts",
-                        "financemanager",
-                        "opsmanager",
-                        "maintmanager",
-                        "creditcontrol",
-                      ].includes(role)
-                        ? null
-                        : 2,
+                      branch_id:
+                        demoMembership !== undefined
+                          ? demoMembership.branch_id
+                          : [
+                              "unrestricted",
+                              "companyadmin",
+                              "sysadmin",
+                              "board",
+                              "ceo",
+                              "coo",
+                              "gm",
+                              "commercial",
+                              "legal",
+                              "auditor",
+                              "hradmin",
+                              "hse",
+                              "businessaccounts",
+                              "financemanager",
+                              "opsmanager",
+                              "maintmanager",
+                              "creditcontrol",
+                            ].includes(role)
+                            ? null
+                            : 2,
                     },
                     ...(companies.has(3)
                       ? [{ id: 3, name: "Synthetic Three", branch_id: 4 }]
@@ -2941,10 +3450,14 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         user.roles.includes("system-administrator") ||
         user.roles.includes("company-admin");
       const privilegedSlugs = new Set([
+        "board-member",
         "ceo",
+        "coo",
         "general-manager",
         "finance-manager",
         "credit-control-manager",
+        "legal-compliance",
+        "internal-auditor",
         "system-administrator",
         "company-admin",
         "finance",
@@ -3034,6 +3547,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             name: u.name,
             email: u.email,
             is_active: u.is_active,
+            two_factor_enabled: Boolean(twoFactorState.get(u.id)?.enabled),
             roles: u.roles,
             company_id: companyId,
             branch_id: m?.branch_id ?? null,
@@ -3356,8 +3870,20 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       const picked = [];
       for (const vId of vehicleIds) {
         const v = vehicles.get(vId);
-        if (!v || v.company_id !== companyId || v.branch_id !== branchId || v.status !== "available") {
-          fail(422, { vehicle_ids: ["One or more selected vehicles are unavailable."] });
+        if (
+          !v ||
+          v.company_id !== companyId ||
+          v.branch_id !== branchId ||
+          v.status !== "available" ||
+          vehicleHasExpiredCompliance(v)
+        ) {
+          fail(422, {
+            vehicle_ids: [
+              v && vehicleHasExpiredCompliance(v)
+                ? `Vehicle ${v.registration} has expired statutory compliance and cannot be allocated.`
+                : "One or more selected vehicles are unavailable.",
+            ],
+          });
           return;
         }
         if (v.daily_rate_minor <= 0) {
@@ -3392,10 +3918,22 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       const taxableMinor = Math.max(0, subtotalMinor - discountMinor);
       const vatMinor = Math.round(taxableMinor * (settings.vat_rate_pct / 100));
       const totalMinor = taxableMinor + vatMinor;
-      const needsApproval =
-        discountPct > settings.discount_approval_threshold_pct;
+      const hasCustomTerms = Boolean(input.has_custom_terms);
+      const customTermsNotes =
+        hasCustomTerms && input.custom_terms_notes
+          ? String(input.custom_terms_notes).trim()
+          : null;
+      const sopChain = demoSeeded
+        ? resolveDiscountApprovalChain(companyId, discountPct, hasCustomTerms)
+        : hasCustomTerms
+          ? ["legal-compliance", "general-manager"]
+          : discountPct > settings.discount_approval_threshold_pct
+            ? resolveDiscountApprovalChain(companyId, discountPct, false)
+            : [];
+      const needsApproval = sopChain.length > 0;
       const customer = customers.get(customerId);
       const id = nextId++;
+      const nowIso = new Date().toISOString();
       const created = {
         id,
         company_id: companyId,
@@ -3413,6 +3951,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         discount_decided_by_name: null,
         discount_decided_at: null,
         discount_decision_notes: null,
+        has_custom_terms: hasCustomTerms,
+        custom_terms_notes: customTermsNotes,
+        required_approver_chain: sopChain,
+        current_approver_role: needsApproval ? sopChain[0] : null,
         subtotal_minor: subtotalMinor,
         discount_minor: discountMinor,
         vat_rate_pct: settings.vat_rate_pct,
@@ -3420,12 +3962,39 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         total_minor: totalMinor,
         notes: input.notes ? String(input.notes) : null,
         converted_at: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        created_at: nowIso,
+        updated_at: nowIso,
         vehicles: quoteVehicles,
         reservation_ids: [],
       };
       quotations.set(id, created);
+      if (needsApproval) {
+        const aprId = nextId++;
+        approvalRequests.set(aprId, {
+          id: aprId,
+          company_id: companyId,
+          branch_id: branchId,
+          type: "discount",
+          entity_type: "quotation",
+          entity_id: id,
+          title: `Quotation #${id} — ${discountPct}% discount${hasCustomTerms ? " + Custom Contractual Terms" : ""}`,
+          requester_id: user.id,
+          requester_name: user.name,
+          approver_id: null,
+          approver_name: null,
+          previous_value: hasCustomTerms ? "Standard terms" : "0%",
+          requested_value: String(discountPct),
+          approved_value: null,
+          reason: customTermsNotes || created.notes || "Quotation commercial approval",
+          decision_notes: null,
+          status: "pending",
+          current_step_order: 1,
+          required_role: sopChain[0],
+          steps: buildStepsFromChain(sopChain),
+          decided_at: null,
+          created_at: nowIso,
+        });
+      }
       completedWrites++;
       json(201, { data: created });
       return;
@@ -3433,7 +4002,8 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     if (req.method === "POST" && quoteId && (action === "approve-discount" || action === "reject-discount")) {
       if (
         !user.is_platform_admin &&
-        !user.permissions.includes("quotations.approve_discount")
+        !user.permissions.includes("quotations.approve_discount") &&
+        !user.permissions.includes("approvals.decide")
       ) {
         fail(403);
         return;
@@ -3447,14 +4017,109 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(409);
         return;
       }
+      if (rec.created_by === user.id && !user.is_platform_admin) {
+        fail(403, { discount: ["A different approver must decide this quotation."] });
+        return;
+      }
+      const linkedApr = [...approvalRequests.values()].find(
+        (a) =>
+          a.entity_type === "quotation" &&
+          a.entity_id === quoteId &&
+          a.status === "pending",
+      );
       const approve = action === "approve-discount";
-      rec.status = approve ? "approved" : "rejected";
-      rec.discount_status = approve ? "approved" : "rejected";
-      rec.discount_decided_by = user.id;
-      rec.discount_decided_by_name = user.name;
-      rec.discount_decided_at = new Date().toISOString();
-      rec.discount_decision_notes = input.notes ? String(input.notes) : null;
-      rec.updated_at = new Date().toISOString();
+      const decisionNotes = input.notes ? String(input.notes) : null;
+      const nowIso = new Date().toISOString();
+      if (linkedApr && Array.isArray(linkedApr.steps) && linkedApr.steps.length > 0) {
+        const activeStep = linkedApr.steps.find((s) => s.status === "pending");
+        const isBreakGlass =
+          user.is_platform_admin || user.roles.includes("company-admin");
+        if (activeStep && !isBreakGlass) {
+          if (!user.roles.includes(activeStep.role)) {
+            fail(403, {
+              discount: [`This stage requires ${activeStep.role} approval.`],
+            });
+            return;
+          }
+          if (
+            linkedApr.steps.some(
+              (s) => s.status === "approved" && s.approver_id === user.id,
+            )
+          ) {
+            fail(403, {
+              discount: [
+                "Segregation of duties requires a different approver for each stage.",
+              ],
+            });
+            return;
+          }
+        }
+        if (activeStep) {
+          activeStep.status = approve ? "approved" : "rejected";
+          activeStep.approver_id = user.id;
+          activeStep.approver_name = user.name;
+          activeStep.decided_at = nowIso;
+          activeStep.notes = decisionNotes;
+        }
+        if (!approve) {
+          for (const st of linkedApr.steps) {
+            if (st.status === "pending") st.status = "skipped";
+          }
+          linkedApr.status = "rejected";
+          linkedApr.required_role = null;
+          linkedApr.approver_id = user.id;
+          linkedApr.approver_name = user.name;
+          linkedApr.decision_notes = decisionNotes;
+          linkedApr.decided_at = nowIso;
+          rec.status = "rejected";
+          rec.discount_status = "rejected";
+          rec.current_approver_role = null;
+          rec.discount_decided_by = user.id;
+          rec.discount_decided_by_name = user.name;
+          rec.discount_decided_at = nowIso;
+          rec.discount_decision_notes = decisionNotes;
+        } else {
+          const nextStep = linkedApr.steps.find((s) => s.status === "pending");
+          if (nextStep && !isBreakGlass) {
+            linkedApr.current_step_order = nextStep.step_order;
+            linkedApr.required_role = nextStep.role;
+            rec.current_approver_role = nextStep.role;
+          } else {
+            for (const st of linkedApr.steps) {
+              if (st.status === "pending") {
+                st.status = "approved";
+                st.approver_id = user.id;
+                st.approver_name = user.name;
+                st.decided_at = nowIso;
+                st.notes = decisionNotes;
+              }
+            }
+            linkedApr.status = "approved";
+            linkedApr.required_role = null;
+            linkedApr.approver_id = user.id;
+            linkedApr.approver_name = user.name;
+            linkedApr.approved_value = linkedApr.requested_value;
+            linkedApr.decision_notes = decisionNotes;
+            linkedApr.decided_at = nowIso;
+            rec.status = "approved";
+            rec.discount_status = "approved";
+            rec.current_approver_role = null;
+            rec.discount_decided_by = user.id;
+            rec.discount_decided_by_name = user.name;
+            rec.discount_decided_at = nowIso;
+            rec.discount_decision_notes = decisionNotes;
+          }
+        }
+      } else {
+        rec.status = approve ? "approved" : "rejected";
+        rec.discount_status = approve ? "approved" : "rejected";
+        rec.current_approver_role = null;
+        rec.discount_decided_by = user.id;
+        rec.discount_decided_by_name = user.name;
+        rec.discount_decided_at = nowIso;
+        rec.discount_decision_notes = decisionNotes;
+      }
+      rec.updated_at = nowIso;
       completedWrites++;
       json(200, { data: rec });
       return;
@@ -3500,6 +4165,22 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(409);
         return;
       }
+      const quoteCustomer = customers.get(rec.customer_id);
+      const custProf = creditProfiles.get(rec.customer_id);
+      if (quoteCustomer && quoteCustomer.kyc_status && quoteCustomer.kyc_status !== "cleared") {
+        fail(422, {
+          customer_id: [
+            "Customer KYC and guarantor clearance must be completed by Credit Control before booking.",
+          ],
+        });
+        return;
+      }
+      if (quoteCustomer?.is_on_credit_hold || custProf?.is_on_credit_hold || custProf?.on_credit_hold) {
+        fail(422, {
+          customer_id: ["Customer account is on Credit Hold."],
+        });
+        return;
+      }
       const startMs = Date.parse(rec.starts_at);
       const endMs = Date.parse(rec.ends_at);
       // Verify ALL vehicles before creating ANY reservation (atomic rollback semantics)
@@ -3508,15 +4189,45 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         const overlap = [...reservations.values()].some(
           (r) =>
             r.vehicle_id === qv.vehicle_id &&
-            r.status === "confirmed" &&
+            (r.status === "confirmed" || r.status === "pending_payment") &&
             Date.parse(r.starts_at) < endMs &&
             Date.parse(r.ends_at) > startMs,
         );
-        if (!v || v.status !== "available" || overlap) {
-          fail(409);
+        if (!v || v.status !== "available" || vehicleHasExpiredCompliance(v) || overlap) {
+          fail(409, {
+            vehicle_ids: [
+              v && vehicleHasExpiredCompliance(v)
+                ? `Vehicle ${v.registration} has expired statutory compliance.`
+                : "One or more quoted vehicles are unavailable or reserved.",
+            ],
+          });
           return;
         }
       }
+      const termsDays =
+        custProf?.payment_terms_days ??
+        quoteCustomer?.payment_terms_days ??
+        (quoteCustomer?.type === "corporate" ? 30 : 0);
+      if (demoSeeded && termsDays > 0) {
+        const limitMinor =
+          custProf?.credit_limit_minor ?? quoteCustomer?.credit_limit_minor ?? 0;
+        if (limitMinor > 0) {
+          const openAr = [...invoices.values()]
+            .map(decorateInvoice)
+            .filter((i) => i.customer_id === rec.customer_id && i.status === "issued")
+            .reduce((s, i) => s + i.outstanding_minor, 0);
+          if (openAr + rec.total_minor > limitMinor) {
+            fail(409, {
+              customer_id: [
+                "Booking exceeds approved corporate credit limit headroom.",
+              ],
+            });
+            return;
+          }
+        }
+      }
+      const initialResStatus =
+        demoSeeded && termsDays === 0 ? "pending_payment" : "confirmed";
       const createdIds = [];
       for (const qv of rec.vehicles) {
         const resId = nextId++;
@@ -3529,7 +4240,11 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           created_by: user.id,
           starts_at: rec.starts_at,
           ends_at: rec.ends_at,
-          status: "confirmed",
+          status: initialResStatus,
+          payment_gate_reason:
+            initialResStatus === "pending_payment"
+              ? "Retail 0-day terms: awaiting upfront rental invoice & security deposit clearance."
+              : null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
@@ -3606,21 +4321,125 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return;
   }
 
+  const kycMatch = url.pathname.match(/^\/api\/v1\/customers\/(\d+)\/kyc-clearance$/);
+  if (kycMatch && req.method === "POST") {
+    const canManageKyc =
+      user.is_platform_admin ||
+      user.roles.includes("credit-control-manager") ||
+      user.roles.includes("legal-compliance") ||
+      user.roles.includes("system-administrator") ||
+      user.roles.includes("company-admin") ||
+      user.permissions.includes("customers.manage");
+    if (!canManageKyc) {
+      fail(403);
+      return;
+    }
+    const cid = Number(kycMatch[1]);
+    const cust = customers.get(cid);
+    if (!cust) {
+      fail(404);
+      return;
+    }
+    const nextStatus = String(input.kyc_status ?? "under_review");
+    const checklist = {
+      national_id_verified: Boolean(input.kyc_checklist?.national_id_verified),
+      driver_licence_verified: Boolean(input.kyc_checklist?.driver_licence_verified),
+      incorporation_cert_verified: Boolean(input.kyc_checklist?.incorporation_cert_verified),
+      tin_verified: Boolean(input.kyc_checklist?.tin_verified),
+      bank_reference_verified: Boolean(input.kyc_checklist?.bank_reference_verified),
+      credit_registry_checked: Boolean(input.kyc_checklist?.credit_registry_checked),
+      guarantor_executed: Boolean(input.kyc_checklist?.guarantor_executed),
+    };
+    const guarantorName = input.guarantor_name
+      ? String(input.guarantor_name).trim()
+      : cust.guarantor_name ?? null;
+    if (nextStatus === "cleared") {
+      const missing = [];
+      if (!checklist.national_id_verified) missing.push("National ID (Ghana Card)");
+      if (cust.type === "individual" && !checklist.driver_licence_verified)
+        missing.push("Driver Licence / Chauffeur verification");
+      if (cust.type === "corporate") {
+        if (!checklist.incorporation_cert_verified)
+          missing.push("Certificate of Incorporation");
+        if (!checklist.tin_verified) missing.push("TIN verification");
+        if (!checklist.bank_reference_verified)
+          missing.push("Bank reference");
+        if (!checklist.credit_registry_checked)
+          missing.push("External credit registry check");
+      }
+      if (!checklist.guarantor_executed || !guarantorName)
+        missing.push("Executed Guarantor details");
+      if (missing.length > 0) {
+        fail(422, {
+          kyc_status: [
+            `Complete mandatory KYC items before granting clearance: ${missing.join(", ")}.`,
+          ],
+        });
+        return;
+      }
+    }
+    const nowIso = new Date().toISOString();
+    cust.kyc_status = nextStatus;
+    cust.kyc_checklist = checklist;
+    cust.guarantor_name = guarantorName;
+    cust.guarantor_phone =
+      input.guarantor_phone !== undefined
+        ? input.guarantor_phone
+          ? String(input.guarantor_phone).trim()
+          : null
+        : cust.guarantor_phone ?? null;
+    cust.guarantor_id_number =
+      input.guarantor_id_number !== undefined
+        ? input.guarantor_id_number
+          ? String(input.guarantor_id_number).trim()
+          : null
+        : cust.guarantor_id_number ?? null;
+    cust.kyc_notes =
+      input.kyc_notes !== undefined
+        ? input.kyc_notes
+          ? String(input.kyc_notes).trim()
+          : null
+        : cust.kyc_notes ?? null;
+    if (nextStatus === "cleared") {
+      cust.kyc_cleared_by_name = user.name;
+      cust.kyc_cleared_at = nowIso;
+    }
+    cust.updated_at = nowIso;
+    const aid = nextId++;
+    auditEvents.set(aid, {
+      id: aid,
+      company_id: cust.company_id,
+      actor_name: user.name,
+      action: `customer.kyc_${nextStatus}`,
+      entity_type: "customer",
+      entity_id: cid,
+      summary: `Updated KYC clearance for ${cust.name} to ${nextStatus}.`,
+      created_at: nowIso,
+    });
+    completedWrites++;
+    json(200, { data: cust });
+    return;
+  }
+
   const creditAccMatch =
     url.pathname.match(/^\/api\/v1\/credit\/accounts(?:\/(\d+))?$/) ??
     url.pathname.match(/^\/api\/v1\/customers\/(\d+)\/credit$/);
   if (creditAccMatch) {
     const cid = creditAccMatch[1] ? Number(creditAccMatch[1]) : null;
-    if (!user.is_platform_admin && !user.permissions.includes("invoices.view")) {
+    if (
+      !user.is_platform_admin &&
+      !user.permissions.includes("invoices.view") &&
+      !user.permissions.includes("customers.view")
+    ) {
       fail(403);
       return;
     }
     const buildCreditAcc = (c) => {
       const prof = creditProfiles.get(c.id) ?? {
-        credit_limit_minor: null,
-        payment_terms_days: 30,
-        is_on_credit_hold: false,
-        credit_hold_reason: null,
+        credit_limit_minor: c.credit_limit_minor ?? null,
+        payment_terms_days: c.payment_terms_days ?? (c.type === "corporate" ? 30 : 0),
+        is_on_credit_hold: c.is_on_credit_hold ?? false,
+        credit_hold_reason: c.credit_hold_reason ?? null,
       };
       const custInvs = [...invoices.values()]
         .map(decorateInvoice)
@@ -3632,13 +4451,21 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         branch_id: c.branch_id,
         customer_name: c.name,
         customer_type: c.type,
-        tin: null,
+        tin: c.tin ?? null,
         credit_limit_minor: prof.credit_limit_minor,
         payment_terms_days: prof.payment_terms_days,
         open_ar_minor: openAr,
         overdue_minor: 0,
-        is_on_credit_hold: prof.is_on_credit_hold,
+        is_on_credit_hold: Boolean(prof.is_on_credit_hold ?? prof.on_credit_hold),
         credit_hold_reason: prof.credit_hold_reason,
+        kyc_status: c.kyc_status ?? "cleared",
+        kyc_checklist: c.kyc_checklist,
+        guarantor_name: c.guarantor_name ?? null,
+        guarantor_phone: c.guarantor_phone ?? null,
+        guarantor_id_number: c.guarantor_id_number ?? null,
+        kyc_cleared_by_name: c.kyc_cleared_by_name ?? null,
+        kyc_cleared_at: c.kyc_cleared_at ?? null,
+        kyc_notes: c.kyc_notes ?? null,
       };
     };
     if (req.method === "GET" && !cid) {
@@ -3655,7 +4482,11 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       return;
     }
     if (req.method === "PATCH" && cid) {
-      if (!user.is_platform_admin && !user.permissions.includes("invoices.manage")) {
+      if (
+        !user.is_platform_admin &&
+        !user.permissions.includes("invoices.manage") &&
+        !user.roles.includes("credit-control-manager")
+      ) {
         fail(403);
         return;
       }
@@ -3665,18 +4496,24 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         return;
       }
       const cur = creditProfiles.get(cid) ?? {
-        credit_limit_minor: null,
-        payment_terms_days: 30,
-        is_on_credit_hold: false,
-        credit_hold_reason: null,
+        credit_limit_minor: c.credit_limit_minor ?? null,
+        payment_terms_days: c.payment_terms_days ?? 30,
+        is_on_credit_hold: c.is_on_credit_hold ?? false,
+        credit_hold_reason: c.credit_hold_reason ?? null,
       };
+      const requestedLimit =
+        input.credit_limit_minor !== undefined
+          ? input.credit_limit_minor === null
+            ? null
+            : Number(input.credit_limit_minor)
+          : cur.credit_limit_minor;
+      const limitIncreased =
+        demoSeeded &&
+        requestedLimit !== null &&
+        requestedLimit > (cur.credit_limit_minor ?? 0);
       const updated = {
-        credit_limit_minor:
-          input.credit_limit_minor !== undefined
-            ? input.credit_limit_minor === null
-              ? null
-              : Number(input.credit_limit_minor)
-            : cur.credit_limit_minor,
+        customer_id: cid,
+        credit_limit_minor: limitIncreased ? cur.credit_limit_minor : requestedLimit,
         payment_terms_days:
           input.payment_terms_days !== undefined
             ? Number(input.payment_terms_days)
@@ -3684,13 +4521,62 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         is_on_credit_hold:
           input.is_on_credit_hold !== undefined
             ? Boolean(input.is_on_credit_hold)
-            : cur.is_on_credit_hold,
+            : Boolean(cur.is_on_credit_hold ?? cur.on_credit_hold),
+        on_credit_hold:
+          input.is_on_credit_hold !== undefined
+            ? Boolean(input.is_on_credit_hold)
+            : Boolean(cur.is_on_credit_hold ?? cur.on_credit_hold),
         credit_hold_reason:
           input.credit_hold_reason !== undefined
             ? input.credit_hold_reason
             : cur.credit_hold_reason,
       };
       creditProfiles.set(cid, updated);
+      c.payment_terms_days = updated.payment_terms_days;
+      c.is_on_credit_hold = updated.is_on_credit_hold;
+      c.credit_hold_reason = updated.credit_hold_reason;
+      if (!limitIncreased) {
+        c.credit_limit_minor = updated.credit_limit_minor;
+      } else {
+        const chain =
+          requestedLimit > 10000000
+            ? ["credit-control-manager", "general-manager", "ceo"]
+            : ["credit-control-manager", "general-manager"];
+        const steps = buildStepsFromChain(chain);
+        if (user.roles.includes("credit-control-manager")) {
+          steps[0].status = "approved";
+          steps[0].approver_id = user.id;
+          steps[0].approver_name = user.name;
+          steps[0].decided_at = new Date().toISOString();
+          steps[0].notes = "Underwritten by Credit Control";
+        }
+        const firstPending = steps.find((s) => s.status === "pending");
+        const aprId = nextId++;
+        approvalRequests.set(aprId, {
+          id: aprId,
+          company_id: c.company_id,
+          branch_id: c.branch_id,
+          type: "credit_limit",
+          entity_type: "customer",
+          entity_id: cid,
+          title: `${c.name} — Credit limit ${requestedLimit > 10000000 ? "high-exposure (> GHS 100,000)" : "increase"}`,
+          requester_id: user.id,
+          requester_name: user.name,
+          approver_id: null,
+          approver_name: null,
+          previous_value: String(cur.credit_limit_minor ?? 0),
+          requested_value: String(requestedLimit),
+          approved_value: null,
+          reason: "Corporate credit limit underwriting per SOP §5",
+          decision_notes: null,
+          status: "pending",
+          current_step_order: firstPending?.step_order ?? 1,
+          required_role: firstPending?.role ?? chain[0],
+          steps,
+          decided_at: null,
+          created_at: new Date().toISOString(),
+        });
+      }
       completedWrites++;
       json(200, { data: buildCreditAcc(c) });
       return;
@@ -3785,11 +4671,43 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     }
     if (req.method === "POST" && !aid) {
       const id = nextId++;
+      const reqType = String(input.type ?? "credit_limit");
+      const reqValStr = String(input.requested_value ?? "").trim();
+      const numericDigits = Number(reqValStr.replace(/[^0-9.]/g, ""));
+      let defaultChain = [];
+      if (demoSeeded) {
+        if (reqType === "credit_limit") {
+          defaultChain =
+            numericDigits > 10000000
+              ? ["credit-control-manager", "general-manager", "ceo"]
+              : ["credit-control-manager", "general-manager"];
+        } else if (reqType === "vehicle_repair") {
+          defaultChain =
+            numericDigits > 1000000
+              ? ["maintenance-manager", "general-manager", "coo"]
+              : ["maintenance-manager"];
+        } else if (reqType === "purchase") {
+          defaultChain =
+            numericDigits > 500000
+              ? ["finance-manager", "general-manager"]
+              : ["maintenance-manager", "finance-manager"];
+        } else if (reqType === "refund_writeoff") {
+          defaultChain = [
+            "operations-manager",
+            "maintenance-manager",
+            "credit-control-manager",
+            "general-manager",
+          ];
+        } else if (reqType === "vehicle_disposal") {
+          defaultChain = ["general-manager", "coo", "ceo", "board-member"];
+        }
+      }
+      const steps = buildStepsFromChain(defaultChain);
       const rec = {
         id,
         company_id: Number(input.company_id),
         branch_id: input.branch_id ? Number(input.branch_id) : null,
-        type: String(input.type ?? "credit_limit"),
+        type: reqType,
         entity_type: input.entity_type ?? null,
         entity_id: input.entity_id ? Number(input.entity_id) : null,
         title: String(input.title ?? "").trim(),
@@ -3798,11 +4716,14 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         approver_id: null,
         approver_name: null,
         previous_value: input.previous_value ?? null,
-        requested_value: String(input.requested_value ?? "").trim(),
+        requested_value: reqValStr,
         approved_value: null,
         reason: String(input.reason ?? "").trim(),
         decision_notes: null,
         status: "pending",
+        current_step_order: 1,
+        required_role: steps[0]?.role ?? null,
+        steps,
         decided_at: null,
         created_at: new Date().toISOString(),
       };
@@ -3823,11 +4744,12 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       }
       // Strict segregation of duties: requester cannot approve/reject own request
       if (rec.requester_id === user.id) {
-        fail(403);
+        fail(403, { approval: ["A different approver must make this decision."] });
         return;
       }
       const canDecide =
         user.is_platform_admin ||
+        user.permissions.includes("approvals.decide") ||
         user.permissions.includes("quotations.approve_discount") ||
         user.permissions.includes("purchase_orders.approve") ||
         user.permissions.includes("invoices.manage");
@@ -3835,18 +4757,136 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(403);
         return;
       }
-      rec.status = decision === "approve" ? "approved" : "rejected";
-      rec.approver_id = user.id;
-      rec.approver_name = user.name;
-      rec.approved_value =
-        decision === "approve"
-          ? String(input.approved_value ?? rec.requested_value)
-          : null;
-      rec.decision_notes = input.decision_notes ? String(input.decision_notes) : null;
-      rec.decided_at = new Date().toISOString();
+      const isBreakGlass =
+        user.is_platform_admin || user.roles.includes("company-admin");
+      const nowIso = new Date().toISOString();
+      const notes = input.decision_notes ? String(input.decision_notes) : null;
+
+      if (Array.isArray(rec.steps) && rec.steps.length > 0) {
+        const activeStep = rec.steps.find((s) => s.status === "pending");
+        if (activeStep && !isBreakGlass) {
+          if (!user.roles.includes(activeStep.role)) {
+            fail(403, {
+              approval: [`This stage requires ${activeStep.role} approval.`],
+            });
+            return;
+          }
+          if (
+            rec.steps.some(
+              (s) => s.status === "approved" && s.approver_id === user.id,
+            )
+          ) {
+            fail(403, {
+              approval: [
+                "Segregation of duties requires a different approver for each stage.",
+              ],
+            });
+            return;
+          }
+        }
+        if (activeStep) {
+          activeStep.status = decision === "approve" ? "approved" : "rejected";
+          activeStep.approver_id = user.id;
+          activeStep.approver_name = user.name;
+          activeStep.decided_at = nowIso;
+          activeStep.notes = notes;
+        }
+        if (decision === "reject") {
+          for (const st of rec.steps) {
+            if (st.status === "pending") st.status = "skipped";
+          }
+          rec.status = "rejected";
+          rec.required_role = null;
+          rec.approver_id = user.id;
+          rec.approver_name = user.name;
+          rec.decision_notes = notes;
+          rec.decided_at = nowIso;
+        } else {
+          const nextStep = rec.steps.find((s) => s.status === "pending");
+          if (nextStep && !isBreakGlass) {
+            rec.current_step_order = nextStep.step_order;
+            rec.required_role = nextStep.role;
+            if (rec.entity_type === "quotation" && rec.entity_id) {
+              const qRec = quotations.get(rec.entity_id);
+              if (qRec) qRec.current_approver_role = nextStep.role;
+            }
+            completedWrites++;
+            json(200, { data: rec });
+            return;
+          }
+          for (const st of rec.steps) {
+            if (st.status === "pending") {
+              st.status = "approved";
+              st.approver_id = user.id;
+              st.approver_name = user.name;
+              st.decided_at = nowIso;
+              st.notes = notes;
+            }
+          }
+          rec.status = "approved";
+          rec.required_role = null;
+          rec.approver_id = user.id;
+          rec.approver_name = user.name;
+          rec.approved_value = String(
+            input.approved_value ?? rec.requested_value,
+          );
+          rec.decision_notes = notes;
+          rec.decided_at = nowIso;
+        }
+      } else {
+        rec.status = decision === "approve" ? "approved" : "rejected";
+        rec.approver_id = user.id;
+        rec.approver_name = user.name;
+        rec.approved_value =
+          decision === "approve"
+            ? String(input.approved_value ?? rec.requested_value)
+            : null;
+        rec.decision_notes = notes;
+        rec.decided_at = nowIso;
+      }
+
+      if (rec.entity_type === "quotation" && rec.entity_id) {
+        const qRec = quotations.get(rec.entity_id);
+        if (qRec) {
+          qRec.status = rec.status === "approved" ? "approved" : "rejected";
+          qRec.discount_status = rec.status === "approved" ? "approved" : "rejected";
+          qRec.current_approver_role = null;
+          qRec.discount_decided_by = user.id;
+          qRec.discount_decided_by_name = user.name;
+          qRec.discount_decided_at = nowIso;
+          qRec.discount_decision_notes = notes;
+          qRec.updated_at = nowIso;
+        }
+      }
+      if (rec.entity_type === "purchase_order" && rec.entity_id) {
+        const poRec = purchaseOrders.get(rec.entity_id);
+        if (poRec) {
+          poRec.status = rec.status === "approved" ? "approved" : "draft";
+          poRec.approved_by = rec.status === "approved" ? user.id : null;
+          poRec.updated_at = nowIso;
+        }
+      }
+      if (rec.entity_type === "customer" && rec.entity_id && rec.type === "credit_limit") {
+        const cRec = customers.get(rec.entity_id);
+        if (cRec && rec.status === "approved") {
+          const approvedMinor = Number(rec.approved_value ?? rec.requested_value);
+          if (!Number.isNaN(approvedMinor)) {
+            cRec.credit_limit_minor = approvedMinor;
+            const cp = creditProfiles.get(rec.entity_id) ?? {
+              customer_id: rec.entity_id,
+              payment_terms_days: cRec.payment_terms_days ?? 30,
+              is_on_credit_hold: false,
+              on_credit_hold: false,
+              credit_hold_reason: null,
+            };
+            cp.credit_limit_minor = approvedMinor;
+            creditProfiles.set(rec.entity_id, cp);
+          }
+        }
+      }
       if (rec.entity_type === "supplier_invoice" && rec.entity_id) {
         const si = supplierInvoices.get(rec.entity_id);
-        if (si && decision === "approve") si.status = "approved";
+        if (si && rec.status === "approved") si.status = "approved";
       }
       if (rec.entity_type === "fixed_asset" && rec.entity_id) {
         const fa = fixedAssets.get(rec.entity_id);
@@ -3864,7 +4904,8 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       return;
     }
     const companyId = Number(url.searchParams.get("company_id"));
-    const bucketFilter = url.searchParams.get("bucket");
+    const rawBucketFilter = url.searchParams.get("bucket");
+    const bucketFilter = rawBucketFilter === "d14" ? "d15" : rawBucketFilter;
     const catFilter = url.searchParams.get("category");
     const nowMs = Date.now();
     const allRows = [...documents.values()]
@@ -3878,8 +4919,8 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             ? "expired"
             : diffDays <= 7
               ? "d7"
-              : diffDays <= 14
-                ? "d14"
+              : diffDays <= 15
+                ? "d15"
                 : diffDays <= 30
                   ? "d30"
                   : "valid";
@@ -3897,7 +4938,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           entity_id: d.entity_id ?? null,
           entity_label: entityLabel,
           original_name: d.original_name,
-          category: d.category ?? "insurance",
+          category: d.category ?? "other",
           expires_at: d.expires_at,
           days_remaining: diffDays,
           bucket,
@@ -3906,7 +4947,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const summary = {
       expired: allRows.filter((r) => r.bucket === "expired").length,
       d7: allRows.filter((r) => r.bucket === "d7").length,
-      d14: allRows.filter((r) => r.bucket === "d14").length,
+      d15: allRows.filter((r) => r.bucket === "d15").length,
       d30: allRows.filter((r) => r.bucket === "d30").length,
       valid: allRows.filter((r) => r.bucket === "valid").length,
     };
@@ -4944,6 +5985,22 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       input.customer_acceptance_ref ?? "Customer accepted",
     );
     q.updated_at = new Date().toISOString();
+    const quoteCust = customers.get(q.customer_id);
+    if (quoteCust && quoteCust.kyc_status && quoteCust.kyc_status !== "cleared") {
+      const nid = nextId++;
+      notifications.set(nid, {
+        id: nid,
+        company_id: q.company_id,
+        branch_id: q.branch_id,
+        required_permission: "customers.view",
+        severity: "warning",
+        title: `Phase 3 KYC required — Quotation #${q.id} accepted`,
+        body: `${quoteCust.name} accepted Quotation #${q.id}. Complete KYC & guarantor clearance before reservation.`,
+        href: `/companies/${q.company_id}/customers/${quoteCust.id}?branch=all`,
+        read_by: [],
+        created_at: new Date().toISOString(),
+      });
+    }
     completedWrites++;
     json(200, { data: q });
     return;
@@ -5851,17 +6908,34 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const branchId = url.searchParams.get("branch_id")
       ? Number(url.searchParams.get("branch_id"))
       : null;
-    const vehs = [...vehicles.values()].filter(
-      (v) =>
-        v.company_id === companyId &&
-        (branchId === null || v.branch_id === branchId),
-    );
+    const vehs = [...vehicles.values()]
+      .filter(
+        (v) =>
+          v.company_id === companyId &&
+          (branchId === null || v.branch_id === branchId) &&
+          v.status !== "sold" &&
+          v.status !== "decommissioned",
+      )
+      .map(decorateVehicle);
     const total = vehs.length;
-    const available = vehs.filter((v) => v.status === "available").length;
-    const rented = vehs.filter((v) => v.status === "rented").length;
-    const maintenance = vehs.filter((v) => v.status === "maintenance").length;
-    const damaged = vehs.filter((v) => v.status === "damaged").length;
-    const utilization_pct = total > 0 ? Math.round((rented / total) * 100) : 0;
+    const on_rental = vehs.filter((v) => v.operational_readiness === "on_rental").length;
+    const rented = on_rental;
+    const reserved = vehs.filter((v) => v.operational_readiness === "reserved").length;
+    const available = vehs.filter((v) => v.operational_readiness === "available").length;
+    const expired_compliance = vehs.filter(
+      (v) => v.operational_readiness === "expired_compliance",
+    ).length;
+    const maintenance = vehs.filter(
+      (v) => v.operational_readiness === "maintenance",
+    ).length;
+    const damaged = vehs.filter((v) =>
+      ["damaged", "accident", "awaiting_repair"].includes(v.status),
+    ).length;
+    const utilization_pct = total > 0 ? Math.round((on_rental / total) * 100) : 0;
+    const physical_availability_pct =
+      total > 0
+        ? Math.round(((available + reserved + on_rental) / total) * 1000) / 10
+        : 0;
 
     const scopedQuotes = [...quotations.values()].filter(
       (q) =>
@@ -5997,7 +7071,18 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
 
     json(200, {
       data: {
-        fleet: { total, available, rented, maintenance, damaged, utilization_pct },
+        fleet: {
+          total,
+          available,
+          reserved,
+          rented,
+          on_rental,
+          maintenance,
+          damaged,
+          expired_compliance,
+          utilization_pct,
+          physical_availability_pct,
+        },
         pipeline: {
           quotations: scopedQuotes.length,
           reservations: scopedRes.length,
@@ -8450,7 +9535,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     !user.permissions.includes("rentals.view");
 
   const resMatch = url.pathname.match(
-    /^\/api\/v1\/reservations(?:\/(\d+)(?:\/(cancel))?)?$/,
+    /^\/api\/v1\/reservations(?:\/(\d+)(?:\/(cancel|confirm-payment))?)?$/,
   );
   if (resMatch) {
     const resId = resMatch[1] ? Number(resMatch[1]) : null;
@@ -8521,8 +9606,34 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         return;
       }
       const vehicle = vehicles.get(Number(input.vehicle_id));
-      if (!vehicle || vehicle.status !== "available") {
-        fail(422, { vehicle_id: ["Vehicle is not available."] });
+      if (!vehicle || vehicle.status !== "available" || vehicleHasExpiredCompliance(vehicle)) {
+        fail(422, {
+          vehicle_id: [
+            vehicle && vehicleHasExpiredCompliance(vehicle)
+              ? `Vehicle ${vehicle.registration} has expired statutory compliance and is blocked from reservation.`
+              : "Vehicle is not available.",
+          ],
+        });
+        return;
+      }
+      const customer = customers.get(Number(input.customer_id));
+      const custProf = creditProfiles.get(Number(input.customer_id));
+      if (customer && customer.kyc_status && customer.kyc_status !== "cleared") {
+        fail(422, {
+          customer_id: [
+            "Customer KYC and guarantor clearance must be completed by Credit Control before reservation.",
+          ],
+        });
+        return;
+      }
+      if (
+        customer?.is_on_credit_hold ||
+        custProf?.is_on_credit_hold ||
+        custProf?.on_credit_hold
+      ) {
+        fail(422, {
+          customer_id: ["Customer account is on Credit Hold."],
+        });
         return;
       }
       const startMs = Date.parse(input.starts_at);
@@ -8530,7 +9641,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       const overlap = [...reservations.values()].some(
         (r) =>
           r.vehicle_id === vehicle.id &&
-          r.status === "confirmed" &&
+          (r.status === "confirmed" || r.status === "pending_payment") &&
           Date.parse(r.starts_at) < endMs &&
           Date.parse(r.ends_at) > startMs,
       );
@@ -8540,6 +9651,14 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         });
         return;
       }
+      const termsDays =
+        custProf?.payment_terms_days ??
+        customer?.payment_terms_days ??
+        (customer?.type === "corporate" ? 30 : 0);
+      const initialStatus =
+        demoSeeded && termsDays === 0 && !input.upfront_paid
+          ? "pending_payment"
+          : "confirmed";
       const id = nextId++;
       const created = {
         id,
@@ -8550,13 +9669,43 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         created_by: user.id,
         starts_at: new Date(startMs).toISOString(),
         ends_at: new Date(endMs).toISOString(),
-        status: "confirmed",
+        status: initialStatus,
+        payment_gate_reason:
+          initialStatus === "pending_payment"
+            ? "Retail 0-day terms: awaiting upfront rental invoice & security deposit clearance."
+            : null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
       reservations.set(id, created);
       completedWrites++;
       json(201, { data: decorateReservation(created) });
+      return;
+    }
+    if (req.method === "POST" && resId && action === "confirm-payment") {
+      if (
+        !user.is_platform_admin &&
+        !user.permissions.includes("payments.manage") &&
+        !user.permissions.includes("invoices.manage") &&
+        !user.permissions.includes("reservations.manage")
+      ) {
+        fail(403);
+        return;
+      }
+      const rec = reservations.get(resId);
+      if (!rec) {
+        fail(404);
+        return;
+      }
+      if (rec.status !== "pending_payment") {
+        fail(409);
+        return;
+      }
+      rec.status = "confirmed";
+      rec.payment_gate_reason = null;
+      rec.updated_at = new Date().toISOString();
+      completedWrites++;
+      json(200, { data: decorateReservation(rec) });
       return;
     }
     if (req.method === "POST" && resId && action === "cancel") {
@@ -8573,7 +9722,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         return;
       }
       if (
-        rec.status !== "confirmed" ||
+        (rec.status !== "confirmed" && rec.status !== "pending_payment") ||
         [...rentals.values()].some((r) => r.reservation_id === rec.id)
       ) {
         fail(409);
@@ -8727,7 +9876,12 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           return;
         }
         if (action === "handover") {
-          if (rec.status !== "draft" || vehicle?.status !== "available") {
+          if (
+            rec.status !== "draft" ||
+            vehicle?.status !== "available" ||
+            vehicleHasExpiredCompliance(vehicle) ||
+            resRec?.status === "pending_payment"
+          ) {
             fail(409);
             return;
           }
@@ -9213,7 +10367,9 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     const total = sorted.length;
     const lastPage = Math.max(1, Math.ceil(total / perPage));
     const pageNum = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
-    const slice = sorted.slice((pageNum - 1) * perPage, pageNum * perPage);
+    const slice = sorted
+      .slice((pageNum - 1) * perPage, pageNum * perPage)
+      .map((item) => (domain === "vehicles" ? decorateVehicle(item) : item));
     let summary = undefined;
     if (includeStats) {
       if (domain === "customers") {
@@ -9270,7 +10426,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       await new Promise((resolve) => setTimeout(resolve, control.delay));
     const record = records.get(id);
     if (!record) fail(404);
-    else json(200, { data: record });
+    else
+      json(200, {
+        data: domain === "vehicles" ? decorateVehicle(record) : record,
+      });
     return;
   }
   if (
@@ -9355,7 +10514,11 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
   const record = {
     ...base,
     ...(domain === "customers"
-      ? { email: null, phone: null }
+      ? {
+          email: null,
+          phone: null,
+          ...(demoSeeded ? { kyc_status: "pending_kyc" } : {}),
+        }
       : {
           year: null,
           status: "available",

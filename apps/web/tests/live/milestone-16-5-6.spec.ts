@@ -11,7 +11,18 @@ async function login(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("demo123456");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/companies/);
+  const outcome = await Promise.race([
+    page.waitForURL(/\/companies/).then(() => "workspace" as const),
+    page
+      .getByLabel("Verification code")
+      .waitFor({ state: "visible" })
+      .then(() => "2fa" as const),
+  ]);
+  if (outcome === "2fa") {
+    await page.getByLabel("Verification code").fill("123456");
+    await page.getByRole("button", { name: /Verify & sign in/i }).click();
+    await page.waitForURL(/\/companies/);
+  }
   await page.goto(dest);
 }
 

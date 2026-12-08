@@ -14,9 +14,11 @@ import { errorText } from "@/lib/api/client";
 import {
   approvalTypeLabels,
   approvalTypes,
-  canDecideApprovals,
+  canDecideApprovalRequest,
+  managedRoleLabels,
   type ApprovalRequest,
   type ApprovalType,
+  type ManagedRoleName,
 } from "@/lib/api/contracts";
 import {
   DataTable,
@@ -47,7 +49,6 @@ export function ApprovalsPanel() {
   const scope = useLiveContext();
   const client = useQueryClient();
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
-  const canDecide = !!user && canDecideApprovals(user);
 
   const [statusFilter, setStatusFilter] = useState("pending");
   const [typeFilter, setTypeFilter] = useState("");
@@ -120,7 +121,7 @@ export function ApprovalsPanel() {
     setError(null);
     setBusy(true);
     try {
-      await decideApprovalRequest(
+      const decided = await decideApprovalRequest(
         decideTarget.item.id,
         decideTarget.decision,
         {
@@ -132,11 +133,21 @@ export function ApprovalsPanel() {
         },
       );
       setNotice(
-        `Approval #${decideTarget.item.id} ${decideTarget.decision === "approve" ? "approved" : "rejected"}.`,
+        decided.status === "pending" && decided.required_role
+          ? `Approval #${decided.id} stage signed — routed to ${
+              managedRoleLabels[decided.required_role as ManagedRoleName] ??
+              decided.required_role
+            }.`
+          : `Approval #${decideTarget.item.id} ${
+              decideTarget.decision === "approve" ? "approved" : "rejected"
+            }.`,
       );
       setDecideTarget(null);
       setDecisionNotes("");
-      await client.invalidateQueries({ queryKey: [...scope.key, "approvals"] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...scope.key, "approvals"] }),
+        client.invalidateQueries({ queryKey: [...scope.key, "quotations"] }),
+      ]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -237,6 +248,12 @@ export function ApprovalsPanel() {
             <DataTableBody>
               {items.map((a) => {
                 const isSelf = !!user && a.requester_id === user.id;
+                const canDecideThis =
+                  !!user && canDecideApprovalRequest(user, a);
+                const requiredRoleLabel = a.required_role
+                  ? (managedRoleLabels[a.required_role as ManagedRoleName] ??
+                    a.required_role)
+                  : null;
                 return (
                   <DataTableRow key={a.id}>
                     <DataTableCell className="text-xs font-semibold">
@@ -245,6 +262,49 @@ export function ApprovalsPanel() {
                     <DataTableCell>
                       <p className="font-medium">{a.title}</p>
                       <p className="text-xs text-muted-foreground">{a.reason}</p>
+                      {a.steps.length > 0 ? (
+                        <div
+                          className="mt-1.5 flex flex-wrap items-center gap-1"
+                          aria-label="Approval chain steps"
+                        >
+                          {a.steps.map((st, idx) => {
+                            const label =
+                              managedRoleLabels[st.role as ManagedRoleName] ??
+                              st.role;
+                            const badgeCls =
+                              st.status === "approved"
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                : st.status === "rejected"
+                                  ? "border-danger/40 bg-danger/10 text-danger-foreground"
+                                  : st.step_order === a.current_step_order &&
+                                      a.status === "pending"
+                                    ? "border-warning/50 bg-warning/15 font-semibold text-warning-foreground"
+                                    : "border-border bg-muted/40 text-muted-foreground";
+                            return (
+                              <span
+                                key={`${a.id}-step-${st.step_order}`}
+                                className="inline-flex items-center gap-1 text-[11px]"
+                              >
+                                {idx > 0 ? (
+                                  <span
+                                    className="text-muted-foreground"
+                                    aria-hidden="true"
+                                  >
+                                    →
+                                  </span>
+                                ) : null}
+                                <span
+                                  className={`rounded-md border px-1.5 py-0.5 ${badgeCls}`}
+                                >
+                                  {st.step_order}. {label}
+                                  {st.status === "approved" ? " ✓" : ""}
+                                  {st.status === "rejected" ? " ✕" : ""}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : null}
                     </DataTableCell>
                     <DataTableCell className="text-xs text-muted-foreground">
                       {a.requester_name ?? `User #${a.requester_id}`}
@@ -273,7 +333,7 @@ export function ApprovalsPanel() {
                             <ShieldCheck className="size-3" aria-hidden="true" />
                             Own request
                           </span>
-                        ) : canDecide ? (
+                        ) : canDecideThis ? (
                           <div className="inline-flex gap-1.5">
                             <Button
                               type="button"
@@ -302,7 +362,9 @@ export function ApprovalsPanel() {
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            Awaiting approver
+                            {requiredRoleLabel
+                              ? `Awaiting ${requiredRoleLabel}`
+                              : "Awaiting approver"}
                           </span>
                         )
                       ) : (

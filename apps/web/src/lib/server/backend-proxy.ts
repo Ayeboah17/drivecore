@@ -43,7 +43,7 @@ export function allowedPath(method: string, path: string) {
       path,
     );
   if (method === "POST")
-    return /^api\/v1\/(auth\/(login|logout|forgot-password|reset-password|change-password|two-factor\/(setup|confirm|disable|recovery-codes|challenge))|companies|companies\/[1-9]\d*\/mail-settings\/test|branches|customers|vehicles|leads|leads\/[1-9]\d*\/convert|quotations|quotations\/[1-9]\d*\/(approve-discount|reject-discount|accept|cancel|convert)|reservations|reservations\/[1-9]\d*\/cancel|rentals|rentals\/[1-9]\d*\/(handover|return|extend|amend|assign-driver)|rate-cards|invoices|invoices\/[1-9]\d*\/(issue|void|payments|refunds|credit-notes)|expenses|ap\/invoices|ap\/invoices\/[1-9]\d*\/payments|bank-accounts|bank-accounts\/[1-9]\d*\/(transactions|reconciliations)|bank-transactions\/[1-9]\d*\/(match|unmatch)|fixed-assets|fixed-assets\/depreciate|fixed-assets\/[1-9]\d*\/(request-disposal|dispose)|credit\/collections|collection-notes|approvals|approvals\/[1-9]\d*\/(approve|reject)|work-orders|work-orders\/[1-9]\d*\/(start|consume-parts|complete|cancel)|incidents|incidents\/[1-9]\d*\/create-work-order|maintenance-schedules|vehicle-components|fuel-transactions|parts|parts\/[1-9]\d*\/adjust|suppliers|purchase-requisitions|purchase-requisitions\/[1-9]\d*\/(approve|reject|convert-to-po)|purchase-orders|purchase-orders\/[1-9]\d*\/(submit|approve|receive|cancel)|messages|messages\/[1-9]\d*\/read|meetings|meetings\/[1-9]\d*\/(rsvp|start|end|cancel|rtc\/(join|signals|leave))|notifications\/([1-9]\d*\/read|read-all)|saved-filters|invitations|invitations\/accept|invitations\/[1-9]\d*\/(resend|revoke)|documents|users|users\/[1-9]\d*\/reset-two-factor|roles\/[a-z0-9-]{2,48}\/reset)$/.test(
+    return /^api\/v1\/(auth\/(login|logout|forgot-password|reset-password|change-password|two-factor\/(setup|confirm|disable|recovery-codes|challenge))|companies|companies\/[1-9]\d*\/mail-settings\/test|branches|customers|customers\/[1-9]\d*\/kyc-clearance|vehicles|leads|leads\/[1-9]\d*\/convert|quotations|quotations\/[1-9]\d*\/(approve-discount|reject-discount|accept|cancel|convert)|reservations|reservations\/[1-9]\d*\/(cancel|confirm-payment)|rentals|rentals\/[1-9]\d*\/(handover|return|extend|amend|assign-driver)|rate-cards|invoices|invoices\/[1-9]\d*\/(issue|void|payments|refunds|credit-notes)|expenses|ap\/invoices|ap\/invoices\/[1-9]\d*\/payments|bank-accounts|bank-accounts\/[1-9]\d*\/(transactions|reconciliations)|bank-transactions\/[1-9]\d*\/(match|unmatch)|fixed-assets|fixed-assets\/depreciate|fixed-assets\/[1-9]\d*\/(request-disposal|dispose)|credit\/collections|collection-notes|approvals|approvals\/[1-9]\d*\/(approve|reject)|work-orders|work-orders\/[1-9]\d*\/(start|consume-parts|complete|cancel)|incidents|incidents\/[1-9]\d*\/create-work-order|maintenance-schedules|vehicle-components|fuel-transactions|parts|parts\/[1-9]\d*\/adjust|suppliers|purchase-requisitions|purchase-requisitions\/[1-9]\d*\/(approve|reject|convert-to-po)|purchase-orders|purchase-orders\/[1-9]\d*\/(submit|approve|receive|cancel)|messages|messages\/[1-9]\d*\/read|meetings|meetings\/[1-9]\d*\/(rsvp|start|end|cancel|rtc\/(join|signals|leave))|notifications\/([1-9]\d*\/read|read-all)|saved-filters|invitations|invitations\/accept|invitations\/[1-9]\d*\/(resend|revoke)|documents|users|users\/[1-9]\d*\/reset-two-factor|roles\/[a-z0-9-]{2,48}\/reset)$/.test(
       path,
     );
   if (method === "DELETE")
@@ -708,7 +708,9 @@ export function allowedQuery(
     const customerId = params.get("customer_id");
     if (
       status !== null &&
-      !["confirmed", "cancelled", "completed"].includes(status)
+      !["pending_payment", "confirmed", "cancelled", "completed"].includes(
+        status,
+      )
     )
       return false;
     if (vehicleId !== null && !posInt(vehicleId)) return false;
@@ -812,15 +814,24 @@ export function allowedQuery(
     if (
       role !== null &&
       ![
+        "board-member",
         "ceo",
+        "coo",
         "general-manager",
+        "commercial-manager",
         "business-accounts-manager",
+        "legal-compliance",
+        "internal-auditor",
         "operations-manager",
         "maintenance-manager",
+        "maintenance-planner",
         "finance-manager",
         "credit-control-manager",
         "hr-admin-manager",
+        "hse-officer",
+        "storekeeper",
         "mechanic-technician",
+        "external-dealer-engineer",
         "system-administrator",
         "driver",
         "company-admin",
@@ -1024,7 +1035,10 @@ export function allowedQuery(
       return false;
     const b = params.get("bucket");
     const cat = params.get("category");
-    if (b !== null && !["expired", "d7", "d14", "d30", "valid"].includes(b))
+    if (
+      b !== null &&
+      !["expired", "d7", "d14", "d15", "d30", "valid"].includes(b)
+    )
       return false;
     if (
       cat !== null &&
