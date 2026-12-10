@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:demo": "node scripts/live-demo.mjs",
     "dev:live-demo": "node scripts/live-demo.mjs",
     "build": "next build",
     "start": "next start",

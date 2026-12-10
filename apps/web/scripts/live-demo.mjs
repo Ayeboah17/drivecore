@@ -11,31 +11,41 @@ const webPort = process.env.PORT || "3000";
 const apiBaseUrl = `http://127.0.0.1:${apiPort}`;
 
 const accounts = [
-  ["System Administrator (Full Access)", "sysadmin@drivecore.demo", "demo1234"],
-  ["CEO (Executive & Approvals)", "ceo@drivecore.demo", "demo1234"],
-  ["Finance Manager (AR/AP/GL/Assets/VAT)", "financemanager@drivecore.demo", "demo1234"],
-  ["Credit Control Manager (Holds & Ageing)", "creditcontrol@drivecore.demo", "demo1234"],
-  ["Operations Manager (Fleet/Rentals/Inspections)", "opsmanager@drivecore.demo", "demo1234"],
+  ["System Administrator (Full Access · 2FA)", "sysadmin@drivecore.demo", "demo1234"],
+  ["CEO (Executive & High-Exposure Approvals · 2FA)", "ceo@drivecore.demo", "demo1234"],
+  ["General Manager (Discount/Commission/Disposal · 2FA)", "gm@drivecore.demo", "demo1234"],
+  ["COO (Major Repair & Disposal Stage 2 · 2FA)", "coo@drivecore.demo", "demo1234"],
+  ["Board Director (Disposal Stage 4 / Intl OEM · 2FA)", "board@drivecore.demo", "demo1234"],
+  ["Finance Manager (AR/AP/GL/Commissions/Assets · 2FA)", "financemanager@drivecore.demo", "demo1234"],
+  ["Credit Control Manager (KYC/Holds/Ageing · 2FA)", "creditcontrol@drivecore.demo", "demo1234"],
+  ["Legal & Compliance (>15% & Custom Terms · 2FA)", "legal@drivecore.demo", "demo1234"],
+  ["Internal Auditor (Read-Only All Modules · 2FA)", "auditor@drivecore.demo", "demo1234"],
+  ["Operations Manager (Fleet/Rentals/Telematics)", "opsmanager@drivecore.demo", "demo1234"],
+  ["Commercial Manager (<=5% Discounts & Quotes)", "commercial@drivecore.demo", "demo1234"],
   ["Business Accounts Manager (CRM Leads & Quotes)", "businessaccounts@drivecore.demo", "demo1234"],
-  ["Maintenance Manager (Work Orders & Incidents)", "maintmanager@drivecore.demo", "demo1234"],
-  ["Mechanic / Technician (Workshop)", "mechanic@drivecore.demo", "demo1234"],
-  ["HR / Admin Manager (Users & Compliance)", "hradmin@drivecore.demo", "demo1234"],
-  ["Driver (Assigned Handovers/Returns)", "activedriver@drivecore.demo", "demo1234"],
+  ["Maintenance Manager (CMMS/LOTO/RTS/Warranty)", "maintmanager@drivecore.demo", "demo1234"],
+  ["Maintenance Planner (PM Schedules & Job Cards)", "planner@drivecore.demo", "demo1234"],
+  ["Mechanic / Technician (Workshop Execution)", "mechanic@drivecore.demo", "demo1234"],
+  ["HSE Officer (Safety, Medical & Inspections)", "hse@drivecore.demo", "demo1234"],
+  ["Storekeeper (OEM Parts & Stock Movements)", "storekeeper@drivecore.demo", "demo1234"],
+  ["HR / Admin Manager (Users & Driver Credentials)", "hradmin@drivecore.demo", "demo1234"],
+  ["Driver — Cleared (Assigned Handovers/Returns)", "activedriver@drivecore.demo", "demo1234"],
+  ["Driver — Expired Medical (HSE Gate UAT)", "kwaku.driver@drivecore.demo", "demo1234"],
 ];
 
-console.log("\n==============================================================");
-console.log("  DriveCore ERP — Full Live Demo Workspace (Seeded)");
-console.log("  Company: DriveCore Solutions Ghana Ltd (GHS)");
+console.log("\n======================================================================");
+console.log("  DriveCore ERP/CMMS — Full Seeded Live Demo Workspace (M1–M20B)");
+console.log("  Company : DriveCore Solutions Ghana Ltd (GHS)");
 console.log("  Branches: Accra Airport HQ · Kumasi Branch");
-console.log("==============================================================");
+console.log("======================================================================");
 console.log(`  App URL : http://localhost:${webPort}/login (or http://127.0.0.1:${webPort}/login)`);
-console.log(`  Demo API: ${apiBaseUrl} (in-memory seeded loopback)`);
-console.log("--------------------------------------------------------------");
-console.log("  Demo Accounts (any password works, e.g. demo1234):");
+console.log(`  Demo API: ${apiBaseUrl} (in-memory seeded loopback, auto-reloads on edit)`);
+console.log("----------------------------------------------------------------------");
+console.log("  Demo Accounts (any password works, e.g. demo1234; 2FA code: 123456):");
 for (const [label, email, pass] of accounts) {
   console.log(`    • ${email.padEnd(32)} (${pass}) — ${label}`);
 }
-console.log("==============================================================\n");
+console.log("======================================================================\n");
 
 const apiProc = spawn(
   process.execPath,
