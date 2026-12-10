@@ -1,24 +1,75 @@
-# DriveCore frontend
+# DriveCore Frontend (360° Enterprise Fleet, Lease, CMMS & Finance ERP)
 
-Next.js web ERP foundation with Laravel Sanctum session integration. The frontend and Laravel backend are independent repositories. Laravel owns authentication, authorization, validation, organization access and business rules.
+Next.js 16 + React 19 + TypeScript web application for **DriveCore Solutions**, backed by a Laravel 11 Sanctum session API (`drivecore-backend`, maintained in an independent repository). Laravel owns authentication, authorization, validation, organization scope, accounting postings, and business rules; this frontend enforces strict Zod response contracts and a server-side allowlisted proxy (`/api/backend/...`).
 
-## Current delivery boundary
+---
 
-- Real login, CSRF initialization, profile restoration, logout and cross-tab logout.
-- Permission-aware company workspace and branch selection where the authenticated contract supplies enough information.
-- Platform-administrator company creation and authorized branch setup using the existing Laravel endpoints.
-- Customer and vehicle creation, authorized detail lookup and editing.
-- Customer/vehicle collection pages deliberately unavailable: the current backend cannot filter by selected company/branch before pagination. No unscoped collection is downloaded, no fake totals are displayed, and there are no delete controls.
-- Dashboard operations, search and notifications show honest unavailable states in live mode. Documents and other ERP workflows are deferred.
-- The completed Milestone 2 mock workspace remains an explicitly selected, isolated demo. A failed live request never activates it.
+## Implemented Modules (Milestones 1–20B)
 
-See [Milestone 3 handoff](documentation/MILESTONE_3_HANDOFF.md) for phase status, backend owner requests, verification and limitations. [Design system](documentation/DESIGN_SYSTEM.md) defines the authoritative red/charcoal branding.
+- **Workspace, Auth & Governance**: Multi-company / multi-branch switcher, 20 SOP RBAC roles, mandatory TOTP 2FA for privileged roles, user invitations, password resets, saved views, notifications, internal chat/meetings, and immutable audit trail.
+- **Commercial, CRM & Credit Control**: Lead-to-quote CRM pipeline, rate cards, tiered discount & custom-terms approval chains (`≤5%` Commercial Mgr → `>5%–15%` GM → `>15%` or Custom Terms Legal + GM), Phase 3 Customer KYC & Guarantor clearance, Credit Holds, 5-bucket AR ageing, and high-exposure (`> GHS 100k`) CEO credit approval.
+- **Rentals, Dispatch & Phase 7 Settlement**:
+  - Dual-Path Lease Execution: optional digital Customer + Guarantor e-signatures **OR** uploaded signed contract document (`category: "contract"`).
+  - Driver HR / Annual Medical / HSE clearance gate, 11-point technical pre-dispatch & return inspections with 6-slot geotagged photos, and optional handover/return digital signature pads.
+  - Automated Phase 7 Return Variance Engine (excess km/hours, fuel shortage, late fees, Maintenance damage estimates) + 4-stage sequential deposit approval (`Operations → Maintenance → Credit Control → GM`) + Finance GL reconciliation.
+  - Clean A4 vector PDFs (`jsPDF`) for Quotations, Reservations, Rentals, Invoices, Lease Agreements, Handover/Return Certificates, Return-to-Service Certificates, Job Cards, Commission Schedules, Executive KPI Packs, Asset Disposal Certificates, and QR Sticker Sheets (with crisp wet-ink signature lines when unsigned).
+- **Fleet, Heavy Equipment & 4-Tier Enterprise CMMS**:
+  - Unified Digital Asset File for road vehicles and 8 heavy-equipment categories (excavators, bulldozers, wheel loaders, graders, compactors, tippers, forklifts, generators), engine-hour meters, and non-destructive Insurance/Roadworthy/Licence compliance renewals (`30 / 15 / 7`-day cadence).
+  - External Dealer Warranty Lock + emergency override ratification, Idle Yard Preservation logs, multi-meter PM schedules (`km`, `hours`, `calendar`), Daily Pre-Start / Post-Shift checks with auto-safety holds, LOTO gate, Brand-New OEM Parts policy, Return-to-Service Certificates, and 4-tier Breakdown SLA + 48-hour 5-Why RCA.
+- **Inventory, Procurement & Full Accounting**: Spare parts catalogue, Tyres & Batteries register, stock movements, purchase requisitions, purchase orders, supplier invoices (AP), credit notes, bank accounts & reconciliation, fixed assets with **4-stage Asset Disposal Governance** (`GM → COO → CEO → Board`), General Ledger, P&L / Balance Sheet / Cash Flow / VAT Return, and **Sales Commissions & Quarterly Bonus Engine** (cash-basis `10%/10%` third-party vs `3%/3%` company-owned, GHS 50k/100k caps, `+5%` bonus at `≥120%` target, GM approval & GL posting).
+- **Executive Analytics, Telematics & QR/Barcode Tagging**:
+  - Enterprise Maintenance KPI Scorecard (all 6 SOP targets, `80/20` workload mix, RAV % & Repair-vs-Replacement alerts, Hydraulic/24V Risk Watchlist, External Dealer Scorecards) and all 6 SOP Scheduled Reports with SMTP dispatch & PDF export.
+  - Provider-agnostic **Live GPS & Telematics Command Center** (interactive Ghana corridor SVG geofence map, webhook simulator, geofence/fuel/overspeed/ECU alerts, automatic engine-hour PM sync, 1-click alert → CMMS Incident).
+  - Scannable **QR & Code-128 Barcode Tags** + printable A4 Sticker Sheet PDFs on Digital Asset Files and OEM Spare Parts, paired with a global topbar **Scan QR** modal (USB/Bluetooth HID scanner, camera `BarcodeDetector`, and manual lookup).
 
-Milestone 4 improves customer/vehicle single-record screens and submission safety. Live directories, server search/filtering and pagination remain blocked by the inspected Laravel collection contract; no collection GET is enabled. Numeric live odometer entry/display is withheld until its distance unit is confirmed. Existing readings are preserved on edit; new vehicles use the API's default reading. See [Milestone 4 status and backend handoff](documentation/MILESTONE_4_HANDOFF.md).
+See [Consolidated Backend Requirements (M17–M20)](documentation/BACKEND_REQUIREMENTS_M17_TO_M20.md) for the complete Laravel API contract, migrations, approval matrix, and GL postings, and [Design System](documentation/DESIGN_SYSTEM.md) for visual tokens.
 
-## Run locally
+---
 
-Use a supported Node.js runtime and npm. The installed Next.js package requires Node >=20.9.0; verification used Node 24.8.0. The lockfile is authoritative for package versions.
+## Quick Start: Full Seeded Live Demo (`npm run dev:demo`)
+
+Run the entire M1–M20B ERP/CMMS locally with **zero backend or database setup**. This starts both the Next.js dev server (`http://localhost:3000`) and the in-memory seeded loopback Demo API (`http://127.0.0.1:4201`, auto-reloading via `node --watch`):
+
+```powershell
+cd apps/web
+npm ci
+npm run dev:demo
+# (or: npm run dev:live-demo)
+```
+
+Open **`http://localhost:3000/login`** and sign in with any seeded role below (any password works, e.g. `demo1234`; for privileged roles requiring 2FA, enter TOTP code **`123456`**):
+
+| Role | Email | Notes |
+| :--- | :--- | :--- |
+| System Administrator | `sysadmin@drivecore.demo` | Full access · 2FA (`123456`) |
+| CEO | `ceo@drivecore.demo` | Executive, >GHS 100k credit, Disposal Stage 3 · 2FA |
+| General Manager | `gm@drivecore.demo` | Discounts, Commissions, Settlement/Disposal · 2FA |
+| COO | `coo@drivecore.demo` | Major repairs, Disposal Stage 2 · 2FA |
+| Board Director | `board@drivecore.demo` | Disposal Stage 4 & Intl OEM approvals · 2FA |
+| Finance Manager | `financemanager@drivecore.demo` | AR/AP/GL, Commissions, Fixed Assets, Settlements · 2FA |
+| Credit Control Manager | `creditcontrol@drivecore.demo` | KYC clearance, credit holds, AR ageing · 2FA |
+| Legal & Compliance | `legal@drivecore.demo` | >15% discounts & custom terms · 2FA |
+| Internal Auditor | `auditor@drivecore.demo` | Read-only across all modules · 2FA |
+| Operations Manager | `opsmanager@drivecore.demo` | Dispatch, Rentals, Inspections, GPS/Telematics |
+| Commercial Manager | `commercial@drivecore.demo` | ≤5% discount approvals & quotations |
+| Business Accounts Manager | `businessaccounts@drivecore.demo` | CRM Leads & Quotations |
+| Maintenance Manager | `maintmanager@drivecore.demo` | CMMS Work Orders, Warranty Lock, LOTO, RTS, RCA |
+| Maintenance Planner | `planner@drivecore.demo` | Multi-meter PM schedules & job cards |
+| Mechanic / Technician | `mechanic@drivecore.demo` | Workshop execution & parts consumption |
+| HSE Officer | `hse@drivecore.demo` | Safety, inspections & driver medical/HSE compliance |
+| Storekeeper | `storekeeper@drivecore.demo` | OEM Spare Parts, Tyres & Batteries, stock movements |
+| HR / Admin Manager | `hradmin@drivecore.demo` | Users, roles & driver credentials |
+| Driver (Cleared) | `activedriver@drivecore.demo` | Assigned handovers & returns |
+| Driver (Expired Medical) | `kwaku.driver@drivecore.demo` | Used to verify Phase 5 HSE handover block |
+
+> Optional port overrides: `PORT=3001` (web) and `DRIVECORE_DEMO_API_PORT=4202` (demo API).  
+> An isolated browser-only IndexedDB prototype is also available at `/demo/erp` (see [Demo Mode](documentation/DEMO_MODE.md)).
+
+---
+
+## Run Locally Against a Real Laravel Backend
+
+Requires Node.js `>= 20.9.0` (verified on Node `24.x`).
 
 ```powershell
 cd apps/web
@@ -27,92 +78,50 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Edit `.env.local` with your disposable local API origin and actual Laravel session-cookie name. Open `http://localhost:3000`. `/` opens `/companies`; anonymous visitors are sent to `/login`.
+Configure `.env.local` (server-only — never prefix with `NEXT_PUBLIC_`):
 
-Do not point automated tests at production. No administrator credentials or API tokens are needed in frontend configuration. The user enters their credentials interactively into the login page; do not put them into files, logs, screenshots or environment variables.
+| Variable | Required | Meaning |
+| :--- | :---: | :--- |
+| `DRIVECORE_API_ORIGIN` | Live mode | Fixed Laravel origin (no `/api` suffix). HTTPS except loopback dev. |
+| `DRIVECORE_APP_ORIGIN` | Live mode | Exact browser-facing origin(s), comma-separated for multi-origin dev. |
+| `DRIVECORE_SESSION_COOKIE_NAME` | Live mode | Exact Laravel `SESSION_COOKIE` name. |
+| `DRIVECORE_API_TIMEOUT_MS` | Optional | `100`–`30000` ms (default `15000`). |
+| `DRIVECORE_MODE` | Optional | Defaults to `live`. `demo` is honored only when `DRIVECORE_API_ORIGIN` is unset. |
 
-## Try the workflow demo
+The server proxy at `/api/backend/[...path]` enforces strict method/path/query allowlists, forwards only Laravel session & XSRF cookies, strips cookie `Domain`, sets `Path=/`, `SameSite=Lax`, and `HttpOnly`, and fails closed (`503`) if configuration is missing or invalid.
 
-Select **Try workflow demo** on sign-in, company selection or the session-unavailable screen, or open `/demo/workflow` directly. No login or environment change is required. The interactive walkthrough simulates company → branch → customer → vehicle creation, reusing the live field validators with fictional example values.
+---
 
-Demo records persist across refresh in this browser under the versioned `drivecore.workflow-demo.v1` local-storage key. **Reset demo** asks for confirmation and removes only those demo records; other open demo tabs update too. Use fictional details only: this is browser storage, not a secure place for personal data. Unreadable or unavailable storage produces an explicit recovery message. The demo has no API client/session provider, sends no records to Laravel, and does not change live permissions, companies or caches. After loading, setup, navigation and record creation work offline; a first load or offline reload still depends on browser caching. This is separate from the environment-selected Milestone 2 operational dashboard demo below. See [workflow screenshots](documentation/screenshots/workflow-dashboard/README.md).
-
-## Set up a company and branch
-
-1. Sign in and open `/companies`. Choose **Open workspace** on an accessible company card. Verified platform administrators can also select the secondary **Create company** action to open its dialog, including when no companies exist. Enter a name and select USD, EUR, GHC or ZMW; GHC is selected by default. These frontend choices do not imply a currency-conversion service.
-2. After saving, the application refreshes the directory and opens **Set up branches**, showing the saved company and branch creation on the setup screen. Create at least one branch before entering the workspace. A reliably verified branchless company also returns here when opened through a direct dashboard URL.
-3. After creating a branch, use **Create another branch** to stay in setup, or **Continue to dashboard** / **Open workspace** when ready. Customer/vehicle actions retain their permission checks. Dashboard company and branch creation remain available to authorized users.
-
-Existing accessible companies have a **Set up branches** link when permitted. Branch creation requires `branches.manage` plus a membership with `branch_id: null`, or platform-administrator access. A company-admin role alone does not permit company creation. Empty non-admin accounts receive membership guidance; this flow does not assign memberships or create administrator accounts.
-
-Automated setup tests use synthetic records in the loopback fixture. No live records are created automatically. Customer/vehicle lists remain unavailable until the backend adds scope filtering; creation does not remove that dependency. Users who can create branches but cannot read the branch directory still need the backend owner to resolve directory access. Only a complete directory for a platform administrator or whole-company membership can prove that a company has zero branches. A restricted/unknown directory is never treated as proof of an empty company; the UI displays that limitation. This setup rule is frontend navigation behavior, not a new backend business constraint.
-
-## Environment
-
-All variables below are server-only. Never prefix them with `NEXT_PUBLIC_`.
-
-| Variable                        | Required  | Meaning                                                                                                   |
-| ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| `DRIVECORE_API_ORIGIN`          | Live mode | Fixed Laravel origin, no API prefix/path/query/userinfo. HTTPS except loopback-only development.          |
-| `DRIVECORE_APP_ORIGIN`          | Live mode | Exact browser-facing origin, including local port. Mutation Origin must match. HTTPS for staging.         |
-| `DRIVECORE_SESSION_COOKIE_NAME` | Live mode | Exact backend `SESSION_COOKIE` value; no guess based on the app name.                                     |
-| `DRIVECORE_API_TIMEOUT_MS`      | Optional  | 100–30000 ms; default 15000.                                                                              |
-| `DRIVECORE_MODE`                | Optional  | Defaults to live behavior. `demo` is honored only when API origin is unset. Never enable demo in staging. |
-
-The proxy exposes only `/api/backend/...` and maps approved paths to Laravel. It forwards only the session and XSRF cookies, strips cookie Domain attributes, uses Path=/ and SameSite=Lax, and enforces HttpOnly on the session cookie. HTTPS frontend origins receive Secure cookies. HTTP is accepted only for localhost/loopback development.
-
-Backend owner must configure the actual frontend host/port in Sanctum stateful domains, explicit CORS origins, host-only session cookies, secure staging cookies and correct HTTPS recognition. Do not change backend configuration from this repository. Requests fail closed with 503 when frontend configuration is absent or invalid.
-
-This is a Node-hosted Next.js app, not a static export. Keep authenticated proxy traffic out of CDN caches. No cookie jar, service token or second session store exists in Next.js. Client IP forwarding is deliberately omitted; the backend owner must review trusted ingress and throttle behavior before staging release.
-
-## Verify
+## Verification & Test Suites
 
 From `apps/web`:
 
 ```powershell
+npm run typecheck
 npm run lint
-npx tsc --noEmit
-npm run build
 npm run test:unit
-npm run test:e2e
-npm run test:live
+npm run build
 ```
 
-Install browsers once if needed: `npx playwright install chromium firefox webkit`.
-
-- Unit tests cover existing mock logic and new proxy/contracts.
-- `test:e2e` runs existing Milestone 2 regression tests on a separate explicit demo server at port 3100.
-- `test:live` starts the production Next server at port 3101 and a loopback-only synthetic contract server at port 3201. It does not start Laravel or access production. These tests prove frontend behavior, not deployed Sanctum configuration or Laravel correctness.
-- Build first. Avoid running a build while browser tests use that build. Test server ports must be free. Browser traces, videos and automatic screenshots are disabled for the live suite. Its explicitly generated visual-QA screenshot contains synthetic data only.
-- No backend migrations or database-refresh tests are part of these commands.
-
-## Isolated development demo
-
-In a separate PowerShell session, remove any configured API origin and explicitly select demo mode:
+Run live Playwright E2E suites against the production build + seeded loopback fixture:
 
 ```powershell
-$env:DRIVECORE_MODE = 'demo'
-$env:DRIVECORE_API_ORIGIN = ''
-npm run dev
+$env:DRIVECORE_FIXTURE_PORT = "4202"
+npx playwright test -c playwright.live.config.ts tests/live/milestone-20-executive-telematics-qr.spec.ts tests/live/milestone-19-operations-settlement.spec.ts tests/live/milestone-18-cmms.spec.ts tests/live/milestone-17-sop.spec.ts tests/live/live-demo-all-pages.spec.ts
 ```
 
-If `.env.local` configures an API origin, remove that setting for this isolated session. Demo is conspicuously labelled and is not authenticated ERP functionality. Restore live mode before real integration work.
+Install Playwright browsers once if needed: `npx playwright install chromium`.
 
-## Code map
+---
 
-- `apps/web/src/app`: App Router pages and allowlisted proxy Route Handler.
-- `src/app/(session)/layout.tsx`: one persistent live session/cache owner for sign-in and ERP routes. Route groups keep the public URLs unchanged; `/demo/workflow` stays outside this boundary.
-- `src/features/auth`: live session lifecycle and login.
-- `src/features/live`: real organization context and shell.
-- `src/features/records`: customer/vehicle services, schemas, forms and pages.
-- `src/lib/api`: validated response contracts, transport and safe errors.
-- `src/lib/server`: proxy policy and explicit demo-mode boundary.
-- `src/components/ui`: established Base UI/shadcn primitives; preserve their public APIs.
-- `src/mocks`, existing dashboard/search/operations features: isolated Milestone 2 demo.
-- `tests/unit`, `tests/e2e`, `tests/live`: unit, demo regression and synthetic live-path tests.
+## Code Map
 
-Reuse the existing tokens, Inter, spacing, focus styles and red/charcoal themes. Do not infer permissions from job titles or add unsupported endpoints. Report backend dependencies to the backend owner; do not edit that repository.
-
-## Interactive backend-independent ERP prototype
-
-Open /demo/erp after starting the frontend. It needs no credentials, backend, database or environment variables. Demo changes persist locally in IndexedDB and can be explicitly reset. All data and business workflows are simulations. See [Demo mode](documentation/DEMO_MODE.md) for accounts, workflows, architecture, limitations and tests.
+- `apps/web/src/app`: Next.js App Router pages & allowlisted `/api/backend/[...path]` Route Handler.
+- `apps/web/src/features/auth`, `live`, `setup`: Session lifecycle, 2FA, company/branch shell, workspace topbar (including global Quick Scan).
+- `apps/web/src/features/records`, `rentals`, `quotations`, `crm`, `documents`: Fleet/Heavy Equipment Digital Asset Files, Customers (KYC & Credit), Quotations, Dual-Path Rentals, Inspections, Phase 7 Settlements, Documents.
+- `apps/web/src/features/maintenance`, `operations-srs`, `inventory`, `procurement`: 4-Tier CMMS, Multi-Meter PM, Daily Checks, Yard Preservation, OEM Parts, Tyres & Batteries, Requisitions & POs.
+- `apps/web/src/features/finance`, `accounting`, `commissions`, `reports`: Invoices, AR/AP, GL, Banking, 4-Stage Fixed Asset Disposal, Sales Commissions & Quarterly Bonus, Executive Maintenance KPIs & Scheduled Reports.
+- `apps/web/src/features/telematics`, `qr`, `pdf`: Live GPS & Geofence Command Center, QR/Barcode Tagging & Quick Scan, Styled A4 Vector PDF Builders.
+- `apps/web/src/lib/api`, `src/lib/server`: Zod contracts (`contracts.ts`), safe error formatting, strict proxy (`backend-proxy.ts`), and seeded Demo API (`demo-api-core.mjs`).
+- `apps/web/tests/unit`, `tests/live`: Unit contract/proxy/PDF tests and end-to-end Playwright suites.
+- `documentation/`: Consolidated backend spec ([BACKEND_REQUIREMENTS_M17_TO_M20.md](documentation/BACKEND_REQUIREMENTS_M17_TO_M20.md)), design system, security, and demo docs.
