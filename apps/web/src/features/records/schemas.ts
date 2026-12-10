@@ -2,8 +2,11 @@ import { z } from "zod";
 import {
   MAX_VEHICLE_FUNCTIONS,
   MAX_VEHICLE_FUNCTION_LENGTH,
+  assetClasses,
   canonicalVehicleFunctionKey,
+  maintenanceResponsibilities,
   parseMajorToMinor,
+  primaryMeterTypes,
   vehicleCategories,
   vehicleFinancingTypes,
   vehicleFuelTypes,
@@ -128,4 +131,24 @@ export const liveVehicleFormSchema = vehicleFormSchema.extend({
   insurance_expires_at: z.string().max(32).optional(),
   roadworthy_expires_at: z.string().max(32).optional(),
   licence_expires_at: z.string().max(32).optional(),
+  asset_class: z.enum(assetClasses).optional(),
+  primary_meter: z.enum(primaryMeterTypes).optional(),
+  engine_hours: z
+    .string()
+    .optional()
+    .refine(
+      (value) =>
+        !value ||
+        value.trim() === "" ||
+        /^\d+(?:\.\d{1,2})?$/.test(value.trim()),
+      "Enter nonnegative operating hours (up to 2 decimals).",
+    ),
+  motor_serial_number: z.string().max(100).optional(),
+  hydraulic_system_spec: z.string().max(140).optional(),
+  electrical_system_voltage: z.string().max(24).optional(),
+  maintenance_responsibility: z.enum(maintenanceResponsibilities).optional(),
+  dealer_name: z.string().max(140).optional(),
+  dealer_contact: z.string().max(120).optional(),
+  warranty_starts_at: z.string().max(32).optional(),
+  warranty_ends_at: z.string().max(32).optional(),
 });

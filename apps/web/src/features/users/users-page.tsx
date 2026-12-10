@@ -11,9 +11,12 @@ import { canCreateBranch } from "@/features/setup/contracts";
 import {
   assignableRoleNames,
   canAccessUserAdmin,
+  canDeleteUser,
   canManageCompanySettings,
+  canManageRolePermissions,
   canManageUsers,
   canResetUserTwoFactor,
+  evaluateDriverCompliance,
   managedRoleLabels,
   managedRoleNames,
   type ManagedRoleName,
@@ -39,6 +42,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DriveCoreSelect } from "@/components/ui/drivecore-select";
 import {
   CreateUserDialog,
+  DeleteUserDialog,
   EditUserDialog,
   RolesReferenceDialog,
 } from "./dialogs";
@@ -78,10 +82,13 @@ export function UsersAdminPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedUser | null>(null);
+  const [deleting, setDeleting] = useState<ManagedUser | null>(null);
   const [notice, setNotice] = useState("");
 
   const allowed = !!user && canAccessUserAdmin(user, scope.companyId);
   const canManage = !!user && canManageUsers(user, scope.companyId);
+  const isHseOfficer = !!user && user.roles.includes("hse-officer");
+  const canEditRoles = !!user && canManageRolePermissions(user);
   const canReset2fa = !!user && canResetUserTwoFactor(user);
   const [resetting2faId, setResetting2faId] = useState<number | null>(null);
   const canManageBranches = !!user && canCreateBranch(user, scope.companyId);
@@ -283,7 +290,7 @@ export function UsersAdminPage() {
           [
             ["users", "Users & Roles", true],
             ["invitations", "Pending invitations", true],
-            ["settings", "Financial settings", canViewSettings],
+            ["settings", "Settings", canViewSettings],
           ] as const
         )
           .filter(([, , visible]) => visible)
@@ -544,9 +551,21 @@ export function UsersAdminPage() {
                         {row.email}
                       </DataTableCell>
                       <DataTableCell>
-                        <StatusDotBadge tone="neutral">
-                          {roleDisplay}
-                        </StatusDotBadge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusDotBadge tone="neutral">
+                            {roleDisplay}
+                          </StatusDotBadge>
+                          {row.roles.includes("driver") ? (() => {
+                            const comp = evaluateDriverCompliance(row);
+                            return (
+                              <StatusDotBadge
+                                tone={comp.cleared ? "success" : "danger"}
+                              >
+                                {comp.cleared ? "HSE Cleared" : "HSE Expired"}
+                              </StatusDotBadge>
+                            );
+                          })() : null}
+                        </div>
                       </DataTableCell>
                       <DataTableCell className="text-muted-foreground">
                         {branchLabel(row.branch_id)}
@@ -611,8 +630,29 @@ export function UsersAdminPage() {
                               >
                                 Edit access
                               </Button>
+                              {user &&
+                              canDeleteUser(user, row, scope.companyId) ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setDeleting(row)}
+                                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  Delete
+                                </Button>
+                              ) : null}
                             </div>
                           )
+                        ) : isHseOfficer && row.roles.includes("driver") ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditing(row)}
+                          >
+                            HSE clearance
+                          </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">
                             Read-only
@@ -650,9 +690,23 @@ export function UsersAdminPage() {
 
       <EditUserDialog
         target={editing}
+        complianceOnly={!canManage && isHseOfficer}
         onClose={() => setEditing(null)}
         onUpdated={(updated) => {
-          setNotice(`Updated access for ${updated.name}.`);
+          setNotice(
+            !canManage && isHseOfficer
+              ? `Updated HSE clearance for ${updated.name}.`
+              : `Updated access for ${updated.name}.`,
+          );
+          void refreshUsers();
+        }}
+      />
+
+      <DeleteUserDialog
+        target={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setNotice("User removed from company and sessions revoked.");
           void refreshUsers();
         }}
       />
@@ -663,6 +717,12 @@ export function UsersAdminPage() {
         roles={rolesQuery.data}
         loading={rolesQuery.isPending}
         error={rolesQuery.error}
+        canEdit={canEditRoles}
+        onUpdated={() => {
+          void client.invalidateQueries({
+            queryKey: [...scope.key, "roles"],
+          });
+        }}
       />
     </ViewFadeIn>
   );

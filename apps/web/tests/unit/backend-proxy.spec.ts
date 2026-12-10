@@ -934,3 +934,289 @@ test("M16.5 SRS parity routes (vehicle history, incidents, requisitions, supplie
     expect(res.status).toBe(200);
   }
 });
+
+test("M16.5.5 internal virtual meetings routes enforce allowlists", async () => {
+  for (const invalid of [
+    "api/v1/meetings",
+    "api/v1/meetings?company_id=1&status=bogus",
+    "api/v1/meetings?company_id=1&scope=bogus",
+    "api/v1/meetings/5?company_id=1",
+  ]) {
+    const [path] = invalid.split("?");
+    const res = await proxy(make(invalid), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const valid of [
+    "api/v1/meetings?company_id=1",
+    "api/v1/meetings?company_id=1&branch_id=2&status=live&scope=upcoming&page=1",
+    "api/v1/meetings/5",
+  ]) {
+    const [path] = valid.split("?");
+    const res = await proxy(make(valid), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+
+  for (const [method, path] of [
+    ["POST", "api/v1/meetings"],
+    ["PATCH", "api/v1/meetings/5"],
+    ["POST", "api/v1/meetings/5/rsvp"],
+    ["POST", "api/v1/meetings/5/start"],
+    ["POST", "api/v1/meetings/5/end"],
+    ["POST", "api/v1/meetings/5/cancel"],
+  ] as const) {
+    const res = await proxy(make(path, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
+
+test("M16.5.6 WebRTC signaling, user deletion, role permissions, and mail settings enforce allowlists", async () => {
+  for (const invalid of [
+    ["GET", "api/v1/meetings/5/rtc/signals"],
+    ["GET", "api/v1/meetings/5/rtc/signals?peer_id=bad!id"],
+    ["GET", "api/v1/meetings/5/rtc/signals?peer_id=peer_1234&after_id=-1"],
+    ["DELETE", "api/v1/users/5"],
+    ["DELETE", "api/v1/users/5?company_id=abc"],
+  ] as const) {
+    const [method, url] = invalid;
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["GET", "api/v1/meetings/5/rtc/signals?peer_id=peer_1234&after_id=0&audio_enabled=1&video_enabled=0"],
+    ["POST", "api/v1/meetings/5/rtc/join"],
+    ["POST", "api/v1/meetings/5/rtc/signals"],
+    ["POST", "api/v1/meetings/5/rtc/leave"],
+    ["DELETE", "api/v1/users/5?company_id=1"],
+    ["PATCH", "api/v1/roles/operations-manager"],
+    ["POST", "api/v1/roles/operations-manager/reset"],
+    ["GET", "api/v1/companies/1/mail-settings"],
+    ["PATCH", "api/v1/companies/1/mail-settings"],
+    ["POST", "api/v1/companies/1/mail-settings/test"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
+
+test("M16.5.7 Laravel PR #13–#14 aligned routes (ap/invoices/ageing, collection-notes, customers/{id}/credit, vehicle-inspections, bank-transactions) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/ap/invoices/ageing"],
+    ["GET", "api/v1/collection-notes"],
+    ["GET", "api/v1/collection-notes?company_id=1&status=bogus"],
+    ["GET", "api/v1/vehicle-inspections"],
+    ["GET", "api/v1/bank-transactions"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["GET", "api/v1/ap/invoices/ageing?company_id=1"],
+    ["GET", "api/v1/collection-notes?company_id=1&status=open&note_type=promise_to_pay"],
+    ["POST", "api/v1/collection-notes"],
+    ["PATCH", "api/v1/collection-notes/5"],
+    ["PATCH", "api/v1/customers/10/credit"],
+    ["GET", "api/v1/vehicle-inspections?company_id=1&vehicle_id=10"],
+    ["GET", "api/v1/bank-transactions?company_id=1&bank_account_id=2"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
+
+test("M17 360 SOP routes (kyc-clearance, confirm-payment, 20 SOP roles, d15 compliance bucket, pending_payment reservations) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/users?company_id=1&role=unknown-role"],
+    ["GET", "api/v1/compliance/expiries?company_id=1&bucket=d99"],
+    ["GET", "api/v1/reservations?company_id=1&status=bogus"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["POST", "api/v1/customers/14/kyc-clearance"],
+    ["POST", "api/v1/reservations/505/confirm-payment"],
+    ["GET", "api/v1/users?company_id=1&role=commercial-manager"],
+    ["GET", "api/v1/users?company_id=1&role=legal-compliance"],
+    ["GET", "api/v1/users?company_id=1&role=board-member"],
+    ["GET", "api/v1/users?company_id=1&role=coo"],
+    ["GET", "api/v1/users?company_id=1&role=internal-auditor"],
+    ["GET", "api/v1/users?company_id=1&role=maintenance-planner"],
+    ["GET", "api/v1/users?company_id=1&role=hse-officer"],
+    ["GET", "api/v1/users?company_id=1&role=storekeeper"],
+    ["GET", "api/v1/users?company_id=1&role=external-dealer-engineer"],
+    ["GET", "api/v1/compliance/expiries?company_id=1&bucket=d15"],
+    ["GET", "api/v1/reservations?company_id=1&status=pending_payment"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
+
+test("M18 CMMS & compliance routes (vehicles/{id}/compliance, yard-preservations, daily-inspections, schedule generate-work-order, incidents/{id}/rca) enforce allowlists", async () => {
+  for (const [method, url] of [
+    ["GET", "api/v1/yard-preservations"],
+    ["GET", "api/v1/daily-inspections"],
+    ["GET", "api/v1/daily-inspections?company_id=1&shift_type=bogus"],
+    ["GET", "api/v1/vehicles?company_id=1&asset_class=spaceship"],
+    ["GET", "api/v1/vehicles?company_id=1&maintenance_responsibility=unknown"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(400);
+  }
+
+  for (const [method, url] of [
+    ["PATCH", "api/v1/vehicles/11/compliance"],
+    ["GET", "api/v1/vehicles?company_id=1&asset_class=heavy_equipment&maintenance_responsibility=external_dealer"],
+    ["GET", "api/v1/yard-preservations?company_id=1&vehicle_id=17"],
+    ["POST", "api/v1/yard-preservations"],
+    ["GET", "api/v1/daily-inspections?company_id=1&vehicle_id=16&shift_type=pre_start"],
+    ["POST", "api/v1/daily-inspections"],
+    ["POST", "api/v1/maintenance-schedules/162/generate-work-order"],
+    ["POST", "api/v1/incidents/151/rca"],
+  ] as const) {
+    const [path] = url.split("?");
+    const res = await proxy(make(url, method), path, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+});
+
+test("M19 Phase 4/5/7 routes (sign-contract, settlement GET/PATCH/submit-approval/finalize) enforce allowlists and 2 MB body limit for signatures/photos", async () => {
+  for (const [method, url] of [
+    ["DELETE", "api/v1/rentals/601/sign-contract"],
+    ["GET", "api/v1/rentals/601/sign-contract"],
+    ["POST", "api/v1/rentals/601/settlement"],
+    ["GET", "api/v1/rentals/601/settlement/finalize"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(404);
+  }
+
+  for (const [method, url] of [
+    ["POST", "api/v1/rentals/601/sign-contract"],
+    ["GET", "api/v1/rentals/600/settlement"],
+    ["PATCH", "api/v1/rentals/600/settlement"],
+    ["POST", "api/v1/rentals/600/settlement/submit-approval"],
+    ["POST", "api/v1/rentals/600/settlement/finalize"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+
+  // Handover & sign-contract allow payloads > 64 KB (up to 2 MB) for PNG signatures & 6 photo slots
+  const mediumPayload = JSON.stringify({ payload: "x".repeat(90_000) });
+  const largeHandover = await proxy(
+    new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
+      method: "POST",
+      headers: {
+        origin: config.app,
+        "content-type": "application/json",
+        "x-xsrf-token": "synthetic",
+      },
+      body: mediumPayload,
+    }),
+    "api/v1/rentals/601/handover",
+    config,
+    async () => Response.json({ data: {} }),
+  );
+  expect(largeHandover.status).toBe(200);
+
+  // Oversized payloads (> 2 MB) are still rejected with 413
+  const hugePayload = JSON.stringify({ payload: "x".repeat(2_200_000) });
+  const tooLargeHandover = await proxy(
+    new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
+      method: "POST",
+      headers: {
+        origin: config.app,
+        "content-type": "application/json",
+        "x-xsrf-token": "synthetic",
+      },
+      body: hugePayload,
+    }),
+    "api/v1/rentals/601/handover",
+    config,
+    async () => {
+      throw new Error("Must not reach upstream");
+    },
+  );
+  expect(tooLargeHandover.status).toBe(413);
+});
+
+test("M20 routes (commissions, maintenance KPIs, scheduled reports, telematics, scan resolve) enforce strict allowlists", async () => {
+  for (const [method, url] of [
+    ["DELETE", "api/v1/commissions/targets/1"],
+    ["DELETE", "api/v1/commissions/runs/1"],
+    ["GET", "api/v1/telematics"],
+    ["DELETE", "api/v1/telematics/geofences/1"],
+    ["POST", "api/v1/scan/resolve"],
+    ["POST", "api/v1/reports/maintenance-kpis"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(404);
+  }
+
+  for (const [method, url] of [
+    ["GET", "api/v1/commissions/targets?company_id=1"],
+    ["POST", "api/v1/commissions/targets"],
+    ["PATCH", "api/v1/commissions/targets/1"],
+    ["GET", "api/v1/commissions/runs?company_id=1"],
+    ["POST", "api/v1/commissions/runs"],
+    ["POST", "api/v1/commissions/runs/1/submit-approval"],
+    ["POST", "api/v1/commissions/runs/1/finalize"],
+    ["GET", "api/v1/reports/maintenance-kpis?company_id=1"],
+    ["GET", "api/v1/reports/schedules?company_id=1"],
+    ["PATCH", "api/v1/reports/schedules/1"],
+    ["POST", "api/v1/reports/schedules/1/run"],
+    ["GET", "api/v1/telematics/overview?company_id=1"],
+    ["POST", "api/v1/telematics/geofences"],
+    ["PATCH", "api/v1/telematics/geofences/1"],
+    ["POST", "api/v1/telematics/ingest"],
+    ["POST", "api/v1/telematics/alerts/1/acknowledge"],
+    ["POST", "api/v1/telematics/alerts/1/create-incident"],
+    ["GET", "api/v1/scan/resolve?company_id=1&code=DC-AST-1-16-HE-CAT320-25"],
+  ] as const) {
+    const cleanPath = url.split("?")[0];
+    const res = await proxy(make(url, method), cleanPath, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status, `${method} ${url}`).toBe(200);
+  }
+});

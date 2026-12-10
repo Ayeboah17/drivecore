@@ -21,6 +21,20 @@ import { DriveCoreSelect } from "./drivecore-select";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
 const HOURS = Array.from({ length: 24 }, (_, i) => {
   const v = String(i).padStart(2, "0");
   return { value: v, label: `${v}:00`.slice(0, 2) };
@@ -31,9 +45,15 @@ function isoDay(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function normalizeIsoDay(value: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec((value ?? "").trim());
+  return match ? match[1] : "";
+}
+
 function parseIsoDay(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const [y, m, day] = value.split("-").map(Number);
+  const normalized = normalizeIsoDay(value);
+  if (!normalized) return null;
+  const [y, m, day] = normalized.split("-").map(Number);
   const d = new Date(y, m - 1, day);
   return Number.isFinite(d.getTime()) ? d : null;
 }
@@ -77,11 +97,17 @@ function CalendarGrid({
     () => monthGrid(cursor.getFullYear(), cursor.getMonth()),
     [cursor],
   );
-  const title = new Intl.DateTimeFormat(undefined, {
-    month: "long",
-    year: "numeric",
-  }).format(cursor);
   const today = isoDay(new Date());
+  const normalizedStart = normalizeIsoDay(selectedStart);
+  const normalizedEnd = selectedEnd ? normalizeIsoDay(selectedEnd) : "";
+  const currentYear = new Date().getFullYear();
+  const minYear = Math.min(currentYear - 15, cursor.getFullYear() - 5);
+  const maxYear = Math.max(currentYear + 15, cursor.getFullYear() + 5);
+  const years = useMemo(() => {
+    const list: number[] = [];
+    for (let y = minYear; y <= maxYear; y++) list.push(y);
+    return list;
+  }, [minYear, maxYear]);
 
   return (
     <div className="space-y-3">
@@ -91,20 +117,49 @@ function CalendarGrid({
           variant="outline"
           size="icon"
           aria-label="Previous month"
-          className="size-8 rounded-xl"
+          className="size-8 shrink-0 rounded-xl"
           onClick={() =>
             onCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))
           }
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </Button>
-        <span className="text-sm font-bold tracking-tight">{title}</span>
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Calendar month"
+            value={cursor.getMonth()}
+            onChange={(e) =>
+              onCursor(new Date(cursor.getFullYear(), Number(e.target.value), 1))
+            }
+            className="h-8 rounded-xl border bg-surface px-2 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {MONTHS.map((m, idx) => (
+              <option key={m} value={idx}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Calendar year"
+            value={cursor.getFullYear()}
+            onChange={(e) =>
+              onCursor(new Date(Number(e.target.value), cursor.getMonth(), 1))
+            }
+            className="h-8 rounded-xl border bg-surface px-2 font-mono text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
         <Button
           type="button"
           variant="outline"
           size="icon"
           aria-label="Next month"
-          className="size-8 rounded-xl"
+          className="size-8 shrink-0 rounded-xl"
           onClick={() =>
             onCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))
           }
@@ -125,13 +180,13 @@ function CalendarGrid({
         {cells.map((cell, index) => {
           if (!cell) return <div key={`blank-${index}`} />;
           const key = isoDay(cell);
-          const isStart = key === selectedStart;
-          const isEnd = selectedEnd ? key === selectedEnd : false;
+          const isStart = key === normalizedStart;
+          const isEnd = normalizedEnd ? key === normalizedEnd : false;
           const inRange =
-            !!selectedStart &&
-            !!selectedEnd &&
-            key > selectedStart &&
-            key < selectedEnd;
+            !!normalizedStart &&
+            !!normalizedEnd &&
+            key > normalizedStart &&
+            key < normalizedEnd;
           const isToday = key === today;
 
           return (
@@ -575,6 +630,7 @@ export function DriveCoreDateField({
   optional = false,
   disabled = false,
   placeholder,
+  showLabel,
   ariaInvalid,
   ariaDescribedBy,
 }: {
@@ -585,15 +641,22 @@ export function DriveCoreDateField({
   optional?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  showLabel?: boolean;
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
 }) {
+  const autoId = React.useId();
+  const fieldId = id ?? autoId;
+  const shouldRenderLabel = showLabel ?? !id;
+  const normalizedValue = normalizeIsoDay(value);
   const [open, setOpen] = useState(false);
-  const [cursor, setCursor] = useState(() => parseIsoDay(value) ?? new Date());
+  const [cursor, setCursor] = useState(
+    () => parseIsoDay(normalizedValue) ?? new Date(),
+  );
 
   function openPicker() {
     if (disabled) return;
-    setCursor(parseIsoDay(value) ?? new Date());
+    setCursor(parseIsoDay(normalizedValue) ?? new Date());
     setOpen(true);
   }
 
@@ -603,50 +666,61 @@ export function DriveCoreDateField({
   }
 
   const formatted = useMemo(() => {
-    const parsed = parseIsoDay(value);
+    const parsed = parseIsoDay(normalizedValue);
     if (!parsed) return placeholder ?? "Select date";
     return parsed.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
-  }, [value, placeholder]);
+  }, [normalizedValue, placeholder]);
 
   return (
     <>
-      <div className="flex items-center gap-1.5">
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          aria-invalid={ariaInvalid}
-          aria-describedby={ariaDescribedBy}
-          onClick={openPicker}
-          className={cn(
-            "h-control min-w-0 flex-1 justify-start gap-2 rounded-xl bg-surface px-3 font-mono text-xs font-medium",
-            !value && "text-muted-foreground",
-            ariaInvalid && "border-destructive",
-          )}
-        >
-          <CalendarIcon
-            className="size-3.5 shrink-0 text-link"
-            aria-hidden="true"
-          />
-          <span className="truncate">{formatted}</span>
-        </Button>
-        {optional && value && !disabled ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Clear ${label}`}
-            onClick={() => onChange("")}
-            className="size-9 shrink-0 rounded-xl"
+      <div className="space-y-1">
+        {shouldRenderLabel && label ? (
+          <label
+            htmlFor={fieldId}
+            className="block text-sm font-medium text-foreground"
           >
-            <X className="size-3.5" aria-hidden="true" />
-          </Button>
+            {label}
+          </label>
         ) : null}
+        <div className="flex items-center gap-1.5">
+          <Button
+            id={fieldId}
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            aria-label={label}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
+            onClick={openPicker}
+            className={cn(
+              "h-control min-w-0 flex-1 justify-start gap-2 rounded-xl bg-surface px-3 font-mono text-xs font-medium",
+              !normalizedValue && "text-muted-foreground",
+              ariaInvalid && "border-destructive",
+            )}
+          >
+            <CalendarIcon
+              className="size-3.5 shrink-0 text-link"
+              aria-hidden="true"
+            />
+            <span className="truncate">{formatted}</span>
+          </Button>
+          {optional && normalizedValue && !disabled ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Clear ${label}`}
+              onClick={() => onChange("")}
+              className="size-9 shrink-0 rounded-xl"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -657,14 +731,14 @@ export function DriveCoreDateField({
               {label}
             </DialogTitle>
             <DialogDescription>
-              Select a date from the calendar.
+              Select a date from the calendar or jump by month and year.
             </DialogDescription>
           </DialogHeader>
 
           <CalendarGrid
             cursor={cursor}
             onCursor={setCursor}
-            selectedStart={value}
+            selectedStart={normalizedValue}
             onSelectDay={handleSelect}
           />
 
@@ -677,6 +751,18 @@ export function DriveCoreDateField({
                 onClick={() => handleSelect(isoDay(new Date()))}
               >
                 Today
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const nextYear = new Date();
+                  nextYear.setFullYear(nextYear.getFullYear() + 1);
+                  handleSelect(isoDay(nextYear));
+                }}
+              >
+                +1 Year
               </Button>
               {optional ? (
                 <Button

@@ -8,9 +8,13 @@ import {
   CalendarPlus,
   CarFront,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FileSpreadsheet,
   FileText,
+  PenLine,
+  Printer,
+  Upload,
   UserCheck,
   X,
   XCircle,
@@ -19,9 +23,18 @@ import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { EntityDocumentsPanel } from "@/features/documents/documents-panel";
 import {
+  listDocuments,
+  uploadDocument,
+} from "@/features/documents/service";
+import {
   LiveDocumentPdfModal,
   type LivePdfDocument,
 } from "@/features/pdf/live-pdf-modal";
+import {
+  SopCertificateModal,
+  type SopCertificateDoc,
+} from "@/features/pdf/sop-certificates";
+import { listInspections } from "@/features/operations-srs/service";
 import { CreateQuotationDialog } from "@/features/quotations/create-quotation-dialog";
 import { QuotationsDirectorySection } from "@/features/quotations/quotations-page";
 import { RateCardsPanel } from "@/features/operations-srs/rate-cards-panel";
@@ -70,11 +83,13 @@ import { DriveCoreSelect } from "@/components/ui/drivecore-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AssignDriverDialog,
+  ContractSignDialog,
   CreateReservationDialog,
   ExtendRentalDialog,
   HandoverReturnDialog,
   StartRentalDialog,
 } from "./dialogs";
+import { RentalSettlementPanel } from "./settlement-panel";
 import { useLiveEntityLookup } from "./entity-lookup";
 import {
   nextSortState,
@@ -84,6 +99,7 @@ import {
 } from "@/lib/table-sort";
 import {
   cancelReservation,
+  confirmReservationPayment,
   getRental,
   getReservation,
   listRentals,
@@ -91,6 +107,7 @@ import {
 } from "./service";
 
 const RESERVATION_STATUS_TONES: Record<Reservation["status"], StatusDotTone> = {
+  pending_payment: "warning",
   confirmed: "success",
   completed: "neutral",
   cancelled: "danger",
@@ -184,7 +201,7 @@ export function RentalsDirectoryPage({
           "converted",
         ]
       : activeTab === "reservations"
-        ? ["confirmed", "cancelled", "completed"]
+        ? ["pending_payment", "confirmed", "cancelled", "completed"]
         : ["draft", "active", "returned"];
   const status = validStatuses.includes(rawStatus) ? rawStatus : "";
   const parsedPage = Number(searchParams.get("page") ?? "1");
@@ -353,6 +370,7 @@ export function RentalsDirectoryPage({
     activeTab === "reservations"
       ? [
           { value: "", label: "All statuses" },
+          { value: "pending_payment", label: "Pending upfront payment" },
           { value: "confirmed", label: "Confirmed" },
           { value: "completed", label: "Completed" },
           { value: "cancelled", label: "Cancelled" },
@@ -744,8 +762,10 @@ export function RentalsDirectoryPage({
                     </DataTableCell>
                     <DataTableCell>
                       <StatusDotBadge tone={RESERVATION_STATUS_TONES[res.status]}>
-                        {res.status.charAt(0).toUpperCase() +
-                          res.status.slice(1)}
+                        {res.status === "pending_payment"
+                          ? "Pending payment"
+                          : res.status.charAt(0).toUpperCase() +
+                            res.status.slice(1)}
                       </StatusDotBadge>
                     </DataTableCell>
                     <DataTableCell align="right">
@@ -1069,7 +1089,7 @@ export function ReservationDetailPage() {
     status: res.status,
     companyName: scope.company?.name ?? `Company #${res.company_id}`,
     branchName: resBranchName,
-    currency: scope.company?.currency || "ZMW",
+    currency: scope.company?.currency || "GHC",
     customerName: resCustomerName,
     createdAt: res.created_at,
     startsAt: res.starts_at,
@@ -1114,7 +1134,9 @@ export function ReservationDetailPage() {
               Reservation #{res.id}
             </h1>
             <StatusDotBadge tone={RESERVATION_STATUS_TONES[res.status]}>
-              {res.status.charAt(0).toUpperCase() + res.status.slice(1)}
+              {res.status === "pending_payment"
+                ? "Pending upfront payment"
+                : res.status.charAt(0).toUpperCase() + res.status.slice(1)}
             </StatusDotBadge>
           </div>
           <p
@@ -1143,6 +1165,47 @@ export function ReservationDetailPage() {
               <CarFront className="size-4" aria-hidden="true" />
               Open rental #{res.rental_id}
             </Link>
+          ) : res.status === "pending_payment" ? (
+            <>
+              {canCancel ? (
+                <Button
+                  type="button"
+                  disabled={cancelling}
+                  onClick={async () => {
+                    setCancelling(true);
+                    setError(null);
+                    try {
+                      await confirmReservationPayment(res.id);
+                      setNotice(
+                        "Upfront invoice & security deposit payment verified — reservation confirmed.",
+                      );
+                      await client.invalidateQueries({
+                        queryKey: [...scope.key, "reservations"],
+                      });
+                    } catch (err) {
+                      setError(err);
+                    } finally {
+                      setCancelling(false);
+                    }
+                  }}
+                >
+                  Confirm upfront payment
+                </Button>
+              ) : null}
+              {canCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={cancelling}
+                  onClick={() => {
+                    void handleCancel();
+                  }}
+                >
+                  <XCircle className="mr-1.5 size-4" aria-hidden="true" />
+                  {cancelling ? "Cancelling…" : "Cancel reservation"}
+                </Button>
+              ) : null}
+            </>
           ) : res.status === "confirmed" ? (
             <>
               {canCreateRental ? (
@@ -1208,22 +1271,37 @@ export function ReservationDetailPage() {
           </p>
         </div>
         <div className="min-w-0">
-          <p className="text-label text-muted-foreground">Vehicle</p>
-          <p className="mt-1 text-sm font-semibold">
+          <p className="text-label text-muted-foreground">Vehicle / Asset</p>
+          <div className="mt-1.5">
             {lookup.vehicleHref(res.vehicle_id) ? (
               <Link
                 href={lookup.vehicleHref(res.vehicle_id)!}
                 title={resVehicle.full}
-                className="block truncate text-link hover:underline"
+                className="group inline-flex flex-col gap-1 rounded-xl border border-border/70 bg-muted/20 px-3 py-2 transition-colors hover:border-link/50 hover:bg-muted/40"
               >
-                {resVehicle.full}
+                <span className="flex items-center gap-2">
+                  <PlateTag className="group-hover:border-link/50 group-hover:text-link">
+                    {resVehicle.registration}
+                  </PlateTag>
+                  <span className="text-xs font-semibold text-link group-hover:underline">
+                    Open asset file →
+                  </span>
+                </span>
+                {resVehicle.makeModel ? (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {resVehicle.makeModel}
+                  </span>
+                ) : null}
               </Link>
             ) : (
-              <span title={resVehicle.full} className="block truncate">
-                {resVehicle.full}
-              </span>
+              <div className="flex flex-col gap-0.5">
+                <PlateTag>{resVehicle.registration}</PlateTag>
+                <span title={resVehicle.full} className="truncate text-xs text-muted-foreground">
+                  {resVehicle.makeModel || resVehicle.full}
+                </span>
+              </div>
             )}
-          </p>
+          </div>
         </div>
         <div>
           <p className="text-label text-muted-foreground">Departure</p>
@@ -1298,7 +1376,12 @@ export function RentalDetailPage() {
   const [amendBusy, setAmendBusy] = useState(false);
   const [amendError, setAmendError] = useState<string | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [signOpen, setSignOpen] = useState(false);
+  const [contractUploading, setContractUploading] = useState(false);
+  const [contractUploadErr, setContractUploadErr] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [certificateDoc, setCertificateDoc] =
+    useState<SopCertificateDoc | null>(null);
   const [notice, setNotice] = useState("");
 
   const query = useQuery({
@@ -1306,6 +1389,37 @@ export function RentalDetailPage() {
     queryFn: ({ signal }) =>
       getRental(rentalId, scope.companyId, scope.branch, signal),
     enabled: valid && canView,
+    staleTime: 0,
+  });
+
+  const inspectionsQuery = useQuery({
+    queryKey: [...scope.key, "inspections", "rental", rentalId],
+    queryFn: ({ signal }) =>
+      listInspections(
+        { companyId: scope.companyId, rentalId: Number(rentalId) },
+        signal,
+      ),
+    enabled: valid && canView && !!scope.companyId,
+    staleTime: 0,
+  });
+
+  const rentalDocsQuery = useQuery({
+    queryKey: [...scope.key, "documents", "rental", rentalId, "contract-check"],
+    queryFn: ({ signal }) =>
+      listDocuments(
+        {
+          companyId: scope.companyId,
+          branch: scope.branch,
+          entityType: "rental",
+          entityId: Number(rentalId),
+        },
+        signal,
+      ),
+    enabled:
+      valid &&
+      canView &&
+      !!scope.companyId &&
+      (can(user!, "documents.view") || driverOnly),
     staleTime: 0,
   });
 
@@ -1369,13 +1483,103 @@ export function RentalDetailPage() {
   const rentalBranchName = scope.directory?.branches.find(
     (b) => b.id === rental.branch_id,
   )?.name;
+  const isAssignedDriver = driverOnly && rental.driver_user_id === user!.id;
+  const canHandoverOrReturn = canManage || isAssignedDriver;
+  const canViewDocs = can(user!, "documents.view") || isAssignedDriver;
+  const canUploadDocs = can(user!, "documents.manage") || isAssignedDriver;
+  const canViewReservation = can(user!, "reservations.view");
+  const canViewInvoices = can(user!, "invoices.view");
+  const rentalInspections = inspectionsQuery.data ?? [];
+  const handoverInspection =
+    rentalInspections.find((i) => i.type === "handover") ?? null;
+  const returnInspection =
+    rentalInspections.find((i) => i.type === "return") ?? null;
+  const leaseSigned = Boolean(
+    rental.contract_signatures?.customer_signature_data_url &&
+      rental.contract_signatures?.guarantor_signature_data_url,
+  );
+  const uploadedContractDocs = (rentalDocsQuery.data?.items ?? []).filter(
+    (d) => d.category === "contract",
+  );
+  const hasUploadedContract = uploadedContractDocs.length > 0;
+  const leaseExecuted = leaseSigned || hasUploadedContract;
+  const driverBlocked =
+    rental.driver_compliance_status === "expired" ||
+    rental.driver_compliance_status === "missing";
+
+  async function handleUploadSignedContract(file: File | null) {
+    if (!file || contractUploading) return;
+    setContractUploading(true);
+    setContractUploadErr(null);
+    const ac = new AbortController();
+    try {
+      await uploadDocument(
+        {
+          companyId: rental.company_id,
+          branchId: rental.branch_id,
+          file,
+          category: "contract",
+          entityType: "rental",
+          entityId: rental.id,
+        },
+        ac.signal,
+      );
+      setNotice(`Signed contract "${file.name}" uploaded for Rental #${rental.id}.`);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...scope.key, "documents"] }),
+        client.invalidateQueries({ queryKey: [...scope.key, "rentals", rentalId] }),
+      ]);
+    } catch (err) {
+      setContractUploadErr(errorText(err));
+    } finally {
+      setContractUploading(false);
+    }
+  }
+
+  const rentalPdfSignatures = [
+    {
+      roleLabel: "Lessee / Customer Lease Signature",
+      signerName: rental.contract_signatures?.customer_name ?? null,
+      signedAt: rental.contract_signatures?.customer_signed_at ?? null,
+      dataUrl: rental.contract_signatures?.customer_signature_data_url ?? null,
+    },
+    {
+      roleLabel: "Guarantor Lease Signature",
+      signerName: rental.contract_signatures?.guarantor_name ?? null,
+      signedAt: rental.contract_signatures?.guarantor_signed_at ?? null,
+      dataUrl: rental.contract_signatures?.guarantor_signature_data_url ?? null,
+    },
+    ...(handoverInspection?.signature_data_url
+      ? [
+          {
+            roleLabel: "Handover Customer Acknowledgement",
+            signerName:
+              handoverInspection.customer_acknowledged_by ?? rentalCustomerName,
+            signedAt: handoverInspection.created_at,
+            dataUrl: handoverInspection.signature_data_url,
+          },
+        ]
+      : []),
+    ...(returnInspection?.signature_data_url
+      ? [
+          {
+            roleLabel: "Return Customer Acknowledgement",
+            signerName:
+              returnInspection.customer_acknowledged_by ?? rentalCustomerName,
+            signedAt: returnInspection.created_at,
+            dataUrl: returnInspection.signature_data_url,
+          },
+        ]
+      : []),
+  ];
+
   const rentalPdfDoc: LivePdfDocument = {
     kind: "rental",
     id: rental.id,
     status: rental.status,
     companyName: scope.company?.name ?? `Company #${rental.company_id}`,
     branchName: rentalBranchName,
-    currency: scope.company?.currency || "ZMW",
+    currency: scope.company?.currency || "GHC",
     customerName: rentalCustomerName,
     createdAt: rental.created_at,
     startsAt: rentalWindow.starts_at,
@@ -1403,18 +1607,14 @@ export function RentalDetailPage() {
         : []),
     ],
     notes: rental.return_notes || rental.handover_notes,
+    signatures: rentalPdfSignatures,
     serverPdfPath: `api/v1/rentals/${rental.id}/pdf`,
   };
-  const isAssignedDriver = driverOnly && rental.driver_user_id === user!.id;
-  const canHandoverOrReturn = canManage || isAssignedDriver;
-  const canViewDocs = can(user!, "documents.view") || isAssignedDriver;
-  const canUploadDocs = can(user!, "documents.manage") || isAssignedDriver;
-  const canViewReservation = can(user!, "reservations.view");
-  const canViewInvoices = can(user!, "invoices.view");
 
   async function refreshAll() {
     await Promise.all([
       client.invalidateQueries({ queryKey: [...scope.key, "rentals"] }),
+      client.invalidateQueries({ queryKey: [...scope.key, "inspections"] }),
       client.invalidateQueries({ queryKey: [...scope.key, "vehicles"] }),
       client.invalidateQueries({ queryKey: [...scope.key, "reservations"] }),
       client.invalidateQueries({ queryKey: [...scope.key, "invoices"] }),
@@ -1511,12 +1711,93 @@ export function RentalDetailPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() =>
+              setCertificateDoc({
+                template: "lease_agreement",
+                companyName:
+                  scope.company?.name ?? `Company #${rental.company_id}`,
+                branchName: rentalBranchName,
+                currency: scope.company?.currency || "GHC",
+                customerName: rentalCustomerName,
+                vehicleRegistration: rentalVehicle.registration,
+                vehicleLabel: rentalVehicle.makeModel || rentalVehicle.full,
+                driverName: rentalDriver.name,
+                startsAt: rentalWindow.starts_at,
+                endsAt: rentalWindow.ends_at,
+                rental,
+              })
+            }
+            className="gap-1.5"
+          >
+            <Printer className="size-4" aria-hidden="true" />
+            Lease Agreement
+          </Button>
+          {handoverInspection ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setCertificateDoc({
+                  template: "handover_certificate",
+                  companyName:
+                    scope.company?.name ?? `Company #${rental.company_id}`,
+                  branchName: rentalBranchName,
+                  customerName: rentalCustomerName,
+                  vehicleRegistration: rentalVehicle.registration,
+                  vehicleLabel: rentalVehicle.makeModel || rentalVehicle.full,
+                  rental,
+                  inspection: handoverInspection,
+                })
+              }
+              className="gap-1.5"
+            >
+              <ClipboardCheck className="size-4" aria-hidden="true" />
+              Handover Certificate
+            </Button>
+          ) : null}
+          {returnInspection ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setCertificateDoc({
+                  template: "handover_certificate",
+                  companyName:
+                    scope.company?.name ?? `Company #${rental.company_id}`,
+                  branchName: rentalBranchName,
+                  customerName: rentalCustomerName,
+                  vehicleRegistration: rentalVehicle.registration,
+                  vehicleLabel: rentalVehicle.makeModel || rentalVehicle.full,
+                  rental,
+                  inspection: returnInspection,
+                })
+              }
+              className="gap-1.5"
+            >
+              <ClipboardCheck className="size-4" aria-hidden="true" />
+              Return Certificate
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setPdfOpen(true)}
             className="gap-1.5"
           >
             <FileText className="size-4" aria-hidden="true" />
             Export PDF
           </Button>
+          {canManage && rental.status !== "returned" ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSignOpen(true)}
+              className="gap-1.5"
+            >
+              <PenLine className="size-4" aria-hidden="true" />
+              {leaseSigned ? "Update lease signatures" : "Sign Lease Agreement"}
+            </Button>
+          ) : null}
           {canManage && rental.status !== "returned" ? (
             <Button
               type="button"
@@ -1558,7 +1839,13 @@ export function RentalDetailPage() {
                       ? (rental.security_deposit_minor / 100).toFixed(2)
                       : "",
                   );
-                  setAmendDepositStatus(rental.deposit_status ?? "none");
+                  setAmendDepositStatus(
+                    rental.deposit_status === "held" ||
+                      rental.deposit_status === "refunded" ||
+                      rental.deposit_status === "retained"
+                      ? rental.deposit_status
+                      : "none",
+                  );
                   setAmendReason("");
                   setAmendError(null);
                   setAmendOpen(true);
@@ -1646,9 +1933,55 @@ export function RentalDetailPage() {
           </dl>
         </section>
 
-        <section className="dc-shadow-card space-y-4 rounded-2xl border bg-surface p-card">
+        <section
+          aria-label="Dispatch context"
+          className="dc-shadow-card space-y-4 rounded-2xl border bg-surface p-card"
+        >
           <h2 className="text-section-heading">Dispatch context</h2>
           <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="text-label text-muted-foreground">
+                Assigned vehicle / asset
+              </dt>
+              <dd className="mt-1.5">
+                {rentalVehicleHref ? (
+                  <Link
+                    href={rentalVehicleHref}
+                    title={rentalVehicle.full}
+                    className="group flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2 transition-colors hover:border-link/50 hover:bg-muted/40"
+                  >
+                    <span className="min-w-0 space-y-0.5">
+                      <span className="flex items-center gap-1.5">
+                        <CarFront
+                          className="size-3.5 shrink-0 text-link"
+                          aria-hidden="true"
+                        />
+                        <PlateTag className="group-hover:border-link/50 group-hover:text-link">
+                          {rentalVehicle.registration}
+                        </PlateTag>
+                      </span>
+                      {rentalVehicle.makeModel ? (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {rentalVehicle.makeModel}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-link group-hover:underline">
+                      Open asset file →
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="flex flex-col gap-0.5 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                    <PlateTag>{rentalVehicle.registration}</PlateTag>
+                    {rentalVehicle.makeModel ? (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {rentalVehicle.makeModel}
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+              </dd>
+            </div>
             <div>
               <dt className="text-label text-muted-foreground">Assigned driver</dt>
               <dd className="mt-1 font-semibold">
@@ -1685,17 +2018,196 @@ export function RentalDetailPage() {
             </div>
             <div>
               <dt className="text-label text-muted-foreground">
+                Driver HR / Medical / HSE Clearance
+              </dt>
+              <dd className="mt-1 space-y-1">
+                <StatusDotBadge tone={driverBlocked ? "danger" : "success"}>
+                  {driverBlocked ? "Dispatch Blocked" : "HSE Cleared"}
+                </StatusDotBadge>
+                {driverBlocked && rental.driver_compliance_issues?.length ? (
+                  <ul className="list-disc pl-4 text-xs text-danger-foreground">
+                    {rental.driver_compliance_issues.map((issue) => (
+                      <li key={issue}>{issue}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-label text-muted-foreground">
+                Lease Execution (Digital or Signed Upload)
+              </dt>
+              <dd className="mt-1.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusDotBadge tone={leaseExecuted ? "success" : "warning"}>
+                    {leaseSigned
+                      ? "Customer & Guarantor Signed"
+                      : hasUploadedContract
+                        ? "Signed Contract Uploaded"
+                        : "Signature or Upload Required"}
+                  </StatusDotBadge>
+                  {canManage && rental.status !== "returned" ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSignOpen(true)}
+                        className="text-xs font-semibold text-link hover:underline"
+                      >
+                        {leaseSigned ? "Update e-sign" : "Sign digitally"}
+                      </button>
+                      {canUploadDocs ? (
+                        <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-link hover:underline">
+                          <Upload className="size-3" aria-hidden="true" />
+                          <span>
+                            {contractUploading
+                              ? "Uploading…"
+                              : "Upload signed contract"}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            aria-label="Upload signed contract"
+                            className="sr-only"
+                            disabled={contractUploading}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] ?? null;
+                              void handleUploadSignedContract(f);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {contractUploadErr ? (
+                  <p role="alert" className="text-xs text-danger-foreground">
+                    {contractUploadErr}
+                  </p>
+                ) : null}
+                {hasUploadedContract ? (
+                  <p className="text-xs text-success-foreground">
+                    Signed contract on file:{" "}
+                    <span className="font-medium">
+                      {uploadedContractDocs[0]?.original_name ?? "Contract document"}
+                    </span>
+                  </p>
+                ) : null}
+                {leaseSigned && rental.contract_signatures ? (
+                  <div className="grid gap-2">
+                    <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                        Customer lease signature
+                      </p>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={
+                          rental.contract_signatures.customer_signature_data_url
+                        }
+                        alt="Saved customer lease signature"
+                        className="mt-1 h-11 w-full rounded border border-border/50 bg-white object-contain"
+                      />
+                      <p className="mt-1 truncate text-xs font-medium">
+                        {rental.contract_signatures.customer_name}
+                      </p>
+                      <p className="font-mono text-[10px] text-muted-foreground">
+                        {fmtDate(rental.contract_signatures.customer_signed_at)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
+                      <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                        Guarantor lease signature
+                      </p>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={
+                          rental.contract_signatures
+                            .guarantor_signature_data_url
+                        }
+                        alt="Saved guarantor lease signature"
+                        className="mt-1 h-11 w-full rounded border border-border/50 bg-white object-contain"
+                      />
+                      <p className="mt-1 truncate text-xs font-medium">
+                        {rental.contract_signatures.guarantor_name}
+                      </p>
+                      <p className="font-mono text-[10px] text-muted-foreground">
+                        {fmtDate(
+                          rental.contract_signatures.guarantor_signed_at,
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                ) : !hasUploadedContract ? (
+                  <p className="text-xs text-muted-foreground">
+                    Either sign digitally (Customer &amp; Guarantor) OR upload
+                    the signed contract/agreement file before handover.
+                  </p>
+                ) : null}
+                {handoverInspection?.signature_data_url ? (
+                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
+                    <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                      Handover acknowledgement
+                    </p>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={handoverInspection.signature_data_url}
+                      alt="Saved handover customer signature"
+                      className="mt-1 h-11 w-full rounded border border-border/50 bg-white object-contain"
+                    />
+                    <p className="mt-1 truncate text-xs font-medium">
+                      {handoverInspection.customer_acknowledged_by ??
+                        rentalCustomerName}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      {fmtDate(handoverInspection.created_at)}
+                    </p>
+                  </div>
+                ) : null}
+                {returnInspection?.signature_data_url ? (
+                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
+                    <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                      Return acknowledgement
+                    </p>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={returnInspection.signature_data_url}
+                      alt="Saved return customer signature"
+                      className="mt-1 h-11 w-full rounded border border-border/50 bg-white object-contain"
+                    />
+                    <p className="mt-1 truncate text-xs font-medium">
+                      {returnInspection.customer_acknowledged_by ??
+                        rentalCustomerName}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground">
+                      {fmtDate(returnInspection.created_at)}
+                    </p>
+                  </div>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-label text-muted-foreground">
                 Security deposit
               </dt>
               <dd className="mt-1 font-mono text-xs tabular-nums">
                 {rental.security_deposit_minor
-                  ? `${formatMoneyMinor(rental.security_deposit_minor, scope.company?.currency || "ZMW")} (${rental.deposit_status ?? "held"})`
+                  ? `${formatMoneyMinor(rental.security_deposit_minor, scope.company?.currency || "GHC")} (${rental.deposit_status ?? "held"})`
                   : "None held"}
               </dd>
             </div>
           </dl>
         </section>
       </div>
+
+      {rental.status === "returned" ? (
+        <RentalSettlementPanel
+          rental={rental}
+          onChanged={(message) => {
+            setNotice(message);
+            void refreshAll();
+          }}
+        />
+      ) : null}
 
       {canViewDocs ? (
         <EntityDocumentsPanel
@@ -1709,6 +2221,7 @@ export function RentalDetailPage() {
       <HandoverReturnDialog
         rental={transitionMode ? rental : null}
         mode={transitionMode ?? "handover"}
+        hasUploadedContract={hasUploadedContract}
         scheduledAt={
           transitionMode === "handover"
             ? rentalWindow.starts_at
@@ -1745,6 +2258,23 @@ export function RentalDetailPage() {
           );
           void refreshAll();
         }}
+      />
+
+      <ContractSignDialog
+        rental={signOpen ? rental : null}
+        defaultCustomerName={rentalCustomerName}
+        onClose={() => setSignOpen(false)}
+        onSigned={(updated) => {
+          setNotice(
+            `Lease Agreement e-signatures recorded for Rental #${updated.id}.`,
+          );
+          void refreshAll();
+        }}
+      />
+
+      <SopCertificateModal
+        doc={certificateDoc}
+        onClose={() => setCertificateDoc(null)}
       />
 
       <LiveDocumentPdfModal
@@ -1833,7 +2363,7 @@ export function RentalDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label htmlFor="amend-deposit" className="text-xs font-semibold">
-                  Security deposit ({scope.company?.currency || "ZMW"})
+                  Security deposit ({scope.company?.currency || "GHC"})
                 </label>
                 <Input
                   id="amend-deposit"

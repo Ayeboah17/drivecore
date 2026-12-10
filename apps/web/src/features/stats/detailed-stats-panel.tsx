@@ -107,7 +107,7 @@ export function DetailedStatsPanel() {
   const canCustomers = !!user && can(user, "customers.view");
   const canVehicles = !!user && can(user, "vehicles.view");
   const canFinance = !!user && can(user, "invoices.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const suffix = `?branch=${scope.branch}`;
 

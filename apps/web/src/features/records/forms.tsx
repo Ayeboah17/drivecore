@@ -25,11 +25,19 @@ import {
   humanizeFieldMessage,
 } from "@/lib/api/error-format";
 import {
+  assetClassLabels,
+  assetClasses,
   can,
   formatMinorToInput,
+  heavyEquipmentCategories,
+  isHeavyEquipmentCategory,
+  maintenanceResponsibilities,
+  maintenanceResponsibilityLabels,
   mergeVehicleFunctions,
   parseMajorToMinor,
-  vehicleCategories,
+  primaryMeterLabels,
+  primaryMeterTypes,
+  roadVehicleCategories,
   vehicleCategoryLabels,
   vehicleFinancingLabels,
   vehicleFinancingTypes,
@@ -37,7 +45,10 @@ import {
   vehicleFuelTypes,
   vehicleTransmissionLabels,
   vehicleTransmissions,
+  type AssetClass,
   type Customer,
+  type MaintenanceResponsibility,
+  type PrimaryMeterType,
   type Vehicle,
   type Domain,
 } from "@/lib/api/contracts";
@@ -616,8 +627,7 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
   const client = useQueryClient();
   const save = useSave("vehicles", record);
   const [fnDraft, setFnDraft] = useState("");
-  const canEditFinance =
-    !!user && (can(user, "invoices.manage") || can(user, "expenses.manage"));
+  const canEditFinance = !!user && can(user, "invoices.manage");
 
   const initialStatus =
     record &&
@@ -649,7 +659,7 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           daily_rate: formatMinorToInput(record.daily_rate_minor),
           functions: [...record.functions],
           status: initialStatus,
-          acquisition_date: record.acquisition_date ?? "",
+          acquisition_date: record.acquisition_date?.slice(0, 10) ?? "",
           acquisition_cost:
             record.acquisition_cost_minor != null
               ? formatMinorToInput(record.acquisition_cost_minor)
@@ -660,7 +670,7 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
             record.financing_monthly_minor != null
               ? formatMinorToInput(record.financing_monthly_minor)
               : "",
-          financing_end_date: record.financing_end_date ?? "",
+          financing_end_date: record.financing_end_date?.slice(0, 10) ?? "",
           current_book_value:
             record.current_book_value_minor != null
               ? formatMinorToInput(record.current_book_value_minor)
@@ -671,9 +681,31 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               : "",
           insurance_provider: record.insurance_provider ?? "",
           insurance_policy_number: record.insurance_policy_number ?? "",
-          insurance_expires_at: record.insurance_expires_at ?? "",
-          roadworthy_expires_at: record.roadworthy_expires_at ?? "",
-          licence_expires_at: record.licence_expires_at ?? "",
+          insurance_expires_at: record.insurance_expires_at?.slice(0, 10) ?? "",
+          roadworthy_expires_at: record.roadworthy_expires_at?.slice(0, 10) ?? "",
+          licence_expires_at: record.licence_expires_at?.slice(0, 10) ?? "",
+          asset_class:
+            record.asset_class ??
+            (isHeavyEquipmentCategory(record.category)
+              ? "heavy_equipment"
+              : "vehicle"),
+          primary_meter:
+            record.primary_meter ??
+            (record.asset_class === "heavy_equipment" ||
+            isHeavyEquipmentCategory(record.category)
+              ? "hours"
+              : "km"),
+          engine_hours:
+            record.engine_hours != null ? String(record.engine_hours) : "0",
+          motor_serial_number: record.motor_serial_number ?? "",
+          hydraulic_system_spec: record.hydraulic_system_spec ?? "",
+          electrical_system_voltage: record.electrical_system_voltage ?? "",
+          maintenance_responsibility:
+            record.maintenance_responsibility ?? "internal_workshop",
+          dealer_name: record.dealer_name ?? "",
+          dealer_contact: record.dealer_contact ?? "",
+          warranty_starts_at: record.warranty_starts_at?.slice(0, 10) ?? "",
+          warranty_ends_at: record.warranty_ends_at?.slice(0, 10) ?? "",
         }
       : {
           registration: "",
@@ -702,6 +734,17 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           insurance_expires_at: "",
           roadworthy_expires_at: "",
           licence_expires_at: "",
+          asset_class: "vehicle",
+          primary_meter: "km",
+          engine_hours: "0",
+          motor_serial_number: "",
+          hydraulic_system_spec: "",
+          electrical_system_voltage: "",
+          maintenance_responsibility: "internal_workshop",
+          dealer_name: "",
+          dealer_contact: "",
+          warranty_starts_at: "",
+          warranty_ends_at: "",
         },
   });
   const vehicleStatus = useWatch({ control, name: "status" });
@@ -714,7 +757,25 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
   const insuranceExpiresAt = useWatch({ control, name: "insurance_expires_at" }) ?? "";
   const roadworthyExpiresAt = useWatch({ control, name: "roadworthy_expires_at" }) ?? "";
   const licenceExpiresAt = useWatch({ control, name: "licence_expires_at" }) ?? "";
+  const assetClass =
+    (useWatch({ control, name: "asset_class" }) as AssetClass | undefined) ??
+    "vehicle";
+  const primaryMeter =
+    (useWatch({ control, name: "primary_meter" }) as
+      | PrimaryMeterType
+      | undefined) ?? "km";
+  const maintResponsibility =
+    (useWatch({ control, name: "maintenance_responsibility" }) as
+      | MaintenanceResponsibility
+      | undefined) ?? "internal_workshop";
+  const warrantyStartsAt =
+    useWatch({ control, name: "warranty_starts_at" }) ?? "";
+  const warrantyEndsAt = useWatch({ control, name: "warranty_ends_at" }) ?? "";
   const selectedFunctions = useWatch({ control, name: "functions" }) ?? [];
+  const categoryOptions =
+    assetClass === "heavy_equipment"
+      ? heavyEquipmentCategories
+      : roadVehicleCategories;
   const currency = scope.company?.currency;
   const functionsId = useId();
 
@@ -751,6 +812,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
             daily_rate_minor: parseMajorToMinor(values.daily_rate) ?? 0,
             functions: merged.next,
             status: values.status,
+            asset_class: values.asset_class ?? "vehicle",
+            primary_meter: values.primary_meter ?? "km",
+            engine_hours: values.engine_hours?.trim()
+              ? Number(values.engine_hours.trim())
+              : 0,
+            maintenance_responsibility:
+              values.maintenance_responsibility ?? "internal_workshop",
           };
           const optionalVehStrings = [
             "vin",
@@ -758,6 +826,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
             "fuel_type",
             "transmission",
             "current_location",
+            "motor_serial_number",
+            "hydraulic_system_spec",
+            "electrical_system_voltage",
+            "dealer_name",
+            "dealer_contact",
+            "warranty_starts_at",
+            "warranty_ends_at",
             "insurance_provider",
             "insurance_policy_number",
             "insurance_expires_at",
@@ -842,9 +917,69 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
       >
         <div className="sm:col-span-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Vehicle identity &amp; specifications
+            Digital asset identity &amp; specifications
           </h3>
         </div>
+
+        <Field
+          name="asset_class"
+          label="Asset class"
+          error={errors.asset_class?.message}
+        >
+          <DriveCoreSelect
+            id="asset_class"
+            value={assetClass}
+            onValueChange={(v) => {
+              const nextClass = v as AssetClass;
+              setValue("asset_class", nextClass, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              if (nextClass === "heavy_equipment") {
+                setValue("primary_meter", "hours", { shouldDirty: true });
+                if (
+                  vehicleCategory &&
+                  !isHeavyEquipmentCategory(vehicleCategory)
+                ) {
+                  setValue("category", "", { shouldDirty: true });
+                }
+              } else {
+                setValue("primary_meter", "km", { shouldDirty: true });
+                if (
+                  vehicleCategory &&
+                  isHeavyEquipmentCategory(vehicleCategory)
+                ) {
+                  setValue("category", "", { shouldDirty: true });
+                }
+              }
+            }}
+            options={assetClasses.map((c) => ({
+              value: c,
+              label: assetClassLabels[c],
+            }))}
+          />
+        </Field>
+
+        <Field
+          name="primary_meter"
+          label="Primary operational meter"
+          error={errors.primary_meter?.message}
+        >
+          <DriveCoreSelect
+            id="primary_meter"
+            value={primaryMeter}
+            onValueChange={(v) =>
+              setValue("primary_meter", v as PrimaryMeterType, {
+                shouldDirty: true,
+              })
+            }
+            options={primaryMeterTypes.map((m) => ({
+              value: m,
+              label: primaryMeterLabels[m],
+            }))}
+          />
+        </Field>
+
         {(["registration", "make", "model", "year"] as const).map((name) => (
           <Field
             key={name}
@@ -881,7 +1016,11 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
 
         <Field
           name="category"
-          label="Vehicle category (optional)"
+          label={
+            assetClass === "heavy_equipment"
+              ? "Equipment category (optional)"
+              : "Vehicle category (optional)"
+          }
           error={errors.category?.message}
         >
           <DriveCoreSelect
@@ -891,11 +1030,12 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               setValue(
                 "category",
                 v as z.infer<typeof liveVehicleFormSchema>["category"],
+                { shouldDirty: true },
               )
             }
             options={[
               { value: "", label: "Not specified" },
-              ...vehicleCategories.map((c) => ({
+              ...categoryOptions.map((c) => ({
                 value: c,
                 label: vehicleCategoryLabels[c],
               })),
@@ -965,6 +1105,64 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           />
         </Field>
 
+        {assetClass === "heavy_equipment" || primaryMeter !== "km" ? (
+          <Field
+            name="engine_hours"
+            label="Operating hours (engine hrs)"
+            error={errors.engine_hours?.message}
+          >
+            <Input
+              id="engine_hours"
+              inputMode="decimal"
+              placeholder="e.g. 1240.5"
+              {...register("engine_hours")}
+              aria-invalid={!!errors.engine_hours}
+              aria-describedby="engine_hours-error"
+            />
+          </Field>
+        ) : null}
+
+        {assetClass === "heavy_equipment" ? (
+          <>
+            <Field
+              name="motor_serial_number"
+              label="Motor / Engine serial # (optional)"
+              error={errors.motor_serial_number?.message}
+            >
+              <Input
+                id="motor_serial_number"
+                maxLength={100}
+                placeholder="e.g. CAT-C7.1-88412"
+                {...register("motor_serial_number")}
+              />
+            </Field>
+            <Field
+              name="hydraulic_system_spec"
+              label="Hydraulic system spec (optional)"
+              error={errors.hydraulic_system_spec?.message}
+            >
+              <Input
+                id="hydraulic_system_spec"
+                maxLength={140}
+                placeholder="e.g. 350 bar axial piston / ISO VG 46"
+                {...register("hydraulic_system_spec")}
+              />
+            </Field>
+            <Field
+              name="electrical_system_voltage"
+              label="Electrical system voltage (optional)"
+              error={errors.electrical_system_voltage?.message}
+            >
+              <Input
+                id="electrical_system_voltage"
+                maxLength={24}
+                placeholder="e.g. 24V Dual Battery"
+                {...register("electrical_system_voltage")}
+              />
+            </Field>
+          </>
+        ) : null}
+
         <Field
           name="daily_rate"
           label={`Daily rate${currency ? ` (${currency})` : ""} (optional)`}
@@ -1020,6 +1218,89 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
 
         <div className="border-t pt-4 sm:col-span-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Hybrid maintenance responsibility &amp; OEM warranty (SOP Phase 1)
+          </h3>
+        </div>
+
+        <Field
+          name="maintenance_responsibility"
+          label="Maintenance responsibility"
+          error={errors.maintenance_responsibility?.message}
+        >
+          <DriveCoreSelect
+            id="maintenance_responsibility"
+            value={maintResponsibility}
+            onValueChange={(v) =>
+              setValue(
+                "maintenance_responsibility",
+                v as MaintenanceResponsibility,
+                { shouldDirty: true },
+              )
+            }
+            options={maintenanceResponsibilities.map((r) => ({
+              value: r,
+              label: maintenanceResponsibilityLabels[r],
+            }))}
+          />
+        </Field>
+
+        {maintResponsibility === "external_dealer" ? (
+          <>
+            <Field
+              name="dealer_name"
+              label="Authorized OEM dealer (e.g. Zonda Triton Motors, SCMG)"
+              error={errors.dealer_name?.message}
+            >
+              <Input
+                id="dealer_name"
+                maxLength={140}
+                placeholder="e.g. Zonda Triton Motors / SCMG"
+                {...register("dealer_name")}
+              />
+            </Field>
+            <Field
+              name="dealer_contact"
+              label="Dealer service contact (optional)"
+              error={errors.dealer_contact?.message}
+            >
+              <Input
+                id="dealer_contact"
+                maxLength={120}
+                placeholder="e.g. +233 30 200 4411 · warranty@zondatriton.gh"
+                {...register("dealer_contact")}
+              />
+            </Field>
+            <div className="space-y-1">
+              <DriveCoreDateField
+                label="Warranty start date (optional)"
+                value={warrantyStartsAt}
+                optional
+                onChange={(v) =>
+                  setValue("warranty_starts_at", v, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <DriveCoreDateField
+                label="Warranty end date (optional)"
+                value={warrantyEndsAt}
+                optional
+                onChange={(v) =>
+                  setValue("warranty_ends_at", v, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              />
+            </div>
+          </>
+        ) : null}
+
+        <div className="border-t pt-4 sm:col-span-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Insurance, roadworthy &amp; licensing
           </h3>
         </div>
@@ -1054,7 +1335,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           <DriveCoreDateField
             label="Insurance expiry (optional)"
             value={insuranceExpiresAt}
-            onChange={(v) => setValue("insurance_expires_at", v)}
+            optional
+            onChange={(v) =>
+              setValue("insurance_expires_at", v, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
           />
         </div>
 
@@ -1062,7 +1349,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           <DriveCoreDateField
             label="Roadworthy expiry (optional)"
             value={roadworthyExpiresAt}
-            onChange={(v) => setValue("roadworthy_expires_at", v)}
+            optional
+            onChange={(v) =>
+              setValue("roadworthy_expires_at", v, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
           />
         </div>
 
@@ -1070,7 +1363,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           <DriveCoreDateField
             label="Licence / registration expiry (optional)"
             value={licenceExpiresAt}
-            onChange={(v) => setValue("licence_expires_at", v)}
+            optional
+            onChange={(v) =>
+              setValue("licence_expires_at", v, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
           />
         </div>
 
@@ -1085,7 +1384,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               <DriveCoreDateField
                 label="Acquisition date (optional)"
                 value={acquisitionDate}
-                onChange={(v) => setValue("acquisition_date", v)}
+                optional
+                onChange={(v) =>
+                  setValue("acquisition_date", v, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
               />
             </div>
             <Field
@@ -1151,7 +1456,13 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               <DriveCoreDateField
                 label="Financing maturity date (optional)"
                 value={financingEndDate}
-                onChange={(v) => setValue("financing_end_date", v)}
+                optional
+                onChange={(v) =>
+                  setValue("financing_end_date", v, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
               />
             </div>
             <Field

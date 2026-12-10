@@ -109,7 +109,7 @@ export function LiveProcurementPage() {
   const canAccess = !!user && canAccessProcurement(user);
   const canManagePos = !!user && can(user, "purchase_orders.manage");
   const canManageSuppliers = !!user && can(user, "suppliers.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: ProcurementTab =
@@ -645,7 +645,7 @@ export function LivePurchaseOrderDetailPage({
   const canViewDocs = !!user && can(user, "documents.view");
   const canUploadDocs = !!user && can(user, "documents.manage");
   const canCreateApInvoice = !!user && canManageAp(user);
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -944,7 +944,7 @@ function CreatePurchaseOrderDialog({
   const session = useSession();
   const scope = useLiveContext();
   const formId = useId();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const companyBranches = useMemo(() => {
     const fromDir = (scope.directory?.branches ?? []).filter(

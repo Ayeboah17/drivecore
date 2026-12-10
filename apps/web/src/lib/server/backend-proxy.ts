@@ -39,18 +39,18 @@ function failure(status: number, message: string) {
 }
 export function allowedPath(method: string, path: string) {
   if (method === "GET")
-    return /^(sanctum\/csrf-cookie|api\/v1\/(health|auth\/me|companies|companies\/[1-9]\d*\/(settings|approval-thresholds)|branches|customers|customers\/[1-9]\d*|customers\/[1-9]\d*\/(summary|statement)|vehicles|vehicles\/[1-9]\d*|vehicles\/[1-9]\d*\/(summary|history)|leads|quotations|quotations\/[1-9]\d*|reservations|reservations\/[1-9]\d*|rentals|rentals\/[1-9]\d*|rate-cards|inspections|invoices|invoices\/ageing|invoices\/[1-9]\d*|credit-notes|payments|refunds|expenses|gl\/accounts|gl\/journal-entries|ap\/(invoices|ageing)|bank-accounts|bank-accounts\/[1-9]\d*\/transactions|fixed-assets|credit\/(accounts|collections)|approvals|compliance\/expiries|work-orders|work-orders\/[1-9]\d*|incidents|maintenance-schedules|vehicle-components|fuel-transactions|parts|stock-movements|suppliers|suppliers\/[1-9]\d*\/statement|purchase-requisitions|purchase-orders|purchase-orders\/[1-9]\d*|dashboard\/summary|messages|notifications|reports\/(financial|fleet|statements\/(pnl|balance-sheet|cash-flow|vat-return))|stats\/(customers|vehicles|branches)|saved-filters|audit-events|(quotations|reservations|rentals|invoices)\/[1-9]\d*\/pdf|documents|documents\/[1-9]\d*|users|roles|invitations|invitations\/preview))$/.test(
+    return /^(sanctum\/csrf-cookie|api\/v1\/(health|auth\/me|companies|companies\/[1-9]\d*\/(settings|approval-thresholds|mail-settings)|branches|customers|customers\/[1-9]\d*|customers\/[1-9]\d*\/(summary|statement)|vehicles|vehicles\/[1-9]\d*|vehicles\/[1-9]\d*\/(summary|history)|leads|quotations|quotations\/[1-9]\d*|reservations|reservations\/[1-9]\d*|rentals|rentals\/[1-9]\d*|rentals\/[1-9]\d*\/settlement|rate-cards|inspections|vehicle-inspections|daily-inspections|yard-preservations|invoices|invoices\/ageing|invoices\/[1-9]\d*|credit-notes|payments|refunds|expenses|gl\/accounts|gl\/journal-entries|ap\/(invoices|ageing|invoices\/ageing)|bank-accounts|bank-accounts\/[1-9]\d*\/transactions|bank-transactions|fixed-assets|credit\/(accounts|collections)|collection-notes|approvals|compliance\/expiries|work-orders|work-orders\/[1-9]\d*|incidents|maintenance-schedules|vehicle-components|fuel-transactions|parts|stock-movements|suppliers|suppliers\/[1-9]\d*\/statement|purchase-requisitions|purchase-orders|purchase-orders\/[1-9]\d*|dashboard\/summary|messages|meetings|meetings\/[1-9]\d*|meetings\/[1-9]\d*\/rtc\/signals|notifications|reports\/(financial|fleet|maintenance-kpis|schedules|statements\/(pnl|balance-sheet|cash-flow|vat-return))|commissions\/(runs|targets)|telematics\/overview|scan\/resolve|stats\/(customers|vehicles|branches)|saved-filters|audit-events|(quotations|reservations|rentals|invoices)\/[1-9]\d*\/pdf|documents|documents\/[1-9]\d*|users|roles|invitations|invitations\/preview))$/.test(
       path,
     );
   if (method === "POST")
-    return /^api\/v1\/(auth\/(login|logout|forgot-password|reset-password|change-password|two-factor\/(setup|confirm|disable|recovery-codes|challenge))|companies|branches|customers|vehicles|leads|leads\/[1-9]\d*\/convert|quotations|quotations\/[1-9]\d*\/(approve-discount|reject-discount|accept|cancel|convert)|reservations|reservations\/[1-9]\d*\/cancel|rentals|rentals\/[1-9]\d*\/(handover|return|extend|amend|assign-driver)|rate-cards|invoices|invoices\/[1-9]\d*\/(issue|void|payments|refunds|credit-notes)|expenses|ap\/invoices|ap\/invoices\/[1-9]\d*\/payments|bank-accounts|bank-accounts\/[1-9]\d*\/(transactions|reconciliations)|bank-transactions\/[1-9]\d*\/(match|unmatch)|fixed-assets|fixed-assets\/depreciate|fixed-assets\/[1-9]\d*\/(request-disposal|dispose)|credit\/collections|approvals|approvals\/[1-9]\d*\/(approve|reject)|work-orders|work-orders\/[1-9]\d*\/(start|consume-parts|complete|cancel)|incidents|incidents\/[1-9]\d*\/create-work-order|maintenance-schedules|vehicle-components|fuel-transactions|parts|parts\/[1-9]\d*\/adjust|suppliers|purchase-requisitions|purchase-requisitions\/[1-9]\d*\/(approve|reject|convert-to-po)|purchase-orders|purchase-orders\/[1-9]\d*\/(submit|approve|receive|cancel)|messages|messages\/[1-9]\d*\/read|notifications\/([1-9]\d*\/read|read-all)|saved-filters|invitations|invitations\/accept|invitations\/[1-9]\d*\/(resend|revoke)|documents|users|users\/[1-9]\d*\/reset-two-factor)$/.test(
+    return /^api\/v1\/(auth\/(login|logout|forgot-password|reset-password|change-password|two-factor\/(setup|confirm|disable|recovery-codes|challenge))|companies|companies\/[1-9]\d*\/mail-settings\/test|branches|customers|customers\/[1-9]\d*\/kyc-clearance|vehicles|leads|leads\/[1-9]\d*\/convert|quotations|quotations\/[1-9]\d*\/(approve-discount|reject-discount|accept|cancel|convert)|reservations|reservations\/[1-9]\d*\/(cancel|confirm-payment)|rentals|rentals\/[1-9]\d*\/(handover|return|extend|amend|assign-driver|sign-contract|settlement\/(submit-approval|finalize))|rate-cards|daily-inspections|yard-preservations|invoices|invoices\/[1-9]\d*\/(issue|void|payments|refunds|credit-notes)|expenses|ap\/invoices|ap\/invoices\/[1-9]\d*\/payments|bank-accounts|bank-accounts\/[1-9]\d*\/(transactions|reconciliations)|bank-transactions\/[1-9]\d*\/(match|unmatch)|fixed-assets|fixed-assets\/depreciate|fixed-assets\/[1-9]\d*\/(request-disposal|dispose)|commissions\/(targets|runs)|commissions\/runs\/[1-9]\d*\/(submit-approval|finalize)|reports\/schedules\/[1-9]\d*\/run|telematics\/(geofences|ingest|alerts\/[1-9]\d*\/(acknowledge|create-incident))|credit\/collections|collection-notes|approvals|approvals\/[1-9]\d*\/(approve|reject)|work-orders|work-orders\/[1-9]\d*\/(start|consume-parts|complete|cancel)|incidents|incidents\/[1-9]\d*\/(create-work-order|rca)|maintenance-schedules|maintenance-schedules\/[1-9]\d*\/generate-work-order|vehicle-components|fuel-transactions|parts|parts\/[1-9]\d*\/adjust|suppliers|purchase-requisitions|purchase-requisitions\/[1-9]\d*\/(approve|reject|convert-to-po)|purchase-orders|purchase-orders\/[1-9]\d*\/(submit|approve|receive|cancel)|messages|messages\/[1-9]\d*\/read|meetings|meetings\/[1-9]\d*\/(rsvp|start|end|cancel|rtc\/(join|signals|leave))|notifications\/([1-9]\d*\/read|read-all)|saved-filters|invitations|invitations\/accept|invitations\/[1-9]\d*\/(resend|revoke)|documents|users|users\/[1-9]\d*\/reset-two-factor|roles\/[a-z0-9-]{2,48}\/reset)$/.test(
       path,
     );
   if (method === "DELETE")
-    return /^api\/v1\/saved-filters\/[1-9]\d*$/.test(path);
+    return /^api\/v1\/(saved-filters|users)\/[1-9]\d*$/.test(path);
   return (
     method === "PATCH" &&
-    /^api\/v1\/(auth\/profile|(customers|vehicles|leads|incidents|users|invoices|parts|suppliers|purchase-orders|rate-cards|maintenance-schedules|vehicle-components)\/[1-9]\d*|credit\/(accounts|collections)\/[1-9]\d*|companies\/[1-9]\d*\/(settings|approval-thresholds))$/.test(
+    /^api\/v1\/(auth\/profile|(customers|vehicles|leads|incidents|meetings|users|invoices|parts|suppliers|purchase-orders|rate-cards|maintenance-schedules|vehicle-components|collection-notes)\/[1-9]\d*|vehicles\/[1-9]\d*\/compliance|rentals\/[1-9]\d*\/settlement|commissions\/targets\/[1-9]\d*|reports\/schedules\/[1-9]\d*|telematics\/geofences\/[1-9]\d*|customers\/[1-9]\d*\/credit|credit\/(accounts|collections)\/[1-9]\d*|companies\/[1-9]\d*\/(settings|approval-thresholds|mail-settings)|roles\/[a-z0-9-]{2,48})$/.test(
       path,
     )
   );
@@ -69,10 +69,15 @@ export function allowedQuery(
   params: URLSearchParams,
 ): boolean {
   const keys = [...params.keys()];
+  if (method === "DELETE" && /^api\/v1\/users\/[1-9]\d*$/.test(path)) {
+    if (keys.length !== 1 || keys[0] !== "company_id") return false;
+    const companyId = params.get("company_id");
+    return Boolean(companyId && posInt(companyId));
+  }
   if (keys.length === 0) {
     return (
       method !== "GET" ||
-      !/^api\/v1\/(customers|vehicles|leads|quotations|reservations|rentals|rate-cards|inspections|invoices|invoices\/ageing|credit-notes|payments|refunds|expenses|gl\/accounts|gl\/journal-entries|ap\/(invoices|ageing)|bank-accounts|fixed-assets|credit\/(accounts|collections)|approvals|compliance\/expiries|work-orders|incidents|maintenance-schedules|vehicle-components|fuel-transactions|parts|stock-movements|suppliers|purchase-requisitions|purchase-orders|dashboard\/summary|messages|notifications|reports\/(financial|fleet|statements\/(pnl|balance-sheet|cash-flow|vat-return))|stats\/(customers|vehicles|branches)|saved-filters|invitations|invitations\/preview|audit-events|documents|users|roles)$/.test(
+      !/^api\/v1\/(customers|vehicles|leads|quotations|reservations|rentals|rate-cards|inspections|vehicle-inspections|daily-inspections|yard-preservations|invoices|invoices\/ageing|credit-notes|payments|refunds|expenses|gl\/accounts|gl\/journal-entries|ap\/(invoices|ageing|invoices\/ageing)|bank-accounts|bank-transactions|fixed-assets|credit\/(accounts|collections)|collection-notes|approvals|compliance\/expiries|work-orders|incidents|maintenance-schedules|vehicle-components|fuel-transactions|parts|stock-movements|suppliers|purchase-requisitions|purchase-orders|dashboard\/summary|messages|meetings|meetings\/[1-9]\d*\/rtc\/signals|notifications|reports\/(financial|fleet|maintenance-kpis|schedules|statements\/(pnl|balance-sheet|cash-flow|vat-return))|commissions\/(runs|targets)|telematics\/overview|scan\/resolve|stats\/(customers|vehicles|branches)|saved-filters|invitations|invitations\/preview|audit-events|documents|users|roles)$/.test(
         path,
       )
     );
@@ -169,6 +174,8 @@ export function allowedQuery(
           "company_id",
           "branch_id",
           "status",
+          "asset_class",
+          "maintenance_responsibility",
           "include_stats",
           "from",
           "to",
@@ -187,6 +194,8 @@ export function allowedQuery(
     )
       return false;
     const status = params.get("status");
+    const assetClass = params.get("asset_class");
+    const maintResp = params.get("maintenance_responsibility");
     const inc = params.get("include_stats");
     const from = params.get("from");
     const to = params.get("to");
@@ -195,6 +204,16 @@ export function allowedQuery(
     const fns = params.get("functions");
     const idleMin = params.get("idle_days_min");
     const unpriced = params.get("unpriced_only");
+    if (
+      assetClass !== null &&
+      !["vehicle", "heavy_equipment"].includes(assetClass)
+    )
+      return false;
+    if (
+      maintResp !== null &&
+      !["internal_workshop", "external_dealer"].includes(maintResp)
+    )
+      return false;
     if (
       status !== null &&
       ![
@@ -616,6 +635,48 @@ export function allowedQuery(
       return false;
     return true;
   }
+  if (path === "api/v1/meetings") {
+    if (
+      !checkCommon(
+        ["company_id", "branch_id", "status", "scope", "page"],
+        true,
+      )
+    )
+      return false;
+    const status = params.get("status");
+    const scopeParam = params.get("scope");
+    if (
+      status !== null &&
+      !["scheduled", "live", "ended", "cancelled"].includes(status)
+    )
+      return false;
+    if (scopeParam !== null && !["upcoming", "past", "all"].includes(scopeParam))
+      return false;
+    return true;
+  }
+  if (/^api\/v1\/meetings\/[1-9]\d*\/rtc\/signals$/.test(path)) {
+    for (const key of uniqueKeys) {
+      if (
+        ![
+          "peer_id",
+          "after_id",
+          "audio_enabled",
+          "video_enabled",
+          "screen_sharing",
+        ].includes(key)
+      )
+        return false;
+    }
+    const peerId = params.get("peer_id");
+    if (!peerId || !/^[a-zA-Z0-9_-]{4,64}$/.test(peerId)) return false;
+    const afterId = params.get("after_id");
+    if (afterId !== null && !nonNegIntStr(afterId)) return false;
+    for (const flag of ["audio_enabled", "video_enabled", "screen_sharing"]) {
+      const val = params.get(flag);
+      if (val !== null && val !== "0" && val !== "1") return false;
+    }
+    return true;
+  }
   if (path === "api/v1/notifications") {
     if (!checkCommon(["company_id", "branch_id", "unread_only", "page"], true))
       return false;
@@ -661,7 +722,9 @@ export function allowedQuery(
     const customerId = params.get("customer_id");
     if (
       status !== null &&
-      !["confirmed", "cancelled", "completed"].includes(status)
+      !["pending_payment", "confirmed", "cancelled", "completed"].includes(
+        status,
+      )
     )
       return false;
     if (vehicleId !== null && !posInt(vehicleId)) return false;
@@ -765,15 +828,24 @@ export function allowedQuery(
     if (
       role !== null &&
       ![
+        "board-member",
         "ceo",
+        "coo",
         "general-manager",
+        "commercial-manager",
         "business-accounts-manager",
+        "legal-compliance",
+        "internal-auditor",
         "operations-manager",
         "maintenance-manager",
+        "maintenance-planner",
         "finance-manager",
         "credit-control-manager",
         "hr-admin-manager",
+        "hse-officer",
+        "storekeeper",
         "mechanic-technician",
+        "external-dealer-engineer",
         "system-administrator",
         "driver",
         "company-admin",
@@ -977,7 +1049,10 @@ export function allowedQuery(
       return false;
     const b = params.get("bucket");
     const cat = params.get("category");
-    if (b !== null && !["expired", "d7", "d14", "d30", "valid"].includes(b))
+    if (
+      b !== null &&
+      !["expired", "d7", "d14", "d15", "d30", "valid"].includes(b)
+    )
       return false;
     if (
       cat !== null &&
@@ -1040,8 +1115,93 @@ export function allowedQuery(
       return false;
     return true;
   }
-  if (path === "api/v1/ap/ageing") {
+  if (path === "api/v1/ap/ageing" || path === "api/v1/ap/invoices/ageing") {
     return checkCommon(["company_id", "branch_id"], true);
+  }
+  if (path === "api/v1/collection-notes") {
+    if (
+      !checkCommon(
+        ["company_id", "branch_id", "customer_id", "status", "note_type", "q", "page"],
+        true,
+      )
+    )
+      return false;
+    const cid = params.get("customer_id");
+    const st = params.get("status");
+    const nt = params.get("note_type");
+    if (cid !== null && !posInt(cid)) return false;
+    if (st !== null && !["open", "kept", "broken", "resolved"].includes(st))
+      return false;
+    if (
+      nt !== null &&
+      !["reminder", "promise_to_pay", "dispute", "escalation", "general"].includes(nt)
+    )
+      return false;
+    return true;
+  }
+  if (path === "api/v1/vehicle-inspections") {
+    if (!checkCommon(["company_id", "branch_id", "rental_id", "vehicle_id", "page"], true))
+      return false;
+    const rid = params.get("rental_id");
+    const vid = params.get("vehicle_id");
+    if (rid !== null && !posInt(rid)) return false;
+    if (vid !== null && !posInt(vid)) return false;
+    return true;
+  }
+  if (path === "api/v1/daily-inspections") {
+    if (
+      !checkCommon(
+        ["company_id", "branch_id", "vehicle_id", "shift_type", "page"],
+        true,
+      )
+    )
+      return false;
+    const vid = params.get("vehicle_id");
+    const shift = params.get("shift_type");
+    if (vid !== null && !posInt(vid)) return false;
+    if (shift !== null && !["pre_start", "post_shift"].includes(shift))
+      return false;
+    return true;
+  }
+  if (path === "api/v1/yard-preservations") {
+    if (!checkCommon(["company_id", "branch_id", "vehicle_id", "page"], true))
+      return false;
+    const vid = params.get("vehicle_id");
+    if (vid !== null && !posInt(vid)) return false;
+    return true;
+  }
+  if (
+    path === "api/v1/commissions/runs" ||
+    path === "api/v1/commissions/targets" ||
+    path === "api/v1/reports/schedules"
+  ) {
+    return checkCommon(["company_id"], true);
+  }
+  if (
+    path === "api/v1/reports/maintenance-kpis" ||
+    path === "api/v1/telematics/overview"
+  ) {
+    return checkCommon(["company_id", "branch_id"], true);
+  }
+  if (path === "api/v1/scan/resolve") {
+    if (!checkCommon(["company_id", "code"], true)) return false;
+    const code = params.get("code");
+    return code !== null && code.trim().length > 0 && code.length <= 120;
+  }
+  if (path === "api/v1/bank-transactions") {
+    if (
+      !checkCommon(
+        ["company_id", "branch_id", "bank_account_id", "match_status", "q", "page"],
+        true,
+      )
+    )
+      return false;
+    const aid = params.get("bank_account_id");
+    const ms = params.get("match_status");
+    if (aid !== null && !posInt(aid)) return false;
+    if (ms !== null && !["unmatched", "matched", "adjusted"].includes(ms))
+      return false;
+    return true;
   }
   if (path === "api/v1/credit-notes") {
     if (
@@ -1345,7 +1505,14 @@ export async function proxy(
   } else if (mutation && !/^application\/json(?:;|$)/i.test(contentType)) {
     return failure(415, "JSON is required.");
   }
-  const maxRequestBytes = isDocumentUpload ? 11 * 1024 * 1024 : 65536;
+  const isMediaJsonPayload =
+    request.method === "POST" &&
+    /^api\/v1\/rentals\/[1-9]\d*\/(sign-contract|handover|return)$/.test(path);
+  const maxRequestBytes = isDocumentUpload
+    ? 11 * 1024 * 1024
+    : isMediaJsonPayload
+      ? 2 * 1024 * 1024
+      : 65536;
   if (Number(request.headers.get("content-length") ?? 0) > maxRequestBytes)
     return failure(413, "Request too large.");
   const controller = new AbortController();

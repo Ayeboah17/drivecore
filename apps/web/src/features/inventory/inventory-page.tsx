@@ -9,12 +9,14 @@ import {
   BatteryCharging,
   Package,
   Plus,
+  QrCode,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { TyresBatteriesPanel } from "@/features/operations-srs/tyres-batteries-panel";
+import { TagLabelModal } from "@/features/qr/tag-label-modal";
 import {
   adjustPartStock,
   createPart,
@@ -27,7 +29,10 @@ import {
   can,
   canAccessInventory,
   formatMoneyMinor,
+  formatPartTagCode,
   parseMajorToMinor,
+  partConditionLabels,
+  type PartCondition,
   type PartRecord,
 } from "@/lib/api/contracts";
 import { nextSortState, parseSortParams, sortRows } from "@/lib/table-sort";
@@ -88,7 +93,7 @@ export function LiveInventoryPage() {
 
   const canAccess = !!user && canAccessInventory(user);
   const canManage = !!user && can(user, "parts.manage");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: InventoryTab =
@@ -111,6 +116,7 @@ export function LiveInventoryPage() {
     null | { mode: "create" } | { mode: "edit"; part: PartRecord }
   >(null);
   const [adjustPart, setAdjustPart] = useState<PartRecord | null>(null);
+  const [tagPart, setTagPart] = useState<PartRecord | null>(null);
   const [notice, setNotice] = useState("");
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
@@ -421,10 +427,20 @@ export function LiveInventoryPage() {
                   return (
                     <DataTableRow key={part.id}>
                       <DataTableCell numeric className="font-semibold">
-                        {part.sku}
+                        <span>{part.sku}</span>
+                        {part.oem_part_number ? (
+                          <span className="block font-mono text-[10px] font-normal text-muted-foreground">
+                            OEM: {part.oem_part_number}
+                          </span>
+                        ) : null}
                       </DataTableCell>
                       <DataTableCell className="font-medium">
-                        {part.name}
+                        <span>{part.name}</span>
+                        <span className="mt-0.5 block">
+                          <span className="inline-block rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-semibold text-success-foreground">
+                            {partConditionLabels[part.part_condition ?? "brand_new_oem"]}
+                          </span>
+                        </span>
                       </DataTableCell>
                       <DataTableCell align="right" numeric>
                         {formatMoneyMinor(part.unit_cost_minor, currency)}
@@ -438,32 +454,40 @@ export function LiveInventoryPage() {
                         {part.min_stock}
                       </DataTableCell>
                       <DataTableCell align="right">
-                        {canManage ? (
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setAdjustPart(part)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
-                            >
-                              <SlidersHorizontal
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                              Adjust stock
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPartDialogMode({ mode: "edit", part })
-                              }
-                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-                            >
-                              Edit
-                            </button>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setTagPart(part)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
+                          >
+                            <QrCode className="size-3.5" aria-hidden="true" />
+                            QR Tag
+                          </button>
+                          {canManage ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setAdjustPart(part)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
+                              >
+                                <SlidersHorizontal
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                                Adjust stock
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPartDialogMode({ mode: "edit", part })
+                                }
+                                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                              >
+                                Edit
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
                       </DataTableCell>
                     </DataTableRow>
                   );
@@ -595,6 +619,25 @@ export function LiveInventoryPage() {
           void refreshInventory();
         }}
       />
+
+      <TagLabelModal
+        companyName={scope.company?.name ?? `Company #${scope.companyId}`}
+        item={
+          tagPart
+            ? {
+                tagCode: formatPartTagCode(
+                  scope.companyId,
+                  tagPart.id,
+                  tagPart.sku,
+                ),
+                title: `${tagPart.sku} — ${tagPart.name}`,
+                subtitle: `${partConditionLabels[tagPart.part_condition ?? "brand_new_oem"]}${tagPart.oem_part_number ? ` · OEM ${tagPart.oem_part_number}` : ""}`,
+                kindLabel: "OEM PART TAG",
+              }
+            : null
+        }
+        onClose={() => setTagPart(null)}
+      />
     </ViewFadeIn>
   );
 }
@@ -644,6 +687,12 @@ function PartFormDialog({
   );
   const [sku, setSku] = useState(editing?.sku ?? "");
   const [name, setName] = useState(editing?.name ?? "");
+  const [oemPartNumber, setOemPartNumber] = useState(
+    editing?.oem_part_number ?? "",
+  );
+  const [partCondition, setPartCondition] = useState<PartCondition>(
+    editing?.part_condition ?? "brand_new_oem",
+  );
   const [unitCost, setUnitCost] = useState(
     editing ? (editing.unit_cost_minor / 100).toFixed(2) : "",
   );
@@ -683,6 +732,8 @@ function PartFormDialog({
             {
               sku: sku.trim().toUpperCase(),
               name: name.trim(),
+              oem_part_number: oemPartNumber.trim() || null,
+              part_condition: partCondition,
               unit_cost_minor: costMinor,
               min_stock: Number(minStock.trim()),
             },
@@ -694,6 +745,8 @@ function PartFormDialog({
               branch_id: Number(branchId),
               sku: sku.trim().toUpperCase(),
               name: name.trim(),
+              oem_part_number: oemPartNumber.trim() || null,
+              part_condition: partCondition,
               unit_cost_minor: costMinor,
               min_stock: Number(minStock.trim()),
             },
@@ -701,12 +754,19 @@ function PartFormDialog({
           );
       setSku("");
       setName("");
+      setOemPartNumber("");
+      setPartCondition("brand_new_oem");
       setUnitCost("");
       setMinStock("5");
       onClose();
       onSaved(saved);
     } catch (failure) {
-      setError(failure);
+      if (failure instanceof ApiError && failure.status === 422) {
+        const msg = Object.values(failure.fields).flat()[0];
+        setError(new Error(msg || errorText(failure)));
+      } else {
+        setError(failure);
+      }
     } finally {
       setBusy(false);
     }
@@ -793,6 +853,40 @@ function PartFormDialog({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-oem`} className="text-sm font-medium">
+                OEM Part # (optional)
+              </label>
+              <Input
+                id={`${formId}-oem`}
+                placeholder="e.g. CAT-1R-0777"
+                value={oemPartNumber}
+                onChange={(e) => setOemPartNumber(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-cond`} className="text-sm font-medium">
+                Condition (SOP §4B)
+              </label>
+              <DriveCoreSelect
+                id={`${formId}-cond`}
+                value={partCondition}
+                onValueChange={(v) => setPartCondition(v as PartCondition)}
+                options={[
+                  { value: "brand_new_oem", label: "Brand-New OEM" },
+                  {
+                    value: "approved_equivalent",
+                    label: "Approved Equivalent",
+                  },
+                ]}
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            SOP §4B Zero Used/Refurbished Policy: only Brand-New OEM or
+            Engineering-Approved Equivalent parts are permitted in stock.
+          </p>
           <div className="space-y-1.5">
             <label htmlFor={`${formId}-cost`} className="text-sm font-medium">
               Unit cost ({currency})

@@ -5,12 +5,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CalendarPlus,
+  Camera,
   CarFront,
+  CheckCircle2,
   Clock,
   Copy,
   Eye,
   EyeOff,
+  PenLine,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
   UserCheck,
   UserPlus,
   X,
@@ -28,6 +34,8 @@ import {
   canManageUsers,
   parseMajorToMinor,
   type Customer,
+  type InspectionPhoto,
+  type InspectionPhotoSlot,
   type Rental,
   type Reservation,
   type Vehicle,
@@ -57,6 +65,7 @@ import {
   createRental,
   createReservation,
   extendRental,
+  signRentalContract,
   transitionRental,
 } from "./service";
 import { evaluateTransitionTiming, generateDriverPassword } from "./timing";
@@ -1323,7 +1332,7 @@ function StartRentalForm({
         />
         <div className="space-y-1.5">
           <label htmlFor={`${formId}-deposit`} className="text-sm font-medium">
-            Security deposit ({scope.company?.currency || "ZMW"}, optional)
+            Security deposit ({scope.company?.currency || "GHC"}, optional)
           </label>
           <Input
             id={`${formId}-deposit`}
@@ -1360,12 +1369,14 @@ export function HandoverReturnDialog({
   rental,
   mode,
   scheduledAt,
+  hasUploadedContract = false,
   onClose,
   onCompleted,
 }: {
   rental: Rental | null;
   mode: "handover" | "return";
   scheduledAt?: string | null;
+  hasUploadedContract?: boolean;
   onClose: () => void;
   onCompleted: (updated: Rental) => void;
 }) {
@@ -1389,16 +1400,18 @@ export function HandoverReturnDialog({
     >
       <DialogContent
         showCloseButton={!busy}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-card sm:max-w-md"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-card sm:max-w-2xl"
       >
         <DialogHeader>
           <DialogTitle>
-            {mode === "handover" ? "Complete handover" : "Record vehicle return"}
+            {mode === "handover"
+              ? "Pre-dispatch 11-point handover inspection"
+              : "Return 11-point technical inspection"}
           </DialogTitle>
           <DialogDescription>
             {mode === "handover"
-              ? "Record outbound kilometre odometer and condition notes. The vehicle status will switch to rented."
-              : "Record inbound kilometre odometer, vehicle return condition, and inspection notes."}
+              ? "Complete the 11-point SOP technical checklist and capture 6 timestamped photo angles. Customer digital signature is optional when using a signed wet-ink sheet."
+              : "Record return meter/fuel readings, 11-point inspection, and 6 photo angles to trigger Phase 7 variance settlement. Digital signature is optional."}
           </DialogDescription>
         </DialogHeader>
         {rental ? (
@@ -1407,6 +1420,7 @@ export function HandoverReturnDialog({
             rental={rental}
             mode={mode}
             scheduledAt={effectiveScheduledAt}
+            hasUploadedContract={hasUploadedContract}
             onBusyChange={setBusy}
             onCancel={onClose}
             onCompleted={(updated) => {
@@ -1420,10 +1434,106 @@ export function HandoverReturnDialog({
   );
 }
 
+const PHOTO_SLOT_DEFS: ReadonlyArray<{
+  slot: InspectionPhotoSlot;
+  label: string;
+}> = [
+  { slot: "front", label: "Front" },
+  { slot: "rear", label: "Rear" },
+  { slot: "left_side", label: "Left side" },
+  { slot: "right_side", label: "Right side" },
+  { slot: "interior_cab", label: "Interior / Cab" },
+  { slot: "engine_bay", label: "Engine bay" },
+];
+
+const CRITICAL_TECH_ITEMS = [
+  ["engine_oil_coolant_ok", "Engine oil & coolant levels"],
+  ["hydraulics_hoses_ok", "Hydraulic fluid & hose integrity"],
+  ["electrical_24v_ok", "Battery & 24V electrical system"],
+  ["brakes_ok", "Service & parking brakes"],
+  ["tyres_tracks_ok", "Tyres / tracks"],
+  ["safety_gear_ok", "Fire extinguisher & first-aid kit"],
+] as const;
+
+const OPERATIONAL_TECH_ITEMS = [
+  ["gps_tracker_ok", "GPS tracker functional"],
+  ["driver_licence_verified", "Driver licence verified"],
+  ["driver_medical_hse_verified", "Medical clearance & HSE training"],
+  ["exterior_ok", "Exterior body & glass"],
+  ["interior_ok", "Interior cab & controls"],
+] as const;
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressInspectionImage(file: File): Promise<string> {
+  const raw = await readFileAsDataUrl(file);
+  // Keep small files (including synthetic test PNGs) untouched so canvas decoding never fails
+  if (file.size <= 60_000 || typeof window === "undefined") {
+    return raw;
+  }
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = raw;
+    });
+    const maxDim = 640;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return raw;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.72);
+  } catch {
+    return raw;
+  }
+}
+
+function captureGeolocation(): Promise<{
+  latitude: number | null;
+  longitude: number | null;
+}> {
+  return new Promise((resolve) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      resolve({ latitude: null, longitude: null });
+      return;
+    }
+    const timer = window.setTimeout(
+      () => resolve({ latitude: null, longitude: null }),
+      1200,
+    );
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        window.clearTimeout(timer);
+        resolve({
+          latitude: Number(pos.coords.latitude.toFixed(5)),
+          longitude: Number(pos.coords.longitude.toFixed(5)),
+        });
+      },
+      () => {
+        window.clearTimeout(timer);
+        resolve({ latitude: null, longitude: null });
+      },
+      { enableHighAccuracy: false, timeout: 1000, maximumAge: 60_000 },
+    );
+  });
+}
+
 function HandoverReturnForm({
   rental,
   mode,
   scheduledAt,
+  hasUploadedContract = false,
   onBusyChange,
   onCancel,
   onCompleted,
@@ -1431,6 +1541,7 @@ function HandoverReturnForm({
   rental: Rental;
   mode: "handover" | "return";
   scheduledAt?: string | null;
+  hasUploadedContract?: boolean;
   onBusyChange: (busy: boolean) => void;
   onCancel: () => void;
   onCompleted: (updated: Rental) => void;
@@ -1441,11 +1552,23 @@ function HandoverReturnForm({
   const [odometer, setOdometer] = useState(
     String(rental.handover_odometer ?? 0),
   );
+  const [engineHours, setEngineHours] = useState(
+    String(rental.handover_engine_hours ?? 0),
+  );
   const [vehicleStatus, setVehicleStatus] = useState<
     "available" | "maintenance" | "damaged"
   >("available");
   const [fuelPct, setFuelPct] = useState("100");
   const [checks, setChecks] = useState({
+    engine_oil_coolant_ok: true,
+    hydraulics_hoses_ok: true,
+    electrical_24v_ok: true,
+    brakes_ok: true,
+    tyres_tracks_ok: true,
+    safety_gear_ok: true,
+    gps_tracker_ok: true,
+    driver_licence_verified: true,
+    driver_medical_hse_verified: true,
     exterior_ok: true,
     interior_ok: true,
     tyres_ok: true,
@@ -1454,8 +1577,15 @@ function HandoverReturnForm({
     accessories_ok: true,
     documents_ok: true,
   });
-  const [signatoryName, setSignatoryName] = useState("");
-  const [customerAck, setCustomerAck] = useState(false);
+  const [photosBySlot, setPhotosBySlot] = useState<
+    Partial<Record<InspectionPhotoSlot, InspectionPhoto>>
+  >({});
+  const [uploadingSlot, setUploadingSlot] =
+    useState<InspectionPhotoSlot | null>(null);
+  const [signatoryName, setSignatoryName] = useState(
+    rental.contract_signatures?.customer_name ?? "",
+  );
+  const [customerAck, setCustomerAck] = useState(true);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [extraCharge, setExtraCharge] = useState("");
@@ -1482,16 +1612,17 @@ function HandoverReturnForm({
     mode === "return" && handoverInsp
       ? (
           [
+            ["engine_oil_coolant_ok", "Engine oil & coolant"],
+            ["hydraulics_hoses_ok", "Hydraulics & hoses"],
+            ["electrical_24v_ok", "24V electrical"],
+            ["brakes_ok", "Brakes"],
+            ["tyres_tracks_ok", "Tyres / tracks"],
+            ["safety_gear_ok", "Safety gear"],
             ["exterior_ok", "Exterior"],
             ["interior_ok", "Interior"],
-            ["tyres_ok", "Tyres"],
-            ["spare_tyre_ok", "Spare tyre"],
-            ["tools_ok", "Tools"],
-            ["accessories_ok", "Accessories"],
-            ["documents_ok", "Documents"],
           ] as const
         )
-          .filter(([k]) => handoverInsp[k] && !checks[k])
+          .filter(([k]) => (handoverInsp[k] ?? true) && !checks[k])
           .map(([, label]) => label)
       : [];
   const [timing, setTiming] = useState(() =>
@@ -1509,11 +1640,55 @@ function HandoverReturnForm({
     };
   }, []);
 
+  const photoCount = PHOTO_SLOT_DEFS.filter((s) => !!photosBySlot[s.slot]).length;
+  const criticalFailedCount = CRITICAL_TECH_ITEMS.filter(
+    ([k]) => !checks[k],
+  ).length;
+  const contractSigned = Boolean(
+    rental.contract_signatures?.customer_signature_data_url &&
+      rental.contract_signatures?.guarantor_signature_data_url,
+  );
+  const leaseReady = contractSigned || hasUploadedContract;
+  const driverBlocked =
+    rental.driver_compliance_status === "expired" ||
+    rental.driver_compliance_status === "missing";
+
+  async function handlePhotoUpload(slot: InspectionPhotoSlot, file: File | null) {
+    if (!file) return;
+    setUploadingSlot(slot);
+    try {
+      const [dataUrl, geo] = await Promise.all([
+        compressInspectionImage(file),
+        captureGeolocation(),
+      ]);
+      setPhotosBySlot((prev) => ({
+        ...prev,
+        [slot]: {
+          slot,
+          data_url: dataUrl,
+          captured_at: new Date().toISOString(),
+          latitude: geo.latitude,
+          longitude: geo.longitude,
+          file_name: file.name,
+        },
+      }));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setUploadingSlot(null);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (lock.current) return;
     if (!/^\d+$/.test(odometer.trim())) {
       setError(new Error("Enter a nonnegative whole kilometre reading."));
+      return;
+    }
+    const parsedHours = engineHours.trim() === "" ? 0 : Number(engineHours.trim());
+    if (Number.isNaN(parsedHours) || parsedHours < 0) {
+      setError(new Error("Enter a nonnegative operating-hours reading."));
       return;
     }
     if (!notes.trim()) {
@@ -1551,6 +1726,10 @@ function HandoverReturnForm({
         extraMinor = parsed;
       }
     }
+    const photos: InspectionPhoto[] = PHOTO_SLOT_DEFS.map(
+      (s) => photosBySlot[s.slot],
+    ).filter((p): p is InspectionPhoto => Boolean(p));
+
     lock.current = true;
     setBusy(true);
     onBusyChange(true);
@@ -1562,6 +1741,7 @@ function HandoverReturnForm({
         mode,
         {
           odometer: Number(odometer.trim()),
+          engine_hours: parsedHours,
           notes: notes.trim(),
           ...(mode === "return" ? { vehicle_status: vehicleStatus } : {}),
           ...(extraMinor && extraMinor > 0
@@ -1573,10 +1753,12 @@ function HandoverReturnForm({
           inspection: {
             fuel_level_pct: Number(fuelPct),
             ...checks,
+            tyres_ok: checks.tyres_tracks_ok,
             damage_notes: notes.trim(),
             customer_acknowledged_by: signatoryName.trim() || null,
             customer_acknowledged: customerAck || !!signatureDataUrl,
             signature_data_url: signatureDataUrl || null,
+            photos,
           },
         },
         controller.current.signal,
@@ -1604,6 +1786,43 @@ function HandoverReturnForm({
       }}
     >
       <fieldset disabled={busy} className="space-y-4">
+        {mode === "handover" ? (
+          <div className="grid gap-2 rounded-xl border border-border/80 bg-muted/25 p-3 text-xs sm:grid-cols-2">
+            <div className="flex items-start gap-2">
+              {leaseReady ? (
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-foreground" aria-hidden="true" />
+              ) : (
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-danger-foreground" aria-hidden="true" />
+              )}
+              <div>
+                <p className="font-semibold">Lease Agreement Execution</p>
+                <p className={leaseReady ? "text-success-foreground" : "text-danger-foreground"}>
+                  {contractSigned
+                    ? `Digitally Signed (${rental.contract_signatures?.customer_name} & ${rental.contract_signatures?.guarantor_name})`
+                    : hasUploadedContract
+                      ? "Signed Contract Document Uploaded"
+                      : "Sign digitally OR upload the signed contract document before dispatch"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              {driverBlocked ? (
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-danger-foreground" aria-hidden="true" />
+              ) : (
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-foreground" aria-hidden="true" />
+              )}
+              <div>
+                <p className="font-semibold">Driver HR / Medical / HSE Clearance</p>
+                <p className={driverBlocked ? "text-danger-foreground" : "text-success-foreground"}>
+                  {driverBlocked
+                    ? (rental.driver_compliance_issues ?? ["Driver compliance expired"]).join(" ")
+                    : "Cleared for dispatch"}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {timing.outsideWindow ? (
           <div
             role="status"
@@ -1640,24 +1859,39 @@ function HandoverReturnForm({
           </div>
         ) : null}
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${formId}-odo`} className="text-sm font-medium">
-            {mode === "handover"
-              ? "Handover odometer (km)"
-              : "Return odometer (km)"}
-          </label>
-          <Input
-            id={`${formId}-odo`}
-            inputMode="numeric"
-            value={odometer}
-            onChange={(e) => setOdometer(e.target.value)}
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor={`${formId}-odo`} className="text-sm font-medium">
+              {mode === "handover"
+                ? "Handover odometer (km)"
+                : "Return odometer (km)"}
+            </label>
+            <Input
+              id={`${formId}-odo`}
+              inputMode="numeric"
+              value={odometer}
+              onChange={(e) => setOdometer(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={`${formId}-hours`} className="text-sm font-medium">
+              {mode === "handover"
+                ? "Operating hours (SMU)"
+                : "Return operating hours (SMU)"}
+            </label>
+            <Input
+              id={`${formId}-hours`}
+              inputMode="decimal"
+              value={engineHours}
+              onChange={(e) => setEngineHours(e.target.value)}
+            />
+          </div>
         </div>
 
         {mode === "return" ? (
           <div className="space-y-1.5">
             <label htmlFor={`${formId}-cond`} className="text-sm font-medium">
-              Returned vehicle condition
+              Returned asset condition
             </label>
             <DriveCoreSelect
               id={`${formId}-cond`}
@@ -1666,9 +1900,9 @@ function HandoverReturnForm({
                 setVehicleStatus(v as "available" | "maintenance" | "damaged")
               }
               options={[
-                { value: "available", label: "Available" },
-                { value: "maintenance", label: "Maintenance" },
-                { value: "damaged", label: "Damaged" },
+                { value: "available", label: "Available (cleared for fleet)" },
+                { value: "maintenance", label: "Maintenance (workshop required)" },
+                { value: "damaged", label: "Damaged (hold for assessment)" },
               ]}
             />
           </div>
@@ -1676,10 +1910,17 @@ function HandoverReturnForm({
 
         <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Digital inspection checklist
-            </p>
-            <div className="w-36">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                11-Point SOP Technical Inspection
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {criticalFailedCount > 0 && mode === "handover"
+                  ? `${criticalFailedCount} critical safety item(s) failed — dispatch blocked`
+                  : "All 6 critical safety items must pass before dispatch"}
+              </p>
+            </div>
+            <div className="w-40">
               <DriveCoreSelect
                 ariaLabel="Fuel level"
                 value={fuelPct}
@@ -1695,33 +1936,69 @@ function HandoverReturnForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(
-              [
-                ["exterior_ok", "Exterior"],
-                ["interior_ok", "Interior"],
-                ["tyres_ok", "Tyres"],
-                ["spare_tyre_ok", "Spare tyre"],
-                ["tools_ok", "Tools"],
-                ["accessories_ok", "Accessories"],
-                ["documents_ok", "Documents"],
-              ] as const
-            ).map(([k, label]) => (
-              <label
-                key={k}
-                className="flex cursor-pointer items-center gap-1.5 text-xs"
-              >
-                <input
-                  type="checkbox"
-                  checked={checks[k]}
-                  onChange={(e) =>
-                    setChecks((prev) => ({ ...prev, [k]: e.target.checked }))
-                  }
-                  className="size-3.5 rounded border"
-                />
-                <span>{label}</span>
-              </label>
-            ))}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-danger-foreground">
+              Critical safety checks (hard-block dispatch if failed)
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {CRITICAL_TECH_ITEMS.map(([k, label]) => (
+                <label
+                  key={k}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface px-2.5 py-1.5 text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={checks[k]}
+                      onChange={(e) =>
+                        setChecks((prev) => ({
+                          ...prev,
+                          [k]: e.target.checked,
+                          ...(k === "tyres_tracks_ok"
+                            ? { tyres_ok: e.target.checked }
+                            : {}),
+                        }))
+                      }
+                      className="size-3.5 rounded border"
+                    />
+                    <span>{label}</span>
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      checks[k]
+                        ? "bg-success/15 text-success-foreground"
+                        : "bg-danger/15 text-danger-foreground"
+                    }`}
+                  >
+                    {checks[k] ? "PASS" : "FAIL"}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Operational &amp; verification checks
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {OPERATIONAL_TECH_ITEMS.map(([k, label]) => (
+                <label
+                  key={k}
+                  className="flex cursor-pointer items-center gap-2 text-xs"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checks[k]}
+                    onChange={(e) =>
+                      setChecks((prev) => ({ ...prev, [k]: e.target.checked }))
+                    }
+                    className="size-3.5 rounded border"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           {mode === "return" && (fuelShortagePct > 0 || newlyFailedItems.length > 0) ? (
@@ -1736,14 +2013,90 @@ function HandoverReturnForm({
                 ) : null}
                 {newlyFailedItems.length > 0 ? (
                   <li>
-                    New condition issues: {newlyFailedItems.join(", ")}
+                    New technical/condition issues: {newlyFailedItems.join(", ")}
                   </li>
                 ) : null}
               </ul>
             </div>
           ) : null}
 
-          <div className="grid gap-2 border-t pt-2.5 sm:grid-cols-2">
+          <div className="space-y-2 border-t pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Camera className="size-3.5" aria-hidden="true" />
+                Timestamped &amp; Geotagged Photo Evidence ({photoCount}/6)
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                6 mandatory SOP angles
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {PHOTO_SLOT_DEFS.map(({ slot, label }) => {
+                const captured = photosBySlot[slot];
+                return (
+                  <div
+                    key={slot}
+                    className="flex flex-col justify-between gap-1.5 rounded-lg border border-border/70 bg-surface p-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-medium">{label}</span>
+                      {captured ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${label} photo`}
+                          onClick={() =>
+                            setPhotosBySlot((prev) => {
+                              const next = { ...prev };
+                              delete next[slot];
+                              return next;
+                            })
+                          }
+                          className="text-muted-foreground hover:text-danger-foreground"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                    {captured ? (
+                      <div className="space-y-1">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={captured.data_url ?? ""}
+                          alt={`${label} inspection photo`}
+                          className="h-14 w-full rounded object-cover"
+                        />
+                        <p className="truncate font-mono text-[10px] text-muted-foreground">
+                          {new Date(captured.captured_at).toLocaleTimeString()}
+                          {captured.latitude !== null && captured.longitude !== null
+                            ? ` · ${captured.latitude}, ${captured.longitude}`
+                            : " · UTC stamped"}
+                        </p>
+                      </div>
+                    ) : (
+                      <label className="flex cursor-pointer flex-col items-center justify-center rounded border border-dashed border-border py-2.5 text-[11px] text-muted-foreground hover:border-link hover:text-link">
+                        <span>
+                          {uploadingSlot === slot ? "Capturing…" : "Upload photo"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label={`Upload ${label} photo`}
+                          className="sr-only"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0] ?? null;
+                            void handlePhotoUpload(slot, f);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-2 border-t pt-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label
                 htmlFor={`${formId}-signatory`}
@@ -1754,7 +2107,7 @@ function HandoverReturnForm({
               <Input
                 id={`${formId}-signatory`}
                 maxLength={120}
-                placeholder="Full name"
+                placeholder="Full name of customer representative"
                 value={signatoryName}
                 onChange={(e) => setSignatoryName(e.target.value)}
               />
@@ -1767,12 +2120,16 @@ function HandoverReturnForm({
                   onChange={(e) => setCustomerAck(e.target.checked)}
                   className="size-3.5 rounded border"
                 />
-                <span>Customer acknowledges condition &amp; fuel reading</span>
+                <span>Customer confirms condition, fuel &amp; meter reading</span>
               </label>
             </div>
             <div className="sm:col-span-2">
               <DigitalSignaturePad
-                label="Customer / driver digital signature (optional)"
+                label={
+                  mode === "handover"
+                    ? "Customer handover digital signature (optional — skip if using wet-ink sheet)"
+                    : "Customer return digital signature (optional — skip if using wet-ink sheet)"
+                }
                 value={signatureDataUrl}
                 onChange={setSignatureDataUrl}
                 disabled={busy}
@@ -1791,7 +2148,7 @@ function HandoverReturnForm({
             maxLength={10000}
             placeholder={
               mode === "handover"
-                ? "Fuel level, tires, body inspection, keys handed over…"
+                ? "Fuel level, hydraulics, tyres/tracks, keys & HSE kit handed over…"
                 : "Return fuel level, damage inspection, accessories checked…"
             }
             value={notes}
@@ -1802,7 +2159,7 @@ function HandoverReturnForm({
         {mode === "return" ? (
           <div className="space-y-3 rounded-xl border border-border/80 bg-muted/25 p-3.5">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Additional return charge (optional)
+              Initial damage / extra charge estimate (optional — editable in Phase 7 settlement)
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
@@ -1810,7 +2167,7 @@ function HandoverReturnForm({
                   htmlFor={`${formId}-extra-charge`}
                   className="text-xs font-medium"
                 >
-                  Extra charge amount
+                  Damage / extra charge amount
                 </label>
                 <Input
                   id={`${formId}-extra-charge`}
@@ -1830,7 +2187,7 @@ function HandoverReturnForm({
                 <Input
                   id={`${formId}-extra-desc`}
                   maxLength={255}
-                  placeholder="e.g. Fuel refill, cleaning"
+                  placeholder="e.g. Rear bumper scuff / missing warning triangle"
                   value={extraChargeDesc}
                   onChange={(e) => setExtraChargeDesc(e.target.value)}
                 />
@@ -1845,8 +2202,8 @@ function HandoverReturnForm({
         conflictMessage={
           mode === "handover"
             ? timing.outsideWindow
-              ? "The server rejected this off-schedule handover. Verify the vehicle is available — or if your backend has not deployed PR #9 yet, early/late handovers still require the backend timing update."
-              : "Rental cannot be handed over right now. Verify the vehicle is available and the reservation is confirmed."
+              ? "The server rejected this off-schedule handover. Verify the asset is available, compliance is valid, and upfront payment is cleared."
+              : "Rental cannot be handed over right now. Verify the asset is available, compliance is valid, and reservation is confirmed."
             : "Only active rentals can be returned."
         }
         onClearError={setError}
@@ -1867,6 +2224,213 @@ function HandoverReturnForm({
             : mode === "handover"
               ? "Confirm handover"
               : "Confirm return"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function ContractSignDialog({
+  rental,
+  defaultCustomerName,
+  onClose,
+  onSigned,
+}: {
+  rental: Rental | null;
+  defaultCustomerName?: string;
+  onClose: () => void;
+  onSigned: (updated: Rental) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Dialog
+      open={!!rental}
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={!busy}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-card sm:max-w-2xl"
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <PenLine className="size-4 text-link" aria-hidden="true" />
+            Sign Lease Agreement — Rental #{rental?.id}
+          </DialogTitle>
+          <DialogDescription>
+            SOP Phase 4 requires both the Customer and Guarantor digital
+            signatures on the Equipment Lease Agreement before asset handover.
+          </DialogDescription>
+        </DialogHeader>
+        {rental ? (
+          <ContractSignForm
+            key={rental.id}
+            rental={rental}
+            defaultCustomerName={defaultCustomerName}
+            onBusyChange={setBusy}
+            onCancel={onClose}
+            onSigned={(updated) => {
+              onClose();
+              onSigned(updated);
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ContractSignForm({
+  rental,
+  defaultCustomerName,
+  onBusyChange,
+  onCancel,
+  onSigned,
+}: {
+  rental: Rental;
+  defaultCustomerName?: string;
+  onBusyChange: (busy: boolean) => void;
+  onCancel: () => void;
+  onSigned: (updated: Rental) => void;
+}) {
+  const session = useSession();
+  const formId = useId();
+  const [customerName, setCustomerName] = useState(
+    rental.contract_signatures?.customer_name ?? defaultCustomerName ?? "",
+  );
+  const [customerSig, setCustomerSig] = useState(
+    rental.contract_signatures?.customer_signature_data_url ?? "",
+  );
+  const [guarantorName, setGuarantorName] = useState(
+    rental.contract_signatures?.guarantor_name ?? "",
+  );
+  const [guarantorSig, setGuarantorSig] = useState(
+    rental.contract_signatures?.guarantor_signature_data_url ?? "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const lock = useRef(false);
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      controller.current?.abort();
+    };
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    onBusyChange(true);
+    setError(null);
+    controller.current = new AbortController();
+    try {
+      const updated = await signRentalContract(
+        rental.id,
+        {
+          customer_name: customerName.trim(),
+          customer_signature_data_url: customerSig,
+          guarantor_name: guarantorName.trim(),
+          guarantor_signature_data_url: guarantorSig,
+        },
+        controller.current.signal,
+      );
+      onSigned(updated);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) {
+        session.expire();
+      }
+      setError(failure);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      onBusyChange(false);
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      aria-busy={busy}
+      className="space-y-4"
+      onSubmit={(e) => {
+        void handleSubmit(e);
+      }}
+    >
+      <fieldset disabled={busy} className="space-y-4">
+        <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            1. Lessee / Customer Signature
+          </p>
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`${formId}-cust-name`}
+              className="text-xs font-medium"
+            >
+              Customer signatory full name
+            </label>
+            <Input
+              id={`${formId}-cust-name`}
+              maxLength={120}
+              placeholder="e.g. Daniel Obeng (Authorized Signatory)"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+            />
+          </div>
+          <DigitalSignaturePad
+            label="Customer lease digital signature"
+            value={customerSig}
+            onChange={setCustomerSig}
+            disabled={busy}
+          />
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            2. Personal / Corporate Guarantor Signature
+          </p>
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`${formId}-guar-name`}
+              className="text-xs font-medium"
+            >
+              Guarantor full name
+            </label>
+            <Input
+              id={`${formId}-guar-name`}
+              maxLength={120}
+              placeholder="e.g. Kwame Boateng (Executive Guarantor)"
+              value={guarantorName}
+              onChange={(e) => setGuarantorName(e.target.value)}
+            />
+          </div>
+          <DigitalSignaturePad
+            label="Guarantor lease digital signature"
+            value={guarantorSig}
+            onChange={setGuarantorSig}
+            disabled={busy}
+          />
+        </div>
+      </fieldset>
+
+      <FormErrorBanner error={error} onClearError={setError} />
+
+      <div className="flex justify-end gap-2 pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy} className="gap-1.5">
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          {busy ? "Recording signatures…" : "Save lease signatures"}
         </Button>
       </div>
     </form>

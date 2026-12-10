@@ -8,6 +8,10 @@ import {
   formatMinorCurrency,
   formatMoneyMinor,
   formatVehicleFunction,
+  getVehicleWarrantyState,
+  isHeavyEquipmentCategory,
+  kycStatusLabels,
+  resolveVehicleReadiness,
   type Customer,
   type CustomerStatsSummaryMeta,
   type Domain,
@@ -123,7 +127,7 @@ export function RecordDirectory({
   const searchParams = useSearchParams();
   const isCustomers = domain === "customers";
   const canFinance = !!user && can(user, "invoices.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const filterParamKey = isCustomers ? "type" : "status";
 
   const rawQ = (searchParams.get("q") ?? "").slice(0, 100);
@@ -821,7 +825,7 @@ export function RecordDirectory({
                     activeDir={dir}
                     onSort={handleSort}
                   >
-                    Odometer
+                    Meter
                   </DataTableHeaderCell>
                   <DataTableHeaderCell>Functions</DataTableHeaderCell>
                   <DataTableHeaderCell
@@ -893,6 +897,16 @@ export function RecordDirectory({
                         >
                           {customer.name}
                         </Link>
+                        {customer.is_on_credit_hold ? (
+                          <span className="mt-0.5 inline-block rounded bg-danger/10 px-1.5 py-0.5 text-[10px] font-semibold text-danger-foreground">
+                            Credit Hold
+                          </span>
+                        ) : customer.kyc_status &&
+                          customer.kyc_status !== "cleared" ? (
+                          <span className="mt-0.5 inline-block rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                            {kycStatusLabels[customer.kyc_status]}
+                          </span>
+                        ) : null}
                       </DataTableCell>
                       <DataTableCell>
                         <StatusDotBadge
@@ -986,6 +1000,7 @@ export function RecordDirectory({
                     },
                   ).map((vehicle) => {
                     const statusMeta = VEHICLE_STATUS_META[vehicle.status];
+                    const readiness = resolveVehicleReadiness(vehicle);
                     return (
                       <DataTableRow key={vehicle.id}>
                         <DataTableCell>
@@ -998,15 +1013,45 @@ export function RecordDirectory({
                             </PlateTag>
                           </Link>
                         </DataTableCell>
-                        <DataTableCell className="max-w-[14rem]">
-                          <span className="font-medium">
-                            {vehicle.make} {vehicle.model}
-                          </span>
-                          {vehicle.year ? (
-                            <span className="ml-1.5 font-mono text-xs text-muted-foreground tabular-nums">
-                              ({vehicle.year})
-                            </span>
-                          ) : null}
+                        <DataTableCell className="max-w-[16rem]">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <div>
+                              <span className="font-medium">
+                                {vehicle.make} {vehicle.model}
+                              </span>
+                              {vehicle.year ? (
+                                <span className="ml-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                                  ({vehicle.year})
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {vehicle.asset_class === "heavy_equipment" ||
+                              isHeavyEquipmentCategory(vehicle.category) ? (
+                                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                  Heavy Equipment
+                                </span>
+                              ) : null}
+                              {(() => {
+                                const wState = getVehicleWarrantyState(vehicle);
+                                if (wState === "active_dealer_warranty") {
+                                  return (
+                                    <span className="rounded bg-link/10 px-1.5 py-0.5 text-[10px] font-semibold text-link">
+                                      Dealer Warranty
+                                    </span>
+                                  );
+                                }
+                                if (wState === "expired_dealer_warranty") {
+                                  return (
+                                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                                      Warranty Expired
+                                    </span>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </div>
+                          </div>
                         </DataTableCell>
                         <DataTableCell
                           align="right"
@@ -1023,8 +1068,23 @@ export function RecordDirectory({
                           numeric
                           className="text-muted-foreground"
                         >
-                          {vehicle.odometer.toLocaleString()}{" "}
-                          {vehicle.odometer_unit ?? "km"}
+                          {vehicle.primary_meter === "hours" ? (
+                            <span>
+                              {Number(vehicle.engine_hours ?? 0).toLocaleString()}{" "}
+                              hrs
+                            </span>
+                          ) : vehicle.primary_meter === "both" ? (
+                            <span>
+                              {vehicle.odometer.toLocaleString()} km ·{" "}
+                              {Number(vehicle.engine_hours ?? 0).toLocaleString()}{" "}
+                              hrs
+                            </span>
+                          ) : (
+                            <span>
+                              {vehicle.odometer.toLocaleString()}{" "}
+                              {vehicle.odometer_unit ?? "km"}
+                            </span>
+                          )}
                         </DataTableCell>
                         <DataTableCell>
                           {vehicle.functions.length === 0 ? (
@@ -1050,9 +1110,28 @@ export function RecordDirectory({
                           )}
                         </DataTableCell>
                         <DataTableCell>
-                          <StatusDotBadge tone={statusMeta.tone}>
-                            {statusMeta.label}
-                          </StatusDotBadge>
+                          <div className="flex flex-col items-start gap-1">
+                            {readiness === "expired_compliance" ? (
+                              <StatusDotBadge tone="danger">
+                                Compliance Expired
+                              </StatusDotBadge>
+                            ) : readiness === "reserved" &&
+                              vehicle.status === "available" ? (
+                              <StatusDotBadge tone="info">
+                                Reserved (24h)
+                              </StatusDotBadge>
+                            ) : (
+                              <StatusDotBadge tone={statusMeta.tone}>
+                                {statusMeta.label}
+                              </StatusDotBadge>
+                            )}
+                            {vehicle.next_reservation_starts_at ? (
+                              <span className="font-mono text-[10px] text-muted-foreground">
+                                Booked{" "}
+                                {vehicle.next_reservation_starts_at.slice(0, 10)}
+                              </span>
+                            ) : null}
+                          </div>
                         </DataTableCell>
                         {hasStats ? (
                           <>

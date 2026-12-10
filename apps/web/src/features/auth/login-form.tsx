@@ -23,6 +23,7 @@ export function LoginForm() {
   const search = useSearchParams();
   const [error, setError] = useState<unknown>(null);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [challengeEmail, setChallengeEmail] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [verifying2fa, setVerifying2fa] = useState(false);
@@ -121,6 +122,20 @@ export function LoginForm() {
                   : "Enter the 6-digit code from your authenticator app."}
               </p>
             </div>
+            {(process.env.NEXT_PUBLIC_DEMO_MODE === "true" ||
+              challengeEmail.toLowerCase().endsWith(".demo")) &&
+            !useRecovery ? (
+              <div
+                role="note"
+                className="rounded-xl border border-link/35 bg-link/10 px-3 py-2 text-xs text-foreground"
+              >
+                <strong>Demo Environment MFA Hint:</strong> Enter{" "}
+                <code className="rounded bg-background px-1.5 py-0.5 font-mono font-bold">
+                  123456
+                </code>{" "}
+                to verify privileged demo sign-in.
+              </div>
+            ) : null}
             <div className="space-y-2">
               <label htmlFor="two-factor-code">
                 {useRecovery ? "Recovery code" : "Verification code"}
@@ -179,6 +194,7 @@ export function LoginForm() {
                 const res = await session.login(values.email, values.password);
                 resetField("password");
                 if (res.status === "two_factor_required") {
+                  setChallengeEmail(values.email);
                   setChallengeToken(res.challengeToken);
                   setTwoFactorCode("");
                   setUseRecovery(false);
@@ -278,13 +294,6 @@ export function LoginForm() {
             </Button>
           </form>
         )}
-        <Link
-          href="/demo/erp"
-          prefetch={false}
-          className="block text-sm font-medium text-link hover:text-link-hover hover:underline"
-        >
-          Explore the full ERP demo
-        </Link>
           </section>
         </ViewFadeIn>
       </main>

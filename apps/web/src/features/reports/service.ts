@@ -1,16 +1,20 @@
 import { z } from "zod";
-import { read } from "@/lib/api/client";
+import { ApiError, read, request } from "@/lib/api/client";
 import {
   auditEventSchema,
   dashboardSummarySchema,
   financialReportSchema,
   fleetReportRowSchema,
+  maintenanceKpiScorecardSchema,
   normalizePage,
   pageSchema,
+  scheduledReportSchema,
   type AuditEventRecord,
   type DashboardSummary,
   type FinancialReport,
   type FleetReportRow,
+  type MaintenanceKpiScorecard,
+  type ScheduledReport,
 } from "@/lib/api/contracts";
 
 export async function getDashboardSummary(
@@ -55,6 +59,13 @@ export async function getFinancialReport(
   return res.data;
 }
 
+const fleetReportEnvelopeSchema = z.object({
+  data: z.union([
+    z.array(fleetReportRowSchema),
+    z.object({ rows: z.array(fleetReportRowSchema) }).transform((r) => r.rows),
+  ]),
+});
+
 export async function getFleetReport(
   params: {
     companyId: string;
@@ -70,7 +81,7 @@ export async function getFleetReport(
   if (params.to) query.set("to", params.to);
   const res = await read(
     `api/v1/reports/fleet?${query.toString()}`,
-    z.object({ data: z.array(fleetReportRowSchema) }),
+    fleetReportEnvelopeSchema,
     signal,
   );
   return res.data;
@@ -103,4 +114,63 @@ export async function listAuditEvents(
     signal,
   );
   return normalizePage(page);
+}
+
+export async function getMaintenanceKpiScorecard(
+  params: { companyId: string; branchId?: string },
+  signal?: AbortSignal,
+): Promise<MaintenanceKpiScorecard> {
+  const query = new URLSearchParams({ company_id: params.companyId });
+  if (params.branchId) query.set("branch_id", params.branchId);
+  const res = await read(
+    `api/v1/reports/maintenance-kpis?${query.toString()}`,
+    z.object({ data: maintenanceKpiScorecardSchema }),
+    signal,
+  );
+  return res.data;
+}
+
+export async function listScheduledReports(
+  companyId: string,
+  signal?: AbortSignal,
+): Promise<ScheduledReport[]> {
+  const res = await read(
+    `api/v1/reports/schedules?company_id=${encodeURIComponent(companyId)}`,
+    z.object({ data: z.array(scheduledReportSchema) }),
+    signal,
+  );
+  return res.data;
+}
+
+export async function updateScheduledReport(
+  scheduleId: number,
+  body: { recipients?: string[]; is_active?: boolean },
+  signal?: AbortSignal,
+): Promise<ScheduledReport> {
+  const payload = await request(`api/v1/reports/schedules/${scheduleId}`, {
+    method: "PATCH",
+    body,
+    signal,
+  });
+  const parsed = z.object({ data: scheduledReportSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected report schedule update response.");
+  }
+  return parsed.data.data;
+}
+
+export async function runScheduledReportNow(
+  scheduleId: number,
+  signal?: AbortSignal,
+): Promise<ScheduledReport> {
+  const payload = await request(`api/v1/reports/schedules/${scheduleId}/run`, {
+    method: "POST",
+    body: {},
+    signal,
+  });
+  const parsed = z.object({ data: scheduledReportSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected report dispatch response.");
+  }
+  return parsed.data.data;
 }

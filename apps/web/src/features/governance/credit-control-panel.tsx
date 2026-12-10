@@ -6,6 +6,7 @@ import {
   Ban,
   CheckCircle2,
   Download,
+  FileCheck2,
   FileSpreadsheet,
   MessageSquarePlus,
   ShieldAlert,
@@ -18,13 +19,17 @@ import {
   listCreditAccounts,
   updateCollectionNote,
   updateCreditAccount,
+  updateCustomerKycClearance,
 } from "@/features/governance/service";
 import { errorText } from "@/lib/api/client";
 import {
   formatMoneyMinor,
+  kycStatusLabels,
   parseMajorToMinor,
   type CollectionNoteType,
   type CreditAccount,
+  type KycChecklist,
+  type KycStatus,
 } from "@/lib/api/contracts";
 import { downloadCsv } from "@/lib/csv";
 import {
@@ -67,7 +72,7 @@ export function CustomerStatementDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const [range, setRange] = useState<{ from: string; to: string }>({
     from: "",
     to: "",
@@ -221,7 +226,7 @@ export function CustomerStatementDialog({
 export function CreditControlPanel({ canManage }: { canManage: boolean }) {
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const [holdOnly, setHoldOnly] = useState(false);
@@ -237,6 +242,20 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
   const [promisedAmount, setPromisedAmount] = useState("");
   const [promisedDate, setPromisedDate] = useState("");
   const [noteText, setNoteText] = useState("");
+  const [kycTarget, setKycTarget] = useState<CreditAccount | null>(null);
+  const [kycChecklist, setKycChecklist] = useState<KycChecklist>({
+    national_id_verified: false,
+    driver_licence_verified: false,
+    incorporation_cert_verified: false,
+    tin_verified: false,
+    bank_reference_verified: false,
+    credit_registry_checked: false,
+    guarantor_executed: false,
+  });
+  const [guarantorName, setGuarantorName] = useState("");
+  const [guarantorPhone, setGuarantorPhone] = useState("");
+  const [guarantorIdNum, setGuarantorIdNum] = useState("");
+  const [kycNotes, setKycNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -289,19 +308,30 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
     const nextHold = !holdTarget.is_on_credit_hold;
     setBusy(true);
     try {
-      await updateCreditAccount(holdTarget.customer_id, {
+      const prevLimit = holdTarget.credit_limit_minor ?? 0;
+      const limitRaised = parsedLimit !== null && parsedLimit > prevLimit;
+      const updated = await updateCreditAccount(holdTarget.customer_id, {
         credit_limit_minor: parsedLimit,
         is_on_credit_hold: nextHold,
         credit_hold_reason: nextHold ? holdReason.trim() || "Manual credit hold" : null,
       });
-      setNotice(
-        nextHold
-          ? `${holdTarget.customer_name} placed on credit hold.`
-          : `Credit hold released for ${holdTarget.customer_name}.`,
-      );
+      if (limitRaised && (updated.credit_limit_minor ?? 0) === prevLimit) {
+        setNotice(
+          `${nextHold ? `${holdTarget.customer_name} placed on credit hold. ` : `Credit hold released for ${holdTarget.customer_name}. `}Credit limit increase routed for SOP §5 multi-stage approval (${parsedLimit > 10_000_000 ? "Credit Control → GM → CEO" : "Credit Control → GM"}).`,
+        );
+      } else {
+        setNotice(
+          nextHold
+            ? `${holdTarget.customer_name} placed on credit hold.`
+            : `Credit hold released for ${holdTarget.customer_name}.`,
+        );
+      }
       setHoldTarget(null);
       setHoldReason("");
-      await client.invalidateQueries({ queryKey: [...scope.key, "credit"] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...scope.key, "credit"] }),
+        client.invalidateQueries({ queryKey: [...scope.key, "approvals"] }),
+      ]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -337,6 +367,53 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
       setPromisedAmount("");
       setPromisedDate("");
       await client.invalidateQueries({ queryKey: [...scope.key, "credit"] });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openKycDialog(acc: CreditAccount) {
+    setError(null);
+    setKycTarget(acc);
+    setKycChecklist({
+      national_id_verified: acc.kyc_checklist?.national_id_verified ?? false,
+      driver_licence_verified: acc.kyc_checklist?.driver_licence_verified ?? false,
+      incorporation_cert_verified:
+        acc.kyc_checklist?.incorporation_cert_verified ?? false,
+      tin_verified: acc.kyc_checklist?.tin_verified ?? false,
+      bank_reference_verified: acc.kyc_checklist?.bank_reference_verified ?? false,
+      credit_registry_checked: acc.kyc_checklist?.credit_registry_checked ?? false,
+      guarantor_executed: acc.kyc_checklist?.guarantor_executed ?? false,
+    });
+    setGuarantorName(acc.guarantor_name ?? "");
+    setGuarantorPhone(acc.guarantor_phone ?? "");
+    setGuarantorIdNum(acc.guarantor_id_number ?? "");
+    setKycNotes(acc.kyc_notes ?? "");
+  }
+
+  async function handleSubmitKyc(nextStatus: KycStatus) {
+    if (!kycTarget) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await updateCustomerKycClearance(kycTarget.customer_id, {
+        kyc_status: nextStatus,
+        kyc_checklist: kycChecklist,
+        guarantor_name: guarantorName.trim() || null,
+        guarantor_phone: guarantorPhone.trim() || null,
+        guarantor_id_number: guarantorIdNum.trim() || null,
+        kyc_notes: kycNotes.trim() || null,
+      });
+      setNotice(
+        `KYC clearance for ${kycTarget.customer_name} updated to ${kycStatusLabels[nextStatus]}.`,
+      );
+      setKycTarget(null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...scope.key, "credit"] }),
+        client.invalidateQueries({ queryKey: [...scope.key, "customers"] }),
+      ]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -419,6 +496,7 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
             <DataTableHead>
               <tr>
                 <DataTableHeaderCell>Customer</DataTableHeaderCell>
+                <DataTableHeaderCell>KYC Clearance</DataTableHeaderCell>
                 <DataTableHeaderCell align="right">Credit limit</DataTableHeaderCell>
                 <DataTableHeaderCell align="right">Open AR</DataTableHeaderCell>
                 <DataTableHeaderCell align="right">Terms</DataTableHeaderCell>
@@ -430,7 +508,25 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
               {accounts.map((a) => (
                 <DataTableRow key={a.customer_id}>
                   <DataTableCell className="font-semibold">
-                    {a.customer_name}
+                    <div>{a.customer_name}</div>
+                    {a.guarantor_name ? (
+                      <div className="text-[11px] font-normal text-muted-foreground">
+                        Guarantor: {a.guarantor_name}
+                      </div>
+                    ) : null}
+                  </DataTableCell>
+                  <DataTableCell>
+                    <StatusDotBadge
+                      tone={
+                        a.kyc_status === "cleared"
+                          ? "success"
+                          : a.kyc_status === "rejected"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {kycStatusLabels[a.kyc_status ?? "cleared"]}
+                    </StatusDotBadge>
                   </DataTableCell>
                   <DataTableCell align="right" numeric>
                     {a.credit_limit_minor !== null
@@ -468,6 +564,16 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
                       </Button>
                       {canManage ? (
                         <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2 text-xs"
+                            onClick={() => openKycDialog(a)}
+                          >
+                            <FileCheck2 className="size-3" aria-hidden="true" />
+                            KYC
+                          </Button>
                           <Button
                             type="button"
                             size="sm"
@@ -633,6 +739,9 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
                 onChange={(e) => setLimitText(e.target.value)}
                 disabled={busy}
               />
+              <p className="text-[11px] text-muted-foreground">
+                SOP §5: Corporate limits ≤ GHS 100,000 require Credit Control → GM; limits &gt; GHS 100,000 require CEO final approval.
+              </p>
             </div>
             {!holdTarget?.is_on_credit_hold ? (
               <div className="space-y-1">
@@ -777,6 +886,186 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
           }}
         />
       ) : null}
+
+      {/* Phase 3 KYC & Guarantor Verification Dialog */}
+      <Dialog
+        open={!!kycTarget}
+        onOpenChange={(o) => {
+          if (!o && !busy) setKycTarget(null);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto rounded-2xl p-card">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileCheck2 className="size-4 text-link" aria-hidden="true" />
+              Phase 3 KYC &amp; Risk Clearance — {kycTarget?.customer_name}
+            </DialogTitle>
+            <DialogDescription>
+              Verify mandatory KYC documentation and guarantor execution before
+              unlocking Phase 4 reservations ({kycTarget?.customer_type}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 text-xs">
+            <div className="space-y-2 rounded-xl border bg-background p-3">
+              <p className="font-semibold text-foreground">
+                Mandatory KYC Verification Checklist
+              </p>
+              {(
+                [
+                  [
+                    "national_id_verified",
+                    "National ID (Ghana Card / Passport) verified",
+                    true,
+                  ],
+                  [
+                    "driver_licence_verified",
+                    "Active Driver Licence or Chauffeur-assigned flag verified",
+                    kycTarget?.customer_type === "individual",
+                  ],
+                  [
+                    "incorporation_cert_verified",
+                    "Certificate of Incorporation verified",
+                    kycTarget?.customer_type === "corporate",
+                  ],
+                  [
+                    "tin_verified",
+                    "Tax Identification Number (TIN) verified",
+                    kycTarget?.customer_type === "corporate",
+                  ],
+                  [
+                    "bank_reference_verified",
+                    "Bank reference letter verified",
+                    kycTarget?.customer_type === "corporate",
+                  ],
+                  [
+                    "credit_registry_checked",
+                    "External credit registry background check completed",
+                    kycTarget?.customer_type === "corporate",
+                  ],
+                  [
+                    "guarantor_executed",
+                    "Corporate / personal guarantor deed executed & signed",
+                    true,
+                  ],
+                ] as const
+              ).map(([key, label, required]) => (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center justify-between gap-2 py-0.5"
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={kycChecklist[key]}
+                      onChange={(e) =>
+                        setKycChecklist((prev) => ({
+                          ...prev,
+                          [key]: e.target.checked,
+                        }))
+                      }
+                      disabled={busy}
+                      className="size-3.5 rounded border-input accent-link"
+                    />
+                    <span>{label}</span>
+                  </span>
+                  {required ? (
+                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning-foreground">
+                      Required
+                    </span>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="kyc-guarantor-name" className="font-medium">
+                  Guarantor full name &amp; title
+                </label>
+                <Input
+                  id="kyc-guarantor-name"
+                  placeholder="e.g. Kofi Mensah (Director)"
+                  value={guarantorName}
+                  onChange={(e) => setGuarantorName(e.target.value)}
+                  disabled={busy}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="kyc-guarantor-phone" className="font-medium">
+                  Guarantor phone
+                </label>
+                <Input
+                  id="kyc-guarantor-phone"
+                  placeholder="+233 24 000 0000"
+                  value={guarantorPhone}
+                  onChange={(e) => setGuarantorPhone(e.target.value)}
+                  disabled={busy}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="kyc-guarantor-id" className="font-medium">
+                  Guarantor Ghana Card / ID #
+                </label>
+                <Input
+                  id="kyc-guarantor-id"
+                  placeholder="GHA-000000000-0"
+                  value={guarantorIdNum}
+                  onChange={(e) => setGuarantorIdNum(e.target.value)}
+                  disabled={busy}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="kyc-notes" className="font-medium">
+                Underwriting / Legal vetting notes
+              </label>
+              <Textarea
+                id="kyc-notes"
+                rows={2}
+                value={kycNotes}
+                onChange={(e) => setKycNotes(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+
+            {error ? (
+              <p role="alert" className="text-xs text-danger-foreground">
+                {error}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleSubmitKyc("rejected")}
+              >
+                Reject KYC
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleSubmitKyc("under_review")}
+              >
+                Save under review
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleSubmitKyc("cleared")}
+              >
+                Grant reservation clearance
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

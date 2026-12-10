@@ -195,10 +195,37 @@ These items bridge the newly implemented Demo features (`M4+`) into Laravel cont
 
 ---
 
-### Milestone 17 — Printing & Barcode Scanning *(TBD)*
-- **Status:** Requirements to be defined via `/grill-me` after Milestone 16.
+### Milestone 17 — 360° SOP Priority 1: Audit Corrections, 20 SOP Roles, Multi-Stage Approval Engine, KYC/Booking Gates & MFA Governance (PR #22)
+- **Scope (360° Enterprise SOP §1.4, Phases 1–4, §5, §6.1, Phase 8 & 7 Dec 2026 Audit):**
+  1. **Audit Bug Fixes:** Fix CRM Leads enum/seed crash (`customer_type`, `corporate_outreach`), preserve session cookie across `/sanctum/csrf-cookie` refreshes, fix document category defaults, replace hardcoded `"Finance or Admin approval"` quotation banner, reconcile 6-of-6 Fleet Readiness buckets, and switch Compliance Expiries from `14-day` (`d14`) to SOP **30 / 15 / 7-day** (`d30`, `d15`, `d7`) buckets.
+  2. **Full 20-Role SOP Catalog & Segregation of Duties:** Expand active RBAC roles from 11 to all **20 SOP roles** (adding `board-member`, `coo`, `commercial-manager`, `legal-compliance`, `internal-auditor`, `maintenance-planner`, `hse-officer`, `storekeeper`, `external-dealer-engineer`) with zero legacy roles shown in UI and representative demo accounts seeded.
+  3. **Ordered Multi-Stage Enterprise Approval Engine:** Multi-tier configurable SOP §5 rules with ordered sequential role chains (`Discounts ≤5% Commercial Mgr`, `6–15% GM`, `>15% or Custom Contractual Terms Legal → GM`; `Credit Limits ≤GHS 100k Credit Control → GM`, `>GHS 100k Credit Control → GM → CEO`; `Repairs ≤GHS 10k Maint Mgr`, `>GHS 10k Maint Mgr → GM → COO`; `Procurement ≤GHS 5k Line Mgr → Finance`, `>GHS 5k Finance → GM`, `Int'l OEM Sourcing GM → CEO → Board`; `Deposit Settlement Ops → Maint → Credit Control → GM`; `CapEx & Disposal GM → COO → CEO → Board`) with strict requester/step segregation of duties.
+  4. **Phase 3 KYC Clearance & Phase 4 Payment/Credit Gating:** Allow Phase 2 Quotations on `pending_kyc` customers (auto-notifying Credit Control on quote acceptance), enforce mandatory KYC checklist + guarantor execution before `kyc_status = "cleared"`, hard-block Reservations until cleared, and gate confirmation by terms (`Retail 0-day` = `pending_payment` until upfront invoice + deposit paid; `Corporate Net-Terms` = credit-limit headroom + deposit rule).
+  5. **Physical vs. Schedule Readiness & Hard Compliance Blocks:** Separate physical status from schedule status into 5 SOP §6.1 readiness buckets summing to 100% of fleet (`Available`, `Reserved`, `On Rental`, `Maintenance/Repair`, `Expired Compliance`), display **Fleet Physical Availability % (target ≥ 85%)**, allow non-overlapping future bookings, and hard-block booking/handover on expired statutory compliance or safety holds.
+  6. **Mandatory MFA Governance:** Default `require_2fa_for_privileged = true` across all 9 privileged/governance SOP roles, auto-redirect unenrolled privileged users to `/account?enroll2fa=1`, and enable 2FA on privileged demo accounts with a clearly labelled Demo-only verification code hint.
 
 ---
 
-### Milestone 18 — Car Tracker / GPS Telematics API Integration *(Final — TBD)*
-- **Status:** Moved to the final milestone until GPS tracker vendor and API documentation are finalized. Will integrate real-time vehicle location, telematics snapshots, geofencing, and alerts via a provider-agnostic backend adapter.
+### Milestone 18 — 360° SOP Priority 2: Heavy Equipment Digital Asset File & 4-Tier Enterprise CMMS *(Planned — PR #23)*
+- **Scope (360° Enterprise SOP Phases 1 & 6):**
+  - Expand Vehicle records into comprehensive **Digital Asset Files** supporting heavy machinery (`Excavators`, `Bulldozers`, `Wheel Loaders`, `Graders`, `Compactors`, `Tippers`, `Forklifts`, `Generators`) alongside passenger/commercial vehicles.
+  - Engine operating-hour meters, motor serial numbers, warranty start/end dates, **Hybrid Maintenance Responsibility Register** (`External Dealer-Managed` e.g. Zonda/SCMG with unauthorized internal repair block vs. `Internal Maintenance-Managed`), and **Yard Preservation** logs.
+  - Multi-meter Preventive Maintenance engine (km + operating hours + calendar: Daily operator pre-start/post-shift, Weekly/50-hr, Monthly/250-hr fluid lab/ECU/thermal, Quarterly/1,000–2,000-hr overhaul).
+  - **8-Step Corrective Maintenance & 4-Tier Breakdown SLA Engine** (Tier 1 Critical 30m/8h, Tier 2 Major 1h/12h, Tier 3 Moderate 2h/24h, Tier 4 Minor 4h/48h) with live SLA escalation timers, **LOTO** safety isolation enforcement, **Brand-New OEM parts** enforcement, **5-Why RCA** (mandatory for Tier 1), and **Return-to-Service Certificate**.
+
+---
+
+### Milestone 19 — 360° SOP Priority 3: QR/Barcode Printing & Scanning, Technical Mobile Inspections, E-Signatures & Return Settlement *(Planned — PR #24)*
+- **Scope (360° Enterprise SOP Phases 1, 4, 5 & 7):**
+  - Printable/scannable **QR & Barcode asset/parts tags** (USB/Bluetooth HID scanner + mobile camera scanning) and dedicated print templates (Equipment Lease Agreement, Asset Handover/Return Certificates, Return-to-Service Certificate, Workshop Job Cards).
+  - **11-Point Technical Pre-Dispatch & Return Inspections** (engine/coolant, hydraulics, 24V electrical, tyres/tracks, service/parking brakes, fire extinguisher/first-aid, GPS feed, driver licence + annual medical + HSE certification, timestamped/geotagged 4-quadrant photos) with critical-item dispatch hard-block.
+  - **Verified Customer & Guarantor E-Signatures** on lease contracts and handover/return certificates.
+  - **Automated Phase 7 Return Variance & Deposit Reconciliation Sheet** (excess km/hours, fuel shortage, late fees, linked maintenance repair estimate, routed across `Operations → Maintenance → Credit Control → GM` prior to refund/final invoice).
+
+---
+
+### Milestone 20 — 360° SOP Priority 4: Sales Commissions, Executive CMMS KPIs, Asset Disposal & Live GPS/Telematics *(Final — PR #25)*
+- **Scope (360° Enterprise SOP Phases 6 & 8):**
+  - **Sales Commission & Quarterly Bonus Engine** (Third-party 10% finder / 10% management / 80% company; Company-owned 3% finder / 3% management capped at GHS 50,000 vehicles / GHS 100,000 excavators; +5% bonus at 120% quarterly target; certified schedule for Finance & GM approval).
+  - **Executive Maintenance KPI Scorecard & Lifecycle Governance** (Fleet Physical Availability ≥85%, PMC ≥95%, MTBF ≥150h, MTTR ≤4h, First-Pick Spares ≥95%, 80/20 scheduled/unscheduled mix, Maintenance Cost % of RAV, Hydraulics & Electrical Risk Watchlist, External Dealer Scorecards, Repair-vs-Replacement alerts, Scheduled Executive Report cadence, and Multi-stage Asset Disposal & GL journals).
+  - **Live GPS & Telematics Engine** (provider-agnostic adapter for real-time GPS location, geofencing & unauthorized movement alerts, engine-hour sync, fuel sensor intelligence, ECU fault codes, and safety alerts).

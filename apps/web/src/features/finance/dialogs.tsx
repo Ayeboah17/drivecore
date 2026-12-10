@@ -175,7 +175,7 @@ function CreateInvoiceForm({
   const session = useSession();
   const scope = useLiveContext();
   const formId = useId();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const companyBranches = useMemo(() => {
     const fromDir = (scope.directory?.branches ?? []).filter(
@@ -1112,7 +1112,7 @@ function CreateExpenseForm({
   const session = useSession();
   const scope = useLiveContext();
   const formId = useId();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const companyBranches = useMemo(() => {
     const fromDir = (scope.directory?.branches ?? []).filter(

@@ -38,6 +38,10 @@ export const updateUserSchema = z.object({
       "Select a valid branch or whole-company access.",
     ),
   is_active: z.boolean(),
+  driver_licence_class: z.string().trim().max(80).optional(),
+  driver_licence_expires_at: z.string().optional(),
+  medical_clearance_expires_at: z.string().optional(),
+  hse_certification_expires_at: z.string().optional(),
 });
 
 export type CreateUserValues = z.infer<typeof createUserSchema>;

@@ -14,6 +14,8 @@ import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { DetailedStatsPanel } from "@/features/stats/detailed-stats-panel";
 import { FinancialStatementsPanel } from "@/features/accounting/financial-statements-panel";
+import { MaintenanceKpiPanel } from "@/features/reports/maintenance-kpi-panel";
+import { ScheduledReportsPanel } from "@/features/reports/scheduled-reports-panel";
 import {
   getFinancialReport,
   getFleetReport,
@@ -45,7 +47,14 @@ import { ViewFadeIn } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
 import { DriveCoreDateRangePicker } from "@/components/ui/drivecore-calendar";
 
-type ReportsTab = "financial" | "statements" | "fleet" | "stats" | "audit";
+type ReportsTab =
+  | "financial"
+  | "statements"
+  | "fleet"
+  | "maintenance_kpis"
+  | "scheduled"
+  | "stats"
+  | "audit";
 
 function fmtDate(iso?: string | null) {
   if (!iso) return "—";
@@ -71,13 +80,15 @@ export function LiveReportsPage() {
   const canStatements = !!user && canViewStatements(user);
   const canFleet = !!user && can(user, "vehicles.view");
   const hasAuditAccess = !!user && canViewAudit(user);
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
 
   const rawTab = searchParams.get("tab");
   const activeTab: ReportsTab =
     rawTab === "financial" ||
     (rawTab === "statements" && canStatements) ||
     rawTab === "fleet" ||
+    rawTab === "maintenance_kpis" ||
+    rawTab === "scheduled" ||
     rawTab === "stats" ||
     rawTab === "audit"
       ? (rawTab as ReportsTab)
@@ -163,6 +174,8 @@ export function LiveReportsPage() {
       visible: canStatements,
     },
     { key: "fleet", label: "Fleet & maintenance", visible: canFleet },
+    { key: "maintenance_kpis", label: "Maintenance KPIs", visible: canAccess },
+    { key: "scheduled", label: "Scheduled reports", visible: canAccess },
     { key: "stats", label: "Detailed stats", visible: canAccess },
     { key: "audit", label: "Audit trail", visible: hasAuditAccess },
   ];
@@ -305,7 +318,11 @@ export function LiveReportsPage() {
         </div>
       ) : null}
 
-      {activeTab === "financial" ? (
+      {activeTab === "maintenance_kpis" ? (
+        <MaintenanceKpiPanel />
+      ) : activeTab === "scheduled" ? (
+        <ScheduledReportsPanel />
+      ) : activeTab === "financial" ? (
         !canFinancial ? (
           <StatePanel title="Financial report restricted">
             Your role does not have permission to view financial reports.

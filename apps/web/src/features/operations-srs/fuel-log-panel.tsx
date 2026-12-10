@@ -64,7 +64,7 @@ export function FuelLogPanel({ canManage }: { canManage: boolean }) {
   const client = useQueryClient();
   const units = useUnitPreferences(scope.companyId);
   const canFinance = !!user && can(user, "expenses.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const [range, setRange] = useState<{ from: string; to: string }>({

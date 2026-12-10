@@ -29,7 +29,7 @@ export function Customer360Panel({ customerId }: { customerId: string }) {
   const scope = useLiveContext();
   const [statementOpen, setStatementOpen] = useState(false);
   const canFinance = !!user && can(user, "invoices.view");
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const suffix = `?branch=${scope.branch}`;
 
   const query = useQuery({

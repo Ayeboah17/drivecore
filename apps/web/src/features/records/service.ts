@@ -90,14 +90,17 @@ export async function listRecords(
 
   const schema = domain === "customers" ? customerSchema : vehicleSchema;
   const extendedSchema = pageSchema(schema).extend({
-    meta: pageSchema(schema).shape.meta.extend({
-      summary: (domain === "customers"
-        ? customerStatsSummaryMetaSchema
-        : vehicleStatsSummaryMetaSchema
-      )
-        .nullable()
-        .optional(),
-    }),
+    meta: pageSchema(schema)
+      .shape.meta.unwrap()
+      .extend({
+        summary: (domain === "customers"
+          ? customerStatsSummaryMetaSchema
+          : vehicleStatsSummaryMetaSchema
+        )
+          .nullable()
+          .optional(),
+      })
+      .optional(),
   });
   const payload = await read(
     `api/v1/${domain}?${query.toString()}`,
@@ -110,7 +113,7 @@ export async function listRecords(
   }
   return {
     ...normalized,
-    summary: payload.meta.summary ?? null,
+    summary: payload.meta?.summary ?? null,
   } as {
     items: (Customer | Vehicle)[];
     page: number;

@@ -12,7 +12,11 @@ import { ApiError, errorText, initializeCsrf } from "@/lib/api/client";
 import {
   can,
   formatMoneyMinor,
+  hasVehicleExpiredCompliance,
+  managedRoleLabels,
+  resolveQuotationApprovalChain,
   type Customer,
+  type ManagedRoleName,
   type Quotation,
   type Vehicle,
 } from "@/lib/api/contracts";
@@ -175,6 +179,8 @@ function CreateQuotationForm({
       ? String(initialValues.discountPct)
       : "0",
   );
+  const [hasCustomTerms, setHasCustomTerms] = useState(false);
+  const [customTermsNotes, setCustomTermsNotes] = useState("");
   const [notes, setNotes] = useState(initialValues?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -209,7 +215,7 @@ function CreateQuotationForm({
   const thresholdPct =
     settingsQuery.data?.discount_approval_threshold_pct ?? 10;
   const currency =
-    settingsQuery.data?.currency || scope.company?.currency || "ZMW";
+    settingsQuery.data?.currency || scope.company?.currency || "GHC";
 
   const queryBranch = branchId || scope.branch;
   const customers = useQuery({
@@ -257,21 +263,34 @@ function CreateQuotationForm({
   const vehicleItems = (vehicles.data?.items ?? []) as Vehicle[];
 
   const selectedVehicles = vehicleItems.filter(
-    (v) => selectedVehicleIds.includes(v.id) && v.daily_rate_minor > 0,
+    (v) =>
+      selectedVehicleIds.includes(v.id) &&
+      v.daily_rate_minor > 0 &&
+      !hasVehicleExpiredCompliance(v),
   );
   const effectiveSelectedIds = selectedVehicles.map((v) => v.id);
   const parsedDiscount = Number(discountInput);
+  const safeDiscount = Number.isFinite(parsedDiscount) ? parsedDiscount : 0;
   const preview = calculateQuotationPreview({
     dailyRatesMinor: selectedVehicles.map((v) => v.daily_rate_minor),
     startsAt,
     endsAt,
-    discountPct: Number.isFinite(parsedDiscount) ? parsedDiscount : 0,
+    discountPct: safeDiscount,
     vatRatePct,
     thresholdPct,
   });
+  const sopApproverChain = resolveQuotationApprovalChain(
+    safeDiscount,
+    hasCustomTerms,
+  );
+  const sopChainLabel = sopApproverChain
+    .map((r) => managedRoleLabels[r as ManagedRoleName] ?? r)
+    .join(" → ");
+  const requiresCommercialApproval =
+    preview.requiresApproval || hasCustomTerms;
 
   function toggleVehicle(v: Vehicle) {
-    if (v.daily_rate_minor <= 0) return;
+    if (v.daily_rate_minor <= 0 || hasVehicleExpiredCompliance(v)) return;
     setSelectedVehicleIds((prev) =>
       prev.includes(v.id) ? prev.filter((id) => id !== v.id) : [...prev, v.id],
     );
@@ -387,6 +406,14 @@ function CreateQuotationForm({
           starts_at: new Date(startMs).toISOString(),
           ends_at: new Date(endMs).toISOString(),
           discount_pct: parsedDiscount,
+          ...(hasCustomTerms
+            ? {
+                has_custom_terms: true,
+                ...(customTermsNotes.trim()
+                  ? { custom_terms_notes: customTermsNotes.trim() }
+                  : {}),
+              }
+            : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
         controller.current.signal,
@@ -641,23 +668,25 @@ function CreateQuotationForm({
               <ul className="divide-y divide-border/60">
                 {vehicleItems.map((v) => {
                   const unpriced = v.daily_rate_minor <= 0;
-                  const checked = !unpriced && selectedVehicleIds.includes(v.id);
+                  const complianceExpired = hasVehicleExpiredCompliance(v);
+                  const blocked = unpriced || complianceExpired;
+                  const checked = !blocked && selectedVehicleIds.includes(v.id);
                   return (
                     <li
                       key={v.id}
-                      className={unpriced ? "bg-muted/20" : undefined}
+                      className={blocked ? "bg-muted/20" : undefined}
                     >
                       <div className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
                         <label
                           className={`flex min-w-0 flex-1 items-center gap-2.5 ${
-                            unpriced
+                            blocked
                               ? "cursor-not-allowed opacity-65"
                               : "cursor-pointer"
                           }`}
                         >
                           <input
                             type="checkbox"
-                            disabled={unpriced}
+                            disabled={blocked}
                             checked={checked}
                             onChange={() => toggleVehicle(v)}
                             aria-label={`${v.registration} ${v.make} ${v.model}`}
@@ -668,7 +697,11 @@ function CreateQuotationForm({
                             {v.make} {v.model}
                           </span>
                         </label>
-                        {unpriced ? (
+                        {complianceExpired ? (
+                          <span className="shrink-0 font-medium text-danger-foreground">
+                            Compliance expired — blocked
+                          </span>
+                        ) : unpriced ? (
                           <span className="flex shrink-0 items-center gap-2 text-warning-foreground">
                             <span>Set daily rate first</span>
                             {canManageVehicles ? (
@@ -712,7 +745,7 @@ function CreateQuotationForm({
               onChange={(e) => setDiscountInput(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Approval required above {thresholdPct}%.
+              SOP §5 tiers: ≤5% Commercial Mgr · 6–15% General Mgr · &gt;15% Legal &amp; GM (threshold {thresholdPct}%).
             </p>
           </div>
           <div className="space-y-1.5">
@@ -730,7 +763,36 @@ function CreateQuotationForm({
           </div>
         </div>
 
-        {preview.requiresApproval ? (
+        <div className="space-y-2 rounded-xl border border-border/80 bg-background p-3">
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={hasCustomTerms}
+              onChange={(e) => setHasCustomTerms(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-input accent-link"
+            />
+            <span>
+              <strong className="font-semibold text-foreground">
+                Custom Contractual Terms (SOP §5)
+              </strong>
+              <span className="block text-muted-foreground">
+                Non-standard liability, operating boundary, or deposit clauses automatically route through Legal &amp; Compliance → General Manager.
+              </span>
+            </span>
+          </label>
+          {hasCustomTerms ? (
+            <Textarea
+              rows={2}
+              maxLength={2000}
+              aria-label="Custom contractual terms summary"
+              placeholder="Summarize custom lease clauses for Legal & Compliance review…"
+              value={customTermsNotes}
+              onChange={(e) => setCustomTermsNotes(e.target.value)}
+            />
+          ) : null}
+        </div>
+
+        {requiresCommercialApproval ? (
           <div
             role="status"
             className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground"
@@ -740,10 +802,16 @@ function CreateQuotationForm({
               aria-hidden="true"
             />
             <p>
-              Discount ({parsedDiscount}%) exceeds the company approval
-              threshold ({thresholdPct}%). This quotation will enter{" "}
-              <strong>Pending approval</strong> until Finance or an Admin
-              approves it.
+              {preview.requiresApproval ? (
+                <>
+                  Discount ({parsedDiscount}%) exceeds the company approval
+                  threshold ({thresholdPct}%).{" "}
+                </>
+              ) : (
+                <>Custom contractual terms selected. </>
+              )}
+              This quotation will enter <strong>Pending approval</strong> and
+              route sequentially to <strong>{sopChainLabel}</strong>.
             </p>
           </div>
         ) : null}
@@ -796,7 +864,7 @@ function CreateQuotationForm({
         <Button type="submit" disabled={busy || creatingCustomer}>
           {busy
             ? "Creating…"
-            : preview.requiresApproval
+            : requiresCommercialApproval
               ? "Submit for discount approval"
               : "Create quotation"}
         </Button>

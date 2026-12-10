@@ -8,6 +8,7 @@ import {
   CarFront,
   ClipboardCheck,
   FileText,
+  Radio,
   ShieldCheck,
   ShieldAlert,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { useLiveContext } from "@/features/live/context";
 import { DocumentsDirectory } from "@/features/documents/documents-panel";
 import { ApprovalsPanel } from "@/features/governance/approvals-panel";
 import { CompliancePanel } from "@/features/governance/compliance-panel";
+import { TelematicsPanel } from "@/features/telematics/telematics-panel";
 import { listRentals } from "@/features/rentals/service";
 import { useLiveEntityLookup } from "@/features/rentals/entity-lookup";
 import {
@@ -194,24 +196,34 @@ export function LiveOperationsPage() {
   const allowed = !!user && canAccessOperations(user);
   const canViewDocs = !!user && can(user, "documents.view");
   const canUploadDocs = !!user && can(user, "documents.manage");
+  const canViewTelematics = !!user && can(user, "vehicles.view");
   const canViewDispatch =
     !!user && (can(user, "rentals.view") || driverOnly);
 
   const requestedTab = searchParams.get("tab") ?? "";
-  const activeTab: "dispatch" | "approvals" | "compliance" | "documents" =
+  const activeTab:
+    | "dispatch"
+    | "telematics"
+    | "approvals"
+    | "compliance"
+    | "documents" =
     driverOnly
       ? "dispatch"
-      : requestedTab === "approvals"
-        ? "approvals"
-        : requestedTab === "compliance" && canViewDocs
-          ? "compliance"
-          : requestedTab === "documents" && canViewDocs
-            ? "documents"
-            : canViewDispatch
-              ? "dispatch"
-              : canViewDocs
-                ? "documents"
-                : "approvals";
+      : requestedTab === "telematics" && canViewTelematics
+        ? "telematics"
+        : requestedTab === "approvals"
+          ? "approvals"
+          : requestedTab === "compliance" && canViewDocs
+            ? "compliance"
+            : requestedTab === "documents" && canViewDocs
+              ? "documents"
+              : canViewDispatch
+                ? "dispatch"
+                : canViewTelematics
+                  ? "telematics"
+                  : canViewDocs
+                    ? "documents"
+                    : "approvals";
 
   const draftRentals = useQuery({
     queryKey: [...scope.key, "operations", "draft-rentals", driverOnly],
@@ -265,7 +277,7 @@ export function LiveOperationsPage() {
   }
 
   function switchTab(
-    next: "dispatch" | "approvals" | "compliance" | "documents",
+    next: "dispatch" | "telematics" | "approvals" | "compliance" | "documents",
   ) {
     scope.navigate(
       `/companies/${scope.companyId}/operations?tab=${next}&branch=${scope.branch}`,
@@ -321,6 +333,22 @@ export function LiveOperationsPage() {
               Dispatch desk
             </button>
           ) : null}
+          {canViewTelematics ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "telematics"}
+              onClick={() => switchTab("telematics")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                activeTab === "telematics"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+              }`}
+            >
+              <Radio className="size-3.5" aria-hidden="true" />
+              GPS &amp; Telematics
+            </button>
+          ) : null}
           <button
             type="button"
             role="tab"
@@ -370,7 +398,9 @@ export function LiveOperationsPage() {
         </div>
       ) : null}
 
-      {activeTab === "approvals" && !driverOnly ? (
+      {activeTab === "telematics" && canViewTelematics && !driverOnly ? (
+        <TelematicsPanel />
+      ) : activeTab === "approvals" && !driverOnly ? (
         <ApprovalsPanel />
       ) : activeTab === "compliance" && canViewDocs && !driverOnly ? (
         <CompliancePanel />

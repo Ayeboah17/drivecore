@@ -6,6 +6,7 @@ import { useSession } from "@/features/auth/session-provider";
 import {
   branchSchema,
   companySchema,
+  companySettingsSchema,
   can,
   pageSchema,
   normalizePage,
@@ -13,6 +14,7 @@ import {
   type Company,
   type User,
 } from "@/lib/api/contracts";
+import { z } from "zod";
 import { ApiError, read } from "@/lib/api/client";
 
 export interface Directory {
@@ -124,6 +126,27 @@ export function LiveContext({ children }: { children: React.ReactNode }) {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
+  const companySettingsQuery = useQuery({
+    queryKey: ["live", "company-settings", companyId],
+    queryFn: ({ signal }) =>
+      read(
+        `api/v1/companies/${companyId}/settings`,
+        z.object({ data: companySettingsSchema }),
+        signal,
+      ).then((r) => r.data),
+    enabled: !!user && /^[1-9]\d*$/.test(companyId) && can(user, "companies.view"),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const baseCompany =
+    directory.data?.companies.find((c) => String(c.id) === companyId) ?? null;
+  const resolvedCompany = baseCompany
+    ? {
+        ...baseCompany,
+        currency:
+          companySettingsQuery.data?.currency || baseCompany.currency || "GHC",
+      }
+    : null;
   const scopeError =
     user && directory.data && companyId
       ? search.getAll("branch").length > 1
@@ -155,9 +178,7 @@ export function LiveContext({ children }: { children: React.ReactNode }) {
     <Context
       value={{
         directory: directory.data ?? null,
-        company:
-          directory.data?.companies.find((c) => String(c.id) === companyId) ??
-          null,
+        company: resolvedCompany,
         companyId,
         branch,
         key,

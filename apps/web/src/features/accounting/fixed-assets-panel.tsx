@@ -8,9 +8,12 @@ import {
   Calculator,
   CarFront,
   CheckCircle2,
+  Download,
   Plus,
   ShieldCheck,
 } from "lucide-react";
+import { decideApprovalRequest } from "@/features/governance/service";
+import { buildAssetDisposalCertificatePdf } from "@/features/pdf/styled-pdf-builder";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { listRecords } from "@/features/records/service";
@@ -61,7 +64,7 @@ import { Textarea } from "@/components/ui/textarea";
 export function VehicleAssetCard({ vehicle }: { vehicle: Vehicle }) {
   const { user } = useSession();
   const scope = useLiveContext();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const allowed = !!user && canAccessAssets(user);
 
   const query = useQuery({
@@ -133,7 +136,7 @@ export function FixedAssetsPanel() {
   const { user } = useSession();
   const scope = useLiveContext();
   const client = useQueryClient();
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
   const canManage = !!user && canManageAssets(user);
 
@@ -162,8 +165,12 @@ export function FixedAssetsPanel() {
 
   // Disposal form
   const [dispType, setDispType] = useState<"sold" | "decommissioned">("sold");
+  const [dispMethod, setDispMethod] = useState<
+    "auction" | "private_sale" | "trade_in" | "scrap_decommission"
+  >("auction");
   const [dispDate, setDispDate] = useState(new Date().toISOString().slice(0, 10));
   const [dispProceeds, setDispProceeds] = useState("0.00");
+  const [dispBuyer, setDispBuyer] = useState("");
   const [dispReason, setDispReason] = useState("");
 
   const assetsQuery = useQuery({
@@ -288,14 +295,18 @@ export function FixedAssetsPanel() {
     try {
       await requestAssetDisposal(disposing.id, {
         disposal_type: dispType,
+        disposal_method: dispMethod,
         disposal_date: dispDate,
         disposal_proceeds_minor: procMinor,
+        reserve_price_minor: procMinor,
+        buyer_or_auction_house: dispBuyer.trim() || null,
         reason: dispReason.trim(),
       });
       setNotice(
-        `Disposal approval requested for ${disposing.asset_code}. Approve in Operations → Approvals before completing disposal.`,
+        `4-Stage Disposal Approval (GM → COO → CEO → Board) initiated for ${disposing.asset_code}.`,
       );
       setDisposing(null);
+      setDispBuyer("");
       await refreshAssets();
     } catch (err) {
       setErrMsg(errorText(err));
@@ -500,30 +511,185 @@ export function FixedAssetsPanel() {
                             <Archive className="size-3.5" aria-hidden="true" />
                             Request disposal
                           </Button>
-                        ) : approvalApproved ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => void handleCompleteDisposal(a)}
-                          >
-                            <ShieldCheck className="size-3.5" aria-hidden="true" />
-                            Complete disposal
-                          </Button>
                         ) : a.status === "pending_disposal" ? (
-                          <span className="text-[11px] text-warning-foreground">
-                            Awaiting approval
-                          </span>
+                          <div className="flex flex-col items-end gap-1.5">
+                            {(() => {
+                              const steps = a.disposal_approval_steps ?? [];
+                              const pendingStep = steps.find(
+                                (s) => s.status === "pending",
+                              );
+                              const canDecideStage = Boolean(
+                                pendingStep &&
+                                  a.disposal_approval_id &&
+                                  user &&
+                                  (user.is_platform_admin ||
+                                    user.roles.includes("company-admin") ||
+                                    user.roles.includes(pendingStep.role)),
+                              );
+                              return (
+                                <>
+                                  {steps.length > 0 ? (
+                                    <div className="flex flex-wrap justify-end gap-1">
+                                      {steps.map((st) => (
+                                        <span
+                                          key={st.step_order}
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                            st.status === "approved"
+                                              ? "bg-success/15 text-success-foreground"
+                                              : st.status === "rejected"
+                                                ? "bg-danger/15 text-danger-foreground"
+                                                : "bg-muted text-muted-foreground"
+                                          }`}
+                                        >
+                                          S{st.step_order}:{st.role.split("-")[0]}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                  <div className="flex flex-wrap justify-end gap-1.5">
+                                    {canDecideStage &&
+                                    pendingStep &&
+                                    a.disposal_approval_id ? (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={busy}
+                                        onClick={async () => {
+                                          setBusy(true);
+                                          setErrMsg(null);
+                                          try {
+                                            await decideApprovalRequest(
+                                              a.disposal_approval_id!,
+                                              "approve",
+                                              {
+                                                decision_notes: `Approved disposal stage ${pendingStep.step_order} (${pendingStep.role}).`,
+                                              },
+                                            );
+                                            setNotice(
+                                              `Approved disposal Stage ${pendingStep.step_order} (${pendingStep.role}) for ${a.asset_code}.`,
+                                            );
+                                            await refreshAssets();
+                                          } catch (err) {
+                                            setErrMsg(errorText(err));
+                                          } finally {
+                                            setBusy(false);
+                                          }
+                                        }}
+                                      >
+                                        Approve Stage {pendingStep.step_order}
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={
+                                        approvalApproved ? "default" : "outline"
+                                      }
+                                      disabled={busy}
+                                      onClick={() => void handleCompleteDisposal(a)}
+                                    >
+                                      <ShieldCheck
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      Complete disposal
+                                    </Button>
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
                         ) : (
-                          <span className="font-mono text-[11px] text-muted-foreground">
-                            G/L:{" "}
-                            {(a.disposal_gain_loss_minor ?? 0) >= 0 ? "+" : "-"}
-                            {formatMoneyMinor(
-                              Math.abs(a.disposal_gain_loss_minor ?? 0),
-                              currency,
-                            )}
-                          </span>
+                          <div className="flex items-center justify-end gap-2">
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              G/L:{" "}
+                              {(a.disposal_gain_loss_minor ?? 0) >= 0 ? "+" : "-"}
+                              {formatMoneyMinor(
+                                Math.abs(a.disposal_gain_loss_minor ?? 0),
+                                currency,
+                              )}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                const blob = buildAssetDisposalCertificatePdf({
+                                  companyName:
+                                    scope.company?.name ??
+                                    `Company #${scope.companyId}`,
+                                  currency,
+                                  asset: a,
+                                });
+                                const url = URL.createObjectURL(blob);
+                                const link = document.createElement("a");
+                                link.href = url;
+                                link.download = `drivecore-disposal-${a.asset_code}.pdf`;
+                                document.body.appendChild(link);
+                                link.click();
+                                link.remove();
+                                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                              }}
+                              className="gap-1"
+                            >
+                              <Download className="size-3" aria-hidden="true" />
+                              Certificate
+                            </Button>
+                          </div>
                         )
+                      ) : a.status === "pending_disposal" ? (
+                        (() => {
+                          const steps = a.disposal_approval_steps ?? [];
+                          const pendingStep = steps.find(
+                            (s) => s.status === "pending",
+                          );
+                          const canDecideStage = Boolean(
+                            pendingStep &&
+                              a.disposal_approval_id &&
+                              user &&
+                              (user.is_platform_admin ||
+                                user.roles.includes("company-admin") ||
+                                user.roles.includes(pendingStep.role)),
+                          );
+                          return canDecideStage &&
+                            pendingStep &&
+                            a.disposal_approval_id ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={busy}
+                              onClick={async () => {
+                                setBusy(true);
+                                setErrMsg(null);
+                                try {
+                                  await decideApprovalRequest(
+                                    a.disposal_approval_id!,
+                                    "approve",
+                                    {
+                                      decision_notes: `Approved disposal stage ${pendingStep.step_order} (${pendingStep.role}).`,
+                                    },
+                                  );
+                                  setNotice(
+                                    `Approved disposal Stage ${pendingStep.step_order} (${pendingStep.role}) for ${a.asset_code}.`,
+                                  );
+                                  await refreshAssets();
+                                } catch (err) {
+                                  setErrMsg(errorText(err));
+                                } finally {
+                                  setBusy(false);
+                                }
+                              }}
+                            >
+                              Approve Stage {pendingStep.step_order}
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">
+                              {pendingStep
+                                ? `Awaiting Stage ${pendingStep.step_order} (${pendingStep.role})`
+                                : "Pending"}
+                            </span>
+                          );
+                        })()
                       ) : null}
                     </DataTableCell>
                   </DataTableRow>
@@ -752,9 +918,44 @@ export function FixedAssetsPanel() {
                 />
               </div>
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Disposal method</label>
+                <DriveCoreSelect
+                  ariaLabel="Disposal method"
+                  value={dispMethod}
+                  onValueChange={(v) =>
+                    setDispMethod(
+                      v as
+                        | "auction"
+                        | "private_sale"
+                        | "trade_in"
+                        | "scrap_decommission",
+                    )
+                  }
+                  options={[
+                    { value: "auction", label: "Public Auction" },
+                    { value: "private_sale", label: "Private Sale" },
+                    { value: "trade_in", label: "Dealer Trade-In" },
+                    { value: "scrap_decommission", label: "Scrap / Decommission" },
+                  ]}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="disp-buyer" className="text-xs font-semibold">
+                  Auction house / buyer (optional)
+                </label>
+                <Input
+                  id="disp-buyer"
+                  placeholder="e.g. Ghana Industrial Auctions Ltd"
+                  value={dispBuyer}
+                  onChange={(e) => setDispBuyer(e.target.value)}
+                />
+              </div>
+            </div>
             <div className="space-y-1">
               <label htmlFor="disp-proceeds" className="text-xs font-semibold">
-                Expected sale proceeds ({currency})
+                Reserve / expected sale proceeds ({currency})
               </label>
               <Input
                 id="disp-proceeds"

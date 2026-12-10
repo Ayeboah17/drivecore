@@ -49,7 +49,7 @@ export function RateCardsPanel({ canManage }: { canManage: boolean }) {
   const scope = useLiveContext();
   const client = useQueryClient();
   const units = useUnitPreferences(scope.companyId);
-  const currency = scope.company?.currency || "ZMW";
+  const currency = scope.company?.currency || "GHC";
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
   const [open, setOpen] = useState(false);

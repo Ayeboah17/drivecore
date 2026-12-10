@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { request } from "@/lib/api/client";
+import { ApiError, request } from "@/lib/api/client";
 import {
   approvalThresholdSchema,
+  dailyInspectionSchema,
   normalizePage,
   pageSchema,
   purchaseOrderSchema,
@@ -12,8 +13,12 @@ import {
   vatReturnSchema,
   vehicleHistorySchema,
   vehicleIncidentSchema,
+  vehicleSchema,
   workOrderSchema,
+  yardPreservationSchema,
   type ApprovalThreshold,
+  type DailyInspection,
+  type DailyInspectionShiftType,
   type IncidentSeverity,
   type IncidentStatus,
   type IncidentType,
@@ -21,11 +26,14 @@ import {
   type PurchaseRequisition,
   type Quotation,
   type Rental,
+  type SlaTier,
   type SupplierStatement,
   type VatReturn,
+  type Vehicle,
   type VehicleHistory,
   type VehicleIncident,
   type WorkOrder,
+  type YardPreservation,
 } from "@/lib/api/contracts";
 
 function unwrap<T extends z.ZodType>(schema: T, payload: unknown): z.infer<T> {
@@ -48,6 +56,133 @@ export async function getVehicleHistory(
     { signal },
   );
   return unwrap(vehicleHistorySchema, payload);
+}
+
+export async function updateVehicleCompliance(
+  vehicle: Pick<
+    Vehicle,
+    "id" | "registration" | "make" | "model" | "odometer" | "status"
+  >,
+  input: {
+    insurance_provider?: string | null;
+    insurance_policy_number?: string | null;
+    insurance_expires_at?: string | null;
+    roadworthy_expires_at?: string | null;
+    licence_expires_at?: string | null;
+  },
+): Promise<Vehicle> {
+  try {
+    const payload = await request(`api/v1/vehicles/${vehicle.id}/compliance`, {
+      method: "PATCH",
+      body: input,
+    });
+    return unwrap(vehicleSchema, payload);
+  } catch (error) {
+    // Graceful fallback when connected to pre-M18 Laravel backend without /compliance route
+    if (error instanceof ApiError && error.status === 404) {
+      const payload = await request(`api/v1/vehicles/${vehicle.id}`, {
+        method: "PATCH",
+        body: {
+          registration: vehicle.registration,
+          make: vehicle.make,
+          model: vehicle.model,
+          odometer: vehicle.odometer,
+          status: vehicle.status,
+          ...input,
+        },
+      });
+      return unwrap(vehicleSchema, payload);
+    }
+    throw error;
+  }
+}
+
+// ---------- Yard Preservation & Daily Operator Inspections (M18) ----------
+
+export async function listYardPreservations(
+  params: {
+    companyId: string;
+    branchId?: string;
+    vehicleId?: number | string;
+    page?: number;
+  },
+  signal?: AbortSignal,
+) {
+  const qs = new URLSearchParams({ company_id: params.companyId });
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.vehicleId) qs.set("vehicle_id", String(params.vehicleId));
+  if (params.page && params.page > 1) qs.set("page", String(params.page));
+  const payload = await request(`api/v1/yard-preservations?${qs.toString()}`, {
+    signal,
+  });
+  return normalizePage(pageSchema(yardPreservationSchema).parse(payload));
+}
+
+export async function createYardPreservation(input: {
+  company_id: number;
+  branch_id: number;
+  vehicle_id: number;
+  checked_at: string;
+  rust_proofing_ok: boolean;
+  shelter_storage_ok: boolean;
+  engine_turn_ok: boolean;
+  fluid_sampling_ok: boolean;
+  engine_hours?: number | null;
+  notes?: string | null;
+}): Promise<YardPreservation> {
+  const payload = await request("api/v1/yard-preservations", {
+    method: "POST",
+    body: input,
+  });
+  return unwrap(yardPreservationSchema, payload);
+}
+
+export async function listDailyInspections(
+  params: {
+    companyId: string;
+    branchId?: string;
+    vehicleId?: number | string;
+    shiftType?: DailyInspectionShiftType;
+    page?: number;
+  },
+  signal?: AbortSignal,
+) {
+  const qs = new URLSearchParams({ company_id: params.companyId });
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.vehicleId) qs.set("vehicle_id", String(params.vehicleId));
+  if (params.shiftType) qs.set("shift_type", params.shiftType);
+  if (params.page && params.page > 1) qs.set("page", String(params.page));
+  const payload = await request(`api/v1/daily-inspections?${qs.toString()}`, {
+    signal,
+  });
+  return normalizePage(pageSchema(dailyInspectionSchema).parse(payload));
+}
+
+export async function createDailyInspection(input: {
+  company_id: number;
+  branch_id: number;
+  vehicle_id: number;
+  shift_type: DailyInspectionShiftType;
+  inspected_at: string;
+  odometer: number;
+  engine_hours?: number | null;
+  engine_oil_ok: boolean;
+  coolant_ok: boolean;
+  hydraulic_sight_glass_ok: boolean;
+  hose_leaks_none: boolean;
+  battery_24v_ok: boolean;
+  lights_warnings_ok: boolean;
+  brakes_ok: boolean;
+  tyres_tracks_ok: boolean;
+  safety_gear_ok: boolean;
+  supervisor_signed_by: string;
+  notes?: string | null;
+}): Promise<DailyInspection> {
+  const payload = await request("api/v1/daily-inspections", {
+    method: "POST",
+    body: input,
+  });
+  return unwrap(dailyInspectionSchema, payload);
 }
 
 // ---------- Accidents, Breakdowns & Incidents ----------
@@ -84,6 +219,8 @@ export async function createIncident(input: {
   rental_id?: number | null;
   incident_type: IncidentType;
   severity: IncidentSeverity;
+  sla_tier?: SlaTier;
+  loto_required?: boolean;
   occurred_at: string;
   location?: string | null;
   driver_name?: string | null;
@@ -93,6 +230,26 @@ export async function createIncident(input: {
   mark_vehicle_unsafe?: boolean;
 }): Promise<VehicleIncident> {
   const payload = await request("api/v1/incidents", {
+    method: "POST",
+    body: input,
+  });
+  return unwrap(vehicleIncidentSchema, payload);
+}
+
+export async function submitIncidentRca(
+  incidentId: number | string,
+  input: {
+    why_1: string;
+    why_2: string;
+    why_3: string;
+    why_4: string;
+    why_5: string;
+    root_cause_summary?: string | null;
+    corrective_action: string;
+    preventive_action: string;
+  },
+): Promise<VehicleIncident> {
+  const payload = await request(`api/v1/incidents/${incidentId}/rca`, {
     method: "POST",
     body: input,
   });

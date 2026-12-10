@@ -1,6 +1,11 @@
 import {
+  assetClassLabels,
   formatMinorCurrency,
   formatVehicleFunction,
+  getVehicleWarrantyState,
+  isHeavyEquipmentCategory,
+  maintenanceResponsibilityLabels,
+  primaryMeterLabels,
   vehicleCategoryLabels,
   vehicleFinancingLabels,
   vehicleFuelTypeLabels,
@@ -82,7 +87,12 @@ export function RecordDetails({
     <div className="grid items-start gap-6 xl:grid-cols-3">
       <section className="dc-shadow-card space-y-5 rounded-2xl border bg-surface p-card xl:col-span-2">
         <h2 className="text-section-heading">
-          {"name" in record ? "Customer information" : "Vehicle digital file"}
+          {"name" in record
+            ? "Customer information"
+            : record.asset_class === "heavy_equipment" ||
+                isHeavyEquipmentCategory(record.category)
+              ? "Digital Asset File · Heavy Equipment"
+              : "Digital Vehicle File"}
         </h2>
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {"name" in record ? (
@@ -174,6 +184,17 @@ export function RecordDetails({
                   ? vehicleCategoryLabels[record.category]
                   : "Not specified"}
               </Detail>
+              <Detail label="Asset class">
+                {assetClassLabels[
+                  record.asset_class ??
+                    (isHeavyEquipmentCategory(record.category)
+                      ? "heavy_equipment"
+                      : "vehicle")
+                ]}
+              </Detail>
+              <Detail label="Primary meter">
+                {primaryMeterLabels[record.primary_meter ?? "km"]}
+              </Detail>
               <Detail label="Make">{record.make}</Detail>
               <Detail label="Model">{record.model}</Detail>
               <Detail label="Year">
@@ -204,9 +225,94 @@ export function RecordDetails({
                   {record.odometer_unit ?? "km"}
                 </span>
               </Detail>
+              {record.asset_class === "heavy_equipment" ||
+              record.primary_meter === "hours" ||
+              record.primary_meter === "both" ||
+              (record.engine_hours ?? 0) > 0 ? (
+                <Detail label="Operating hours">
+                  <span className="font-mono tabular-nums font-semibold">
+                    {Number(record.engine_hours ?? 0).toLocaleString()} hrs
+                  </span>
+                </Detail>
+              ) : null}
+              {record.motor_serial_number ? (
+                <Detail label="Motor / Engine serial #">
+                  <span className="font-mono text-xs">
+                    {record.motor_serial_number}
+                  </span>
+                </Detail>
+              ) : null}
+              {record.hydraulic_system_spec ? (
+                <Detail label="Hydraulic system">
+                  {record.hydraulic_system_spec}
+                </Detail>
+              ) : null}
+              {record.electrical_system_voltage ? (
+                <Detail label="Electrical voltage">
+                  {record.electrical_system_voltage}
+                </Detail>
+              ) : null}
               <Detail label="Current location">
                 {record.current_location || branch}
               </Detail>
+              <div className="grid gap-x-8 gap-y-4 border-t pt-4 sm:col-span-2 sm:grid-cols-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Hybrid maintenance responsibility &amp; OEM warranty
+                  </h3>
+                  {(() => {
+                    const state = getVehicleWarrantyState(record);
+                    if (state === "active_dealer_warranty") {
+                      return (
+                        <Badge
+                          variant="outline"
+                          className="border-link/60 bg-link/5 text-link"
+                        >
+                          Active Dealer Warranty Lock
+                        </Badge>
+                      );
+                    }
+                    if (state === "expired_dealer_warranty") {
+                      return (
+                        <Badge
+                          variant="outline"
+                          className="border-warning bg-warning/10 text-warning-foreground"
+                        >
+                          Warranty Expired — Review for Internal Transition
+                        </Badge>
+                      );
+                    }
+                    return (
+                      <Badge variant="outline" className="text-muted-foreground">
+                        Internal Workshop
+                      </Badge>
+                    );
+                  })()}
+                </div>
+                <Detail label="Maintenance authority">
+                  {
+                    maintenanceResponsibilityLabels[
+                      record.maintenance_responsibility ?? "internal_workshop"
+                    ]
+                  }
+                </Detail>
+                {record.maintenance_responsibility === "external_dealer" ? (
+                  <>
+                    <Detail label="Authorized OEM dealer">
+                      {record.dealer_name || "External Dealer (unspecified)"}
+                    </Detail>
+                    <Detail label="Dealer contact">
+                      {record.dealer_contact || "Not recorded"}
+                    </Detail>
+                    <Detail label="Warranty window">
+                      <span className="font-mono tabular-nums">
+                        {record.warranty_starts_at?.slice(0, 10) || "—"} →{" "}
+                        {record.warranty_ends_at?.slice(0, 10) || "Open"}
+                      </span>
+                    </Detail>
+                  </>
+                ) : null}
+              </div>
               <Detail label="Insurance">
                 {record.insurance_provider || record.insurance_policy_number ? (
                   <span>
@@ -217,23 +323,23 @@ export function RecordDetails({
                       .filter(Boolean)
                       .join(" · ")}
                     {record.insurance_expires_at
-                      ? ` (exp. ${record.insurance_expires_at})`
+                      ? ` (exp. ${record.insurance_expires_at.slice(0, 10)})`
                       : ""}
                   </span>
                 ) : record.insurance_expires_at ? (
-                  `Expires ${record.insurance_expires_at}`
+                  `Expires ${record.insurance_expires_at.slice(0, 10)}`
                 ) : (
                   "Not recorded"
                 )}
               </Detail>
               <Detail label="Roadworthy expiry">
                 <span className="font-mono tabular-nums">
-                  {record.roadworthy_expires_at || "Not recorded"}
+                  {record.roadworthy_expires_at?.slice(0, 10) || "Not recorded"}
                 </span>
               </Detail>
               <Detail label="Licence expiry">
                 <span className="font-mono tabular-nums">
-                  {record.licence_expires_at || "Not recorded"}
+                  {record.licence_expires_at?.slice(0, 10) || "Not recorded"}
                 </span>
               </Detail>
 
@@ -323,8 +429,9 @@ export function RecordDetails({
         </dl>
         {"registration" in record && record.status === "rented" ? (
           <p className="border-t pt-4 text-sm text-muted-foreground">
-            This vehicle is rented. Editing is unavailable until the backend
-            permits it.
+            This asset is currently rented. General edits are locked until
+            return, while Insurance, Roadworthy, and Licence renewals remain
+            editable under <strong>Compliance &amp; Licensing</strong> below.
           </p>
         ) : null}
       </section>

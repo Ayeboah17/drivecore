@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowRight,
   Building2,
   CalendarRange,
   CarFront,
   ClipboardList,
-  Compass,
   MapPin,
   Settings2,
   ShieldCheck,
@@ -154,24 +152,6 @@ export function CompaniesPage() {
           ))}
         </ul>
       )}
-
-      <footer className="dc-shadow-card flex flex-col items-start justify-between gap-4 rounded-2xl border bg-surface p-card sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-semibold">Explore the interactive ERP demo</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Try the interactive workspace with synthetic data. Live records stay separate.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href="/demo/erp"
-            prefetch={false}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Explore full ERP demo
-          </Link>
-        </div>
-      </footer>
     </ViewFadeIn>
   );
 }
@@ -362,33 +342,6 @@ export function UnavailablePage({ title }: { title?: string }) {
             </div>
           </article>
 
-          {/* Card 3: Interactive Simulation Sandbox */}
-          <article className="dc-shadow-card flex flex-col justify-between space-y-4 rounded-2xl border bg-structural p-card text-structural-foreground md:col-span-2 xl:col-span-1">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-structural-foreground/75">
-                  Interactive ERP Preview
-                </span>
-                <span className="flex size-8 items-center justify-center rounded-xl bg-surface/10 text-structural-foreground">
-                  <Compass className="size-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="text-sm text-structural-foreground/90">
-                Explore the full telematics map, rental lifecycle, workshop, and
-                GL demo powered by synthetic local data.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 border-t border-structural-foreground/15 pt-3">
-              <Link
-                href="/demo/erp"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                Explore full ERP demo
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-          </article>
         </section>
       ) : null}
 
