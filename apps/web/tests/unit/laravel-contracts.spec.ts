@@ -5,8 +5,10 @@ import {
   assignableRoleNames,
   auditEventSchema,
   balanceSheetSchema,
+  calculateSopCommissionDeal,
   canDecideApprovalRequest,
   cashFlowStatementSchema,
+  commissionRunSchema,
   companyMailSettingsSchema,
   complianceExpiryRowSchema,
   complianceSummarySchema,
@@ -14,10 +16,13 @@ import {
   dailyInspectionSchema,
   evaluateDriverCompliance,
   evaluateIncidentSla,
+  formatAssetTagCode,
+  formatPartTagCode,
   getVehicleWarrantyState,
   heavyEquipmentCategories,
   isHeavyEquipmentCategory,
   isPrivilegedRole,
+  maintenanceKpiScorecardSchema,
   maintenanceScheduleSchema,
   meetingSchema,
   normalizePage,
@@ -28,7 +33,11 @@ import {
   rentalSettlementSchema,
   resolveQuotationApprovalChain,
   resolveVehicleReadiness,
+  scanResolveResultSchema,
+  scheduledReportSchema,
+  telematicsOverviewSchema,
   vatReturnSchema,
+  vehicleComponentSchema,
   vehicleHistorySchema,
   vehicleIncidentSchema,
   vehicleInspectionSchema,
@@ -657,4 +666,131 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
   });
   expect(m19Settlement.net_refund_minor).toBe(232500);
   expect(m19Settlement.approval_steps).toHaveLength(4);
+
+  // 14. M20 Sales Commissions, Maintenance KPI Scorecard, Scheduled Reports, Telematics & QR Tagging
+  // Third-party asset: 10% finder + 10% management (80% company)
+  const thirdPartyDeal = calculateSopCommissionDeal({
+    collectedNetMinor: 780000,
+    ownershipType: "third_party",
+    assetClass: "vehicle",
+  });
+  expect(thirdPartyDeal.finderRatePct).toBe(10);
+  expect(thirdPartyDeal.managerRatePct).toBe(10);
+  expect(thirdPartyDeal.finderAmountMinor).toBe(78000);
+  expect(thirdPartyDeal.managerAmountMinor).toBe(78000);
+  expect(thirdPartyDeal.capApplied).toBe(false);
+
+  // Company-owned asset: 3% finder + 3% management
+  const ownedDeal = calculateSopCommissionDeal({
+    collectedNetMinor: 1000000,
+    ownershipType: "company_owned",
+    assetClass: "vehicle",
+  });
+  expect(ownedDeal.finderAmountMinor).toBe(30000);
+  expect(ownedDeal.managerAmountMinor).toBe(30000);
+  expect(ownedDeal.capApplied).toBe(false);
+
+  // Vehicle cap: GHS 50,000 (5,000,000 pesewas) combined finder + management
+  const cappedVehicle = calculateSopCommissionDeal({
+    collectedNetMinor: 40000000,
+    ownershipType: "third_party",
+    assetClass: "vehicle",
+  });
+  expect(cappedVehicle.capApplied).toBe(true);
+  expect(cappedVehicle.cappedTotalMinor).toBe(5000000);
+
+  // Excavator/heavy equipment cap: GHS 100,000 (10,000,000 pesewas)
+  const cappedExcavator = calculateSopCommissionDeal({
+    collectedNetMinor: 80000000,
+    ownershipType: "third_party",
+    assetClass: "heavy_equipment",
+  });
+  expect(cappedExcavator.capApplied).toBe(true);
+  expect(cappedExcavator.cappedTotalMinor).toBe(10000000);
+
+  expect(formatAssetTagCode(1, 16, "HE-CAT320-25")).toBe(
+    "DC-AST-1-16-HE-CAT320-25",
+  );
+  expect(formatPartTagCode(1, 203, "HYD-FLT-320D")).toBe(
+    "DC-PRT-1-203-HYD-FLT-320D",
+  );
+
+  const parsedRun = commissionRunSchema.parse({
+    id: 700,
+    company_id: 1,
+    period_label: "2026-Q4",
+    quarter_label: "2026-Q4",
+    status: "draft",
+    total_eligible_revenue_minor: 780000,
+    total_commission_minor: 156000,
+    total_bonus_minor: 39000,
+    grand_total_minor: 195000,
+    lines: [],
+  });
+  expect(parsedRun.grand_total_minor).toBe(195000);
+
+  const parsedKpi = maintenanceKpiScorecardSchema.parse({
+    availability_pct: 86.7,
+    pmc_pct: 96.0,
+    mtbf_hours: 168.5,
+    mttr_hours: 3.4,
+    first_pick_spares_pct: 95.8,
+    downtime_reduction_pct: 42.1,
+    scheduled_pct: 81.5,
+    unscheduled_pct: 18.5,
+    category_availability: [],
+    asset_economics: [],
+    hydraulic_electrical_watchlist: [],
+    dealer_scorecards: [],
+  });
+  expect(parsedKpi.availability_pct).toBe(86.7);
+
+  const parsedSched = scheduledReportSchema.parse({
+    id: 1,
+    company_id: 1,
+    report_key: "daily_handover",
+    title: "Daily Handover Report",
+    sop_deadline: "4:30 PM daily",
+    cadence: "daily",
+    recipients: ["ops@drivecore.demo"],
+    is_active: true,
+    last_run_at: null,
+    last_status: "never_run",
+  });
+  expect(parsedSched.report_key).toBe("daily_handover");
+
+  const parsedTelematics = telematicsOverviewSchema.parse({
+    geofences: [],
+    snapshots: [],
+    alerts: [],
+  });
+  expect(parsedTelematics.snapshots).toHaveLength(0);
+
+  const parsedScan = scanResolveResultSchema.parse({
+    entity_type: "vehicle",
+    entity_id: 16,
+    tag_code: "DC-AST-1-16-HE-CAT320-25",
+    title: "HE-CAT320-25",
+    subtitle: "Caterpillar 320D",
+    status: "available",
+    href: "/companies/1/vehicles/16",
+  });
+  expect(parsedScan.entity_id).toBe(16);
+
+  // 15. M20B VehicleComponent normalizes legacy battery positions (e.g. "Main" -> "BATTERY")
+  const legacyBattery = vehicleComponentSchema.parse({
+    id: 171,
+    company_id: 1,
+    branch_id: 2,
+    vehicle_id: 11,
+    component_type: "battery",
+    serial_number: "VRT-HD-2025-1102",
+    brand_model: "Varta Silver Dynamic 95Ah",
+    position: "Main",
+    installed_at: "2026-09-01",
+    installed_odometer: null,
+    status: "active",
+  });
+  expect(legacyBattery.position).toBe("BATTERY");
+  expect(legacyBattery.installed_odometer).toBe(0);
 });

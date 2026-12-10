@@ -1,5 +1,10 @@
 import { jsPDF } from "jspdf";
-import { formatMoneyMinor } from "@/lib/api/contracts";
+import {
+  formatMoneyMinor,
+  type CommissionRun,
+  type FixedAsset,
+  type MaintenanceKpiScorecard,
+} from "@/lib/api/contracts";
 import type { LivePdfDocument } from "./live-pdf-modal";
 import type { SopCertificateDoc } from "./sop-certificates";
 
@@ -373,8 +378,10 @@ function drawSignatureCards(
       pdf.text(sanitize(sig.roleLabel).toUpperCase(), cx + 3, y + 4.8);
 
       // Inner white signature canvas box
-      setRgb(pdf, "fill", C.cardBg);
-      pdf.roundedRect(cx + 3, y + 6.5, cardW - 6, 15, 1.2, 1.2, "F");
+      setRgb(pdf, "fill", C.white);
+      setRgb(pdf, "draw", C.border);
+      pdf.setLineWidth(0.2);
+      pdf.roundedRect(cx + 3, y + 6.5, cardW - 6, 15, 1.2, 1.2, "FD");
       const drawn = drawSafeImage(
         pdf,
         sig.dataUrl,
@@ -384,26 +391,17 @@ function drawSignatureCards(
         13.6,
       );
       if (!drawn) {
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(8);
-        setRgb(pdf, "text", sig.signerName ? C.subtle : C.failInk);
-        pdf.text(
-          sanitize(
-            sig.signerName
-              ? "Digital signature recorded"
-              : (sig.placeholder ?? "Awaiting E-Signature"),
-          ),
-          cx + cardW / 2,
-          y + 15,
-          { align: "center" },
-        );
+        // Clean wet-ink signature line ready for physical signing
+        setRgb(pdf, "draw", C.subtle);
+        pdf.setLineWidth(0.25);
+        pdf.line(cx + 6, y + 18.5, cx + cardW - 6, y + 18.5);
       }
 
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8.5);
+      pdf.setFontSize(8.2);
       setRgb(pdf, "text", C.ink);
       pdf.text(
-        sanitize(sig.signerName || "Pending signature"),
+        sanitize(sig.signerName || "Name: ___________________________"),
         cx + 3,
         y + 26.2,
       );
@@ -412,7 +410,9 @@ function drawSignatureCards(
       pdf.setFontSize(7.2);
       setRgb(pdf, "text", C.muted);
       pdf.text(
-        sig.signedAt ? `Signed ${fmtDate(sig.signedAt)}` : "Not yet signed",
+        sig.signedAt
+          ? `Signed ${fmtDate(sig.signedAt)}`
+          : "Date: ________________",
         cx + 3,
         y + 30.6,
       );
@@ -602,6 +602,232 @@ export function buildStandardDocumentPdf(doc: LivePdfDocument): Blob {
   return pdf.output("blob");
 }
 
+export function buildCommissionSchedulePdf(params: {
+  companyName: string;
+  currency: string;
+  run: CommissionRun;
+}): Blob {
+  const { companyName, currency, run } = params;
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  let y = drawHeader(pdf, {
+    companyName,
+    category: "SOP Certified Sales Commission Schedule",
+    title: `Commission Run #${run.id} — ${run.period_label}`,
+    statusText: run.status.replaceAll("_", " "),
+    statusTone:
+      run.status === "finalized" || run.status === "approved"
+        ? "pass"
+        : run.status === "rejected"
+          ? "fail"
+          : "warn",
+    issuedAt: run.created_at,
+  });
+
+  y = drawInfoGrid(
+    pdf,
+    y,
+    [
+      { label: "Period & Quarter", value: `${run.period_label} (${run.quarter_label})` },
+      {
+        label: "Eligible Paid Revenue",
+        value: formatMoneyMinor(run.total_eligible_revenue_minor, currency),
+      },
+      {
+        label: "Base Commission + Quarterly Bonus",
+        value: `${formatMoneyMinor(run.total_commission_minor, currency)} + ${formatMoneyMinor(run.total_bonus_minor, currency)}`,
+      },
+      {
+        label: "Grand Total Payout",
+        value: formatMoneyMinor(run.grand_total_minor, currency),
+        sub: run.gl_journal_entry_id
+          ? `GL Journal #${run.gl_journal_entry_id} (Dr 5000 / Cr 2000)`
+          : "GL Accounts: Dr 5000 / Cr 2000",
+      },
+    ],
+    2,
+  );
+
+  y = drawSectionHeading(pdf, y, "Itemized Cash-Basis Deal Commissions");
+  y = drawTable(
+    pdf,
+    y,
+    [
+      { label: "Invoice / Asset", width: 42 },
+      { label: "Ownership", width: 26 },
+      { label: "Collected Net", width: 28, align: "right" },
+      { label: "Finder", width: 28, align: "right" },
+      { label: "Management", width: 28, align: "right" },
+      { label: "Bonus / Total", width: 30, align: "right" },
+    ],
+    run.lines.map((l) => [
+      `${l.invoice_number} · ${l.vehicle_registration}`,
+      l.ownership_type === "third_party" ? "3rd-Party (10/10)" : "Owned (3/3)",
+      formatMoneyMinor(l.collected_net_minor, currency),
+      formatMoneyMinor(l.finder_amount_minor, currency),
+      formatMoneyMinor(l.manager_amount_minor, currency),
+      formatMoneyMinor(l.capped_total_minor + l.quarterly_bonus_minor, currency),
+    ]),
+  );
+
+  y = drawSectionHeading(pdf, y, "Certification & General Manager Approval");
+  drawInfoGrid(
+    pdf,
+    y,
+    [
+      {
+        label: "Calculated & Certified By (Finance)",
+        value: run.calculated_by_name ?? "Finance Manager",
+        sub: fmtDate(run.created_at),
+      },
+      {
+        label: "General Manager Approval",
+        value:
+          run.approval_steps.find((s) => s.status === "approved")?.approver_name ??
+          (run.status === "approved" || run.status === "finalized"
+            ? "General Manager Approved"
+            : "___________________________"),
+        sub: run.finalized_at
+          ? `Finalized ${fmtDate(run.finalized_at)}`
+          : "Signature & Date: _______________",
+      },
+    ],
+    2,
+  );
+
+  addPageFooters(pdf, companyName);
+  return pdf.output("blob");
+}
+
+export function buildExecutiveKpiPackPdf(params: {
+  companyName: string;
+  currency: string;
+  reportTitle: string;
+  sopDeadline: string;
+  kpis: MaintenanceKpiScorecard;
+}): Blob {
+  const { companyName, currency, reportTitle, sopDeadline, kpis } = params;
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  let y = drawHeader(pdf, {
+    companyName,
+    category: `SOP Phase 8 Executive Report · ${sopDeadline}`,
+    title: reportTitle,
+    statusText: kpis.availability_pct >= 85 ? "On Target" : "Attention Needed",
+    statusTone: kpis.availability_pct >= 85 ? "pass" : "warn",
+  });
+
+  y = drawSectionHeading(pdf, y, "Enterprise Maintenance KPI Scorecard (6 SOP Targets)");
+  y = drawInfoGrid(
+    pdf,
+    y,
+    [
+      { label: "Fleet Physical Availability (Target >= 85%)", value: `${kpis.availability_pct}%` },
+      { label: "Preventive Maint Compliance (Target >= 95%)", value: `${kpis.pmc_pct}%` },
+      { label: "Mean Time Between Failures (Target >= 150h)", value: `${kpis.mtbf_hours} hrs` },
+      { label: "Mean Time to Repair (Target <= 4h)", value: `${kpis.mttr_hours} hrs` },
+      { label: "First-Pick Spares Availability (Target >= 95%)", value: `${kpis.first_pick_spares_pct}%` },
+      { label: "90-Day Downtime Reduction (Target 40%)", value: `${kpis.downtime_reduction_pct}% · Mix ${kpis.scheduled_pct}/${kpis.unscheduled_pct}` },
+    ],
+    3,
+  );
+
+  y = drawSectionHeading(pdf, y, "Asset Maintenance Economics (% of RAV)");
+  y = drawTable(
+    pdf,
+    y,
+    [
+      { label: "Asset", width: 52 },
+      { label: "RAV", width: 32, align: "right" },
+      { label: "Cum. Maint", width: 32, align: "right" },
+      { label: "% of RAV", width: 24, align: "right" },
+      { label: "Recommendation", width: 42 },
+    ],
+    kpis.asset_economics.map((a) => [
+      `${a.registration} · ${a.make_model}`,
+      formatMoneyMinor(a.replacement_value_minor, currency),
+      formatMoneyMinor(a.cumulative_maintenance_minor, currency),
+      `${a.maint_pct_of_rav}%`,
+      a.recommend_replacement ? "REPLACE / DISPOSE" : "Retain & Maintain",
+    ]),
+  );
+
+  if (kpis.dealer_scorecards.length > 0) {
+    y = drawSectionHeading(pdf, y, "External Dealer Performance Scorecards");
+    drawTable(
+      pdf,
+      y,
+      [
+        { label: "Authorized Dealer", width: 64 },
+        { label: "Completed / Open", width: 34, align: "right" },
+        { label: "Avg Turnaround", width: 30, align: "right" },
+        { label: "SLA %", width: 22, align: "right" },
+        { label: "Total Spend", width: 32, align: "right" },
+      ],
+      kpis.dealer_scorecards.map((d) => [
+        d.dealer_name,
+        `${d.completed_work_orders} / ${d.open_work_orders}`,
+        `${d.avg_turnaround_hours} hrs`,
+        `${d.sla_compliance_pct}%`,
+        formatMoneyMinor(d.total_spend_minor, currency),
+      ]),
+    );
+  }
+
+  addPageFooters(pdf, companyName);
+  return pdf.output("blob");
+}
+
+export function buildAssetDisposalCertificatePdf(params: {
+  companyName: string;
+  currency: string;
+  asset: FixedAsset;
+}): Blob {
+  const { companyName, currency, asset } = params;
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  let y = drawHeader(pdf, {
+    companyName,
+    category: "SOP Phase 8 · Asset Lifecycle Governance",
+    title: `Asset Disposal Certificate — ${asset.asset_code}`,
+    statusText: asset.status === "disposed" ? "Disposed & GL Posted" : "Pending Board Clearance",
+    statusTone: asset.status === "disposed" ? "pass" : "warn",
+    issuedAt: asset.disposal_date,
+  });
+
+  y = drawInfoGrid(
+    pdf,
+    y,
+    [
+      { label: "Fixed Asset", value: `${asset.asset_code} — ${asset.name}`, sub: asset.vehicle_registration ?? asset.category },
+      { label: "Disposal Method & Buyer", value: (asset.disposal_method ?? asset.disposal_type ?? "auction").replaceAll("_", " "), sub: asset.buyer_or_auction_house ?? "Authorized buyer / auction" },
+      { label: "Acquisition Cost / Accum. Depr.", value: `${formatMoneyMinor(asset.acquisition_cost_minor, currency)} / ${formatMoneyMinor(asset.accumulated_depreciation_minor, currency)}` },
+      { label: "NBV vs Proceeds (Gain / Loss)", value: `NBV ${formatMoneyMinor(asset.net_book_value_minor, currency)} -> ${formatMoneyMinor(asset.disposal_proceeds_minor ?? 0, currency)}`, sub: asset.disposal_gain_loss_minor !== null ? `Gain/Loss: ${formatMoneyMinor(asset.disposal_gain_loss_minor, currency)}` : undefined },
+    ],
+    2,
+  );
+
+  y = drawSectionHeading(pdf, y, "4-Stage Executive & Board Disposal Sign-Offs");
+  drawTable(
+    pdf,
+    y,
+    [
+      { label: "Stage", width: 22 },
+      { label: "Executive Role", width: 52 },
+      { label: "Status", width: 30 },
+      { label: "Approver", width: 46 },
+      { label: "Decided At", width: 32 },
+    ],
+    (asset.disposal_approval_steps ?? []).map((s) => [
+      `Stage ${s.step_order}`,
+      s.role,
+      s.status.toUpperCase(),
+      s.approver_name ?? "-",
+      s.decided_at ? fmtDate(s.decided_at) : "-",
+    ]),
+  );
+
+  addPageFooters(pdf, companyName);
+  return pdf.output("blob");
+}
+
 export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
   const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
@@ -612,8 +838,8 @@ export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
       branchName: doc.branchName,
       category: "SOP Controlled Document · Phase 4",
       title: `Equipment Lease Agreement — Rental #${doc.rental.id}`,
-      statusText: sigs ? "Executed & Signed" : "Awaiting Signatures",
-      statusTone: sigs ? "pass" : "warn",
+      statusText: sigs ? "Executed & Signed" : "Lease Agreement",
+      statusTone: sigs ? "pass" : "neutral",
       issuedAt: doc.rental.created_at,
     });
 
@@ -646,21 +872,19 @@ export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
       "1. The Lessee accepts the asset subject to the 11-point pre-dispatch technical inspection and geotagged photographic record executed at handover.\n2. Operating hours, mileage allowances, fuel-to-fuel return standards, and unauthorized geofence/site deviations are reconciled upon return under DriveCore SOP Phase 7.\n3. Security deposit release is strictly subject to 4-stage departmental clearance (Operations, Maintenance, Credit Control, and General Manager).",
     );
 
-    y = drawSectionHeading(pdf, y, "Phase 4 Lease Execution E-Signatures");
+    y = drawSectionHeading(pdf, y, "Phase 4 Lease Execution Signatures");
     drawSignatureCards(pdf, y, [
       {
-        roleLabel: "Lessee / Customer E-Signature",
+        roleLabel: "Lessee / Customer Signature",
         signerName: sigs?.customer_name,
         signedAt: sigs?.customer_signed_at,
         dataUrl: sigs?.customer_signature_data_url,
-        placeholder: "Awaiting Customer E-Signature",
       },
       {
-        roleLabel: "Personal / Corporate Guarantor E-Signature",
+        roleLabel: "Personal / Corporate Guarantor Signature",
         signerName: sigs?.guarantor_name,
         signedAt: sigs?.guarantor_signed_at,
         dataUrl: sigs?.guarantor_signature_data_url,
-        placeholder: "Awaiting Guarantor E-Signature",
       },
     ]);
 
@@ -842,8 +1066,8 @@ export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
       branchName: doc.branchName,
       category: "SOP §4B Step 7 · Controlled Release",
       title: `Return-to-Service Certificate — WO #${wo.id}`,
-      statusText: rts ? "Certified & Released" : "Pending Sign-Off",
-      statusTone: rts ? "pass" : "warn",
+      statusText: rts ? "Certified & Released" : "Release Form",
+      statusTone: rts ? "pass" : "neutral",
       issuedAt: rts?.signed_at ?? wo.completed_at,
     });
 
@@ -892,7 +1116,7 @@ export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
       pdf.setFontSize(8);
       setRgb(pdf, "text", C.ink);
       pdf.text(sanitize(label), cx + 3, y + 5.5);
-      drawBadge(pdf, ok ? "PASSED" : "PENDING", cx + 3, y + 11.8, ok ? "pass" : "fail");
+      drawBadge(pdf, ok ? "PASSED" : "NOT RECORDED", cx + 3, y + 11.8, ok ? "pass" : "neutral");
     }
     y += 19;
 
@@ -966,8 +1190,8 @@ export function buildSopCertificatePdf(doc: SopCertificateDoc): Blob {
         label: "LOTO Safety Box",
         value: wo.loto_verified
           ? `LOCKED (${wo.loto_tag_number ?? "Verified"})`
-          : "PENDING LOTO",
-        sub: wo.loto_verified_by ?? "Verify isolation before starting work",
+          : "Verify before start",
+        sub: wo.loto_verified_by ?? "Lockout / Tagout isolation",
       },
     ],
     3,

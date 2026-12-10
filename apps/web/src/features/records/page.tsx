@@ -1,10 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { QrCode } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
-import { can, type Domain } from "@/lib/api/contracts";
+import {
+  can,
+  formatAssetTagCode,
+  type Domain,
+} from "@/lib/api/contracts";
 import { errorText } from "@/lib/api/client";
 import { StatePanel } from "@/components/layout/state-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,11 +24,13 @@ import { Vehicle360Panel } from "@/features/maintenance/maintenance-page";
 import { VehicleAssetCard } from "@/features/accounting/fixed-assets-panel";
 import { Customer360Panel } from "@/features/stats/customer-360-panel";
 import { VehicleDigitalFileTabs } from "@/features/srs-parity/vehicle-digital-file";
+import { TagLabelModal } from "@/features/qr/tag-label-modal";
 
 export function RecordPage({ domain }: { domain: Domain }) {
   const { record: route = [] } = useParams<{ record?: string[] }>();
   const scope = useLiveContext();
   const { user } = useSession();
+  const [tagOpen, setTagOpen] = useState(false);
   const id = route[0];
   const creating = id === "new";
   const editing = route[1] === "edit";
@@ -178,6 +186,17 @@ export function RecordPage({ domain }: { domain: Domain }) {
                 Edit {title.toLowerCase()}
               </Link>
             ) : null}
+            {"registration" in value ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTagOpen(true)}
+                className="gap-1.5"
+              >
+                <QrCode className="size-4" aria-hidden="true" />
+                QR / Barcode Tag
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               disabled={record.isFetching}
@@ -241,6 +260,28 @@ export function RecordPage({ domain }: { domain: Domain }) {
           ) : null}
         </div>
       )}
+      {"registration" in value ? (
+        <TagLabelModal
+          companyName={scope.company?.name ?? `Company #${value.company_id}`}
+          item={
+            tagOpen
+              ? {
+                  tagCode:
+                    value.asset_tag_code ??
+                    formatAssetTagCode(
+                      value.company_id,
+                      value.id,
+                      value.registration,
+                    ),
+                  title: `${value.registration} — ${value.make} ${value.model}`,
+                  subtitle: `${value.asset_class ?? "vehicle"} · ${value.vin ?? `Asset #${value.id}`}`,
+                  kindLabel: "ASSET TAG",
+                }
+              : null
+          }
+          onClose={() => setTagOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

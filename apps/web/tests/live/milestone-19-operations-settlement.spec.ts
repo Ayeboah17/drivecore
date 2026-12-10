@@ -77,7 +77,7 @@ test.describe("Milestone 19 — Phase 4/5 E-Signatures, Driver HSE Gate, 11-Poin
       "opsmanager@drivecore.demo",
       "/companies/1/rentals/601?branch=all",
     );
-    await expect(page.getByText("Awaiting Signatures")).toBeVisible();
+    await expect(page.getByText("Signature or Upload Required")).toBeVisible();
 
     // Attempt handover while contract is unsigned -> server returns 422 block
     await page.getByRole("button", { name: "Complete handover" }).click();
@@ -100,7 +100,7 @@ test.describe("Milestone 19 — Phase 4/5 E-Signatures, Driver HSE Gate, 11-Poin
       .getByRole("button", { name: "Confirm handover" })
       .click();
     await expect(handoverDialog.getByRole("alert")).toContainText(
-      /Both Customer and Guarantor e-signatures are required/i,
+      /Either digital Lease e-signatures or an uploaded signed contract/i,
     );
     await handoverDialog.getByRole("button", { name: "Cancel" }).click();
 
@@ -232,11 +232,11 @@ test.describe("Milestone 19 — Phase 4/5 E-Signatures, Driver HSE Gate, 11-Poin
     await uploadSixPhotos(dialog);
     await expect(dialog.getByText(/Photo Evidence \(6\/6\)/i)).toBeVisible();
     await dialog
-      .getByLabel("Customer signatory name (required)")
+      .getByLabel(/Customer signatory name/i)
       .fill("Daniel Obeng");
     await drawSignature(
       page,
-      dialog.getByLabel("Customer handover digital signature (required)"),
+      dialog.getByLabel(/Customer handover digital signature/i),
     );
     await dialog.getByRole("button", { name: "Confirm handover" }).click();
 
@@ -342,11 +342,11 @@ test.describe("Milestone 19 — Phase 4/5 E-Signatures, Driver HSE Gate, 11-Poin
     await page.getByRole("option", { name: "Fuel: 50% (1/2)" }).click();
     await uploadSixPhotos(retDialog);
     await retDialog
-      .getByLabel("Customer signatory name (required)")
+      .getByLabel(/Customer signatory name/i)
       .fill("Grace Yeboah");
     await drawSignature(
       page,
-      retDialog.getByLabel("Customer return digital signature (required)"),
+      retDialog.getByLabel(/Customer return digital signature/i),
     );
     await retDialog
       .getByLabel("Condition notes")

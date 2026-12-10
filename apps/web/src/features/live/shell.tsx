@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Building2, ChevronRight, MapPin, Menu } from "lucide-react";
+import { Building2, ChevronRight, MapPin, Menu, QrCode } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
+import { QuickScanModal } from "@/features/qr/quick-scan-modal";
 import { LiveNavigation } from "./navigation";
 import { WorkspaceHeader } from "./workspace-header";
 import {
@@ -195,6 +196,7 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const router = useRouter();
   const { pending, error, logout, renewCsrf } = useLiveLogout();
 
@@ -333,8 +335,19 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
                 <Selectors />
               </div>
 
-              {/* Right Cluster: Notifications + Chat + Theme Toggle + Charcoal Account Dropdown */}
+              {/* Right Cluster: Quick Scan + Notifications + Chat + Theme Toggle + Charcoal Account Dropdown */}
               <div className="flex min-w-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setScanOpen(true)}
+                  aria-label="Scan QR or barcode"
+                  className="h-9 gap-1.5 rounded-xl bg-surface/90 px-2.5 text-xs font-semibold"
+                >
+                  <QrCode className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Scan QR</span>
+                </Button>
                 <LiveNotificationsBell />
                 <LiveChatDrawer />
                 <ThemeToggle />
@@ -392,6 +405,7 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
         >
           {children}
         </main>
+        <QuickScanModal open={scanOpen} onOpenChange={setScanOpen} />
       </div>
     </DriveCoreMotionProvider>
   );

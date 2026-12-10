@@ -1177,3 +1177,46 @@ test("M19 Phase 4/5/7 routes (sign-contract, settlement GET/PATCH/submit-approva
   );
   expect(tooLargeHandover.status).toBe(413);
 });
+
+test("M20 routes (commissions, maintenance KPIs, scheduled reports, telematics, scan resolve) enforce strict allowlists", async () => {
+  for (const [method, url] of [
+    ["DELETE", "api/v1/commissions/targets/1"],
+    ["DELETE", "api/v1/commissions/runs/1"],
+    ["GET", "api/v1/telematics"],
+    ["DELETE", "api/v1/telematics/geofences/1"],
+    ["POST", "api/v1/scan/resolve"],
+    ["POST", "api/v1/reports/maintenance-kpis"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(404);
+  }
+
+  for (const [method, url] of [
+    ["GET", "api/v1/commissions/targets?company_id=1"],
+    ["POST", "api/v1/commissions/targets"],
+    ["PATCH", "api/v1/commissions/targets/1"],
+    ["GET", "api/v1/commissions/runs?company_id=1"],
+    ["POST", "api/v1/commissions/runs"],
+    ["POST", "api/v1/commissions/runs/1/submit-approval"],
+    ["POST", "api/v1/commissions/runs/1/finalize"],
+    ["GET", "api/v1/reports/maintenance-kpis?company_id=1"],
+    ["GET", "api/v1/reports/schedules?company_id=1"],
+    ["PATCH", "api/v1/reports/schedules/1"],
+    ["POST", "api/v1/reports/schedules/1/run"],
+    ["GET", "api/v1/telematics/overview?company_id=1"],
+    ["POST", "api/v1/telematics/geofences"],
+    ["PATCH", "api/v1/telematics/geofences/1"],
+    ["POST", "api/v1/telematics/ingest"],
+    ["POST", "api/v1/telematics/alerts/1/acknowledge"],
+    ["POST", "api/v1/telematics/alerts/1/create-incident"],
+    ["GET", "api/v1/scan/resolve?company_id=1&code=DC-AST-1-16-HE-CAT320-25"],
+  ] as const) {
+    const cleanPath = url.split("?")[0];
+    const res = await proxy(make(url, method), cleanPath, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status, `${method} ${url}`).toBe(200);
+  }
+});

@@ -25,6 +25,7 @@ import { PayablesPanel } from "@/features/accounting/payables-panel";
 import { CreditNotesPanel } from "@/features/accounting/credit-notes-panel";
 import { BankingReconciliationPanel } from "@/features/accounting/banking-panel";
 import { FixedAssetsPanel } from "@/features/accounting/fixed-assets-panel";
+import { SalesCommissionsPanel } from "@/features/commissions/commissions-panel";
 import {
   getArAgeing,
   getGlAccounts,
@@ -92,6 +93,7 @@ type FinanceTab =
   | "expenses"
   | "banking"
   | "assets"
+  | "commissions"
   | "ledger";
 
 const INVOICE_SORT_KEYS = [
@@ -144,6 +146,7 @@ export function LiveFinancePage() {
     rawTab === "expenses" ||
     rawTab === "banking" ||
     rawTab === "assets" ||
+    rawTab === "commissions" ||
     rawTab === "ledger" ||
     rawTab === "invoices"
       ? rawTab
@@ -392,6 +395,7 @@ export function LiveFinancePage() {
     { key: "expenses", label: "Expenses", visible: canViewExpenses },
     { key: "banking", label: "Banking & Recon", visible: hasBankingAccess },
     { key: "assets", label: "Fixed assets", visible: hasAssetsAccess },
+    { key: "commissions", label: "Sales commissions", visible: canViewInvoices },
     { key: "ledger", label: "General Ledger", visible: hasGlAccess },
   ];
 
@@ -575,6 +579,10 @@ export function LiveFinancePage() {
       ) : null}
 
       {activeTab === "assets" && hasAssetsAccess ? <FixedAssetsPanel /> : null}
+
+      {activeTab === "commissions" && canViewInvoices ? (
+        <SalesCommissionsPanel />
+      ) : null}
 
       {activeTab === "invoices" ? (
         <div className="space-y-6">

@@ -281,9 +281,9 @@ export function SopCertificateModal({
                       </p>
                     </>
                   ) : (
-                    <p className="py-6 text-center text-rose-600 font-semibold">
-                      Awaiting Customer E-Signature
-                    </p>
+                    <div className="flex h-14 items-end px-2 pb-2">
+                      <div className="w-full border-b border-slate-400" />
+                    </div>
                   )}
                 </div>
                 <div className="space-y-2 rounded-lg border border-slate-200 p-3">
@@ -313,9 +313,9 @@ export function SopCertificateModal({
                       </p>
                     </>
                   ) : (
-                    <p className="py-6 text-center text-rose-600 font-semibold">
-                      Awaiting Guarantor E-Signature
-                    </p>
+                    <div className="flex h-14 items-end px-2 pb-2">
+                      <div className="w-full border-b border-slate-400" />
+                    </div>
                   )}
                 </div>
               </div>
@@ -544,7 +544,7 @@ export function SopCertificateModal({
                             : "bg-rose-100 text-rose-800"
                         }`}
                       >
-                        {ok ? "PASSED" : "PENDING"}
+                        {ok ? "PASSED" : "NOT RECORDED"}
                       </span>
                     </div>
                   ))}
@@ -632,7 +632,7 @@ export function SopCertificateModal({
                   <p className="mt-0.5 font-mono font-bold">
                     {doc.workOrder.loto_verified
                       ? `LOCKED (${doc.workOrder.loto_tag_number ?? "Verified"})`
-                      : "PENDING LOTO"}
+                      : "Verify before start"}
                   </p>
                   <p className="text-[11px] text-slate-600">
                     {doc.workOrder.loto_verified_by ?? "Verify before work"}

@@ -62,6 +62,12 @@ const FIELD_LABELS: Record<string, string> = {
   photos: "Inspection photographs",
   signature_data_url: "Customer digital signature",
   settlement: "Return deposit settlement",
+  commission: "Sales commission",
+  disposal: "Asset disposal",
+  geofence: "Geofence",
+  telematics: "Telematics",
+  scan: "QR / Barcode scan",
+  schedule: "Report schedule",
 };
 
 const MESSAGE_REPLACEMENTS: readonly [RegExp, string][] = [

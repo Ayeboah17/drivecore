@@ -370,6 +370,9 @@ export async function requestAssetDisposal(
     disposal_type: "sold" | "decommissioned";
     disposal_date: string;
     disposal_proceeds_minor: number;
+    disposal_method?: "auction" | "private_sale" | "trade_in" | "scrap_decommission";
+    reserve_price_minor?: number;
+    buyer_or_auction_house?: string | null;
     reason: string;
   },
 ): Promise<FixedAsset> {

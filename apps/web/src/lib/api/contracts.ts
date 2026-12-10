@@ -559,6 +559,13 @@ export const vehicleSchema = z.object({
   dealer_contact: z.string().nullable().optional(),
   warranty_starts_at: z.string().nullable().optional(),
   warranty_ends_at: z.string().nullable().optional(),
+  ownership_type: z
+    .enum(["company_owned", "third_party"])
+    .optional()
+    .default("company_owned"),
+  owner_partner_name: z.string().nullable().optional().default(null),
+  replacement_value_minor: nonNegInt.nullable().optional().default(null),
+  asset_tag_code: z.string().nullable().optional().default(null),
   stats: vehicleStatsRollupSchema.optional(),
 });
 export const documentEntityTypes = [
@@ -1514,6 +1521,7 @@ export const canAccessRentals = (user: User) =>
 export const canAccessOperations = (user: User) =>
   can(user, "rentals.view") ||
   can(user, "documents.view") ||
+  can(user, "approvals.decide") ||
   isDriverRole(user);
 export const canAccessFinance = (user: User) =>
   can(user, "invoices.view") ||
@@ -2066,13 +2074,26 @@ export const vehicleComponentSchema = z.object({
   vehicle_id: numericId,
   vehicle_registration: z.string().nullable().optional().default(null),
   component_type: z.enum(["tyre", "battery"]),
-  serial_number: z.string(),
-  brand_model: z.string(),
-  position: z.enum(componentPositions),
-  installed_at: z.string(),
-  installed_odometer: nonNegInt.optional().default(0),
+  serial_number: z.string().nullable().optional().transform((v) => v ?? ""),
+  brand_model: z.string().nullable().optional().transform((v) => v ?? ""),
+  position: z.string().transform((raw): ComponentPosition => {
+    const up = raw.trim().toUpperCase();
+    if (
+      up === "FL" ||
+      up === "FR" ||
+      up === "RL" ||
+      up === "RR" ||
+      up === "SPARE" ||
+      up === "BATTERY"
+    ) {
+      return up;
+    }
+    return "BATTERY";
+  }),
+  installed_at: z.string().nullable().optional().transform((v) => v ?? ""),
+  installed_odometer: nonNegInt.nullable().optional().transform((v) => v ?? 0),
   warranty_expires_at: z.string().nullable().optional().default(null),
-  status: z.enum(["active", "replaced", "scrapped"]),
+  status: z.enum(["active", "replaced", "scrapped"]).optional().default("active"),
   replaced_at: z.string().nullable().optional().default(null),
   notes: z.string().nullable().optional().default(null),
 });
@@ -2188,6 +2209,7 @@ export const approvalTypes = [
   "refund_writeoff",
   "contract_amendment",
   "vehicle_disposal",
+  "commission_payout",
 ] as const;
 export type ApprovalType = (typeof approvalTypes)[number];
 
@@ -2199,6 +2221,7 @@ export const approvalTypeLabels: Record<ApprovalType, string> = {
   refund_writeoff: "Refund / write-off",
   contract_amendment: "Contract amendment",
   vehicle_disposal: "Vehicle disposal",
+  commission_payout: "Commission payout",
 };
 
 export const approvalStatuses = [
@@ -2578,6 +2601,29 @@ export const fixedAssetSchema = z.object({
   disposal_gain_loss_minor: z.number().int().nullable().optional().default(null),
   disposal_approval_id: numericId.nullable().optional().default(null),
   disposal_approval_status: z.string().nullable().optional().default(null),
+  disposal_method: z
+    .enum(["auction", "private_sale", "trade_in", "scrap_decommission"])
+    .nullable()
+    .optional()
+    .default(null),
+  reserve_price_minor: nonNegInt.nullable().optional().default(null),
+  buyer_or_auction_house: z.string().nullable().optional().default(null),
+  disposal_reason: z.string().nullable().optional().default(null),
+  disposal_gl_journal_entry_id: numericId.nullable().optional().default(null),
+  disposal_approval_steps: z
+    .array(
+      z.object({
+        step_order: nonNegInt,
+        role: z.string(),
+        status: z.enum(["pending", "approved", "rejected", "skipped"]),
+        approver_id: numericId.nullable().optional().default(null),
+        approver_name: z.string().nullable().optional().default(null),
+        decided_at: z.string().nullable().optional().default(null),
+        notes: z.string().nullable().optional().default(null),
+      }),
+    )
+    .optional()
+    .default([]),
 });
 export type FixedAsset = z.infer<typeof fixedAssetSchema>;
 
@@ -3599,4 +3645,307 @@ export function safeLoginReturn(raw: string | null) {
   } catch {
     return "/companies";
   }
+}
+
+// --- Milestone 20: Sales Commissions, Executive Maintenance KPIs, Scheduled Reports, Telematics & QR/Barcode ---
+
+export const salesTargetSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  user_id: numericId,
+  user_name: z.string(),
+  role: z.string().optional().default("business-accounts-manager"),
+  quarter_label: z.string(),
+  target_revenue_minor: nonNegInt,
+  collected_revenue_minor: nonNegInt.optional().default(0),
+  achievement_pct: z.number().nonnegative().optional().default(0),
+  bonus_eligible: z.boolean().optional().default(false),
+});
+export type SalesTarget = z.infer<typeof salesTargetSchema>;
+
+export const commissionLineSchema = z.object({
+  id: numericId,
+  invoice_id: numericId,
+  invoice_number: z.string(),
+  rental_id: numericId.nullable().optional().default(null),
+  vehicle_id: numericId,
+  vehicle_registration: z.string(),
+  asset_class: z.enum(["vehicle", "heavy_equipment"]).default("vehicle"),
+  ownership_type: z.enum(["company_owned", "third_party"]).default("company_owned"),
+  collected_net_minor: nonNegInt,
+  finder_user_id: numericId.nullable().optional().default(null),
+  finder_name: z.string().nullable().optional().default(null),
+  finder_rate_pct: z.number().nonnegative(),
+  finder_amount_minor: nonNegInt,
+  manager_user_id: numericId.nullable().optional().default(null),
+  manager_name: z.string().nullable().optional().default(null),
+  manager_rate_pct: z.number().nonnegative(),
+  manager_amount_minor: nonNegInt,
+  cap_limit_minor: nonNegInt,
+  cap_applied: z.boolean().optional().default(false),
+  capped_total_minor: nonNegInt,
+  quarterly_bonus_minor: nonNegInt.optional().default(0),
+});
+export type CommissionLine = z.infer<typeof commissionLineSchema>;
+
+export const commissionRunSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  period_label: z.string(),
+  quarter_label: z.string(),
+  status: z.enum([
+    "draft",
+    "pending_approval",
+    "approved",
+    "rejected",
+    "finalized",
+  ]),
+  total_eligible_revenue_minor: nonNegInt,
+  total_commission_minor: nonNegInt,
+  total_bonus_minor: nonNegInt,
+  grand_total_minor: nonNegInt,
+  approval_request_id: numericId.nullable().optional().default(null),
+  approval_status: z.string().nullable().optional().default(null),
+  approval_steps: z
+    .array(
+      z.object({
+        step_order: nonNegInt,
+        role: z.string(),
+        status: z.enum(["pending", "approved", "rejected", "skipped"]),
+        approver_id: numericId.nullable().optional().default(null),
+        approver_name: z.string().nullable().optional().default(null),
+        decided_at: z.string().nullable().optional().default(null),
+        notes: z.string().nullable().optional().default(null),
+      }),
+    )
+    .optional()
+    .default([]),
+  gl_journal_entry_id: numericId.nullable().optional().default(null),
+  calculated_by_name: z.string().nullable().optional().default(null),
+  finalized_by_name: z.string().nullable().optional().default(null),
+  finalized_at: z.string().nullable().optional().default(null),
+  created_at: z.string().nullable().optional().default(null),
+  lines: z.array(commissionLineSchema).optional().default([]),
+});
+export type CommissionRun = z.infer<typeof commissionRunSchema>;
+
+export function calculateSopCommissionDeal(params: {
+  collectedNetMinor: number;
+  ownershipType: "company_owned" | "third_party";
+  assetClass: "vehicle" | "heavy_equipment";
+}) {
+  const ratePct = params.ownershipType === "third_party" ? 10 : 3;
+  const capLimitMinor =
+    params.assetClass === "heavy_equipment" ? 10_000_000 : 5_000_000;
+  const rawFinder = Math.round((params.collectedNetMinor * ratePct) / 100);
+  const rawManager = Math.round((params.collectedNetMinor * ratePct) / 100);
+  const rawTotal = rawFinder + rawManager;
+  if (rawTotal <= capLimitMinor) {
+    return {
+      finderRatePct: ratePct,
+      managerRatePct: ratePct,
+      finderAmountMinor: rawFinder,
+      managerAmountMinor: rawManager,
+      capLimitMinor,
+      capApplied: false,
+      cappedTotalMinor: rawTotal,
+    };
+  }
+  const scaledFinder = Math.floor(capLimitMinor / 2);
+  const scaledManager = capLimitMinor - scaledFinder;
+  return {
+    finderRatePct: ratePct,
+    managerRatePct: ratePct,
+    finderAmountMinor: scaledFinder,
+    managerAmountMinor: scaledManager,
+    capLimitMinor,
+    capApplied: true,
+    cappedTotalMinor: capLimitMinor,
+  };
+}
+
+export const maintenanceKpiScorecardSchema = z.object({
+  availability_pct: z.number(),
+  pmc_pct: z.number(),
+  mtbf_hours: z.number(),
+  mttr_hours: z.number(),
+  first_pick_spares_pct: z.number(),
+  downtime_reduction_pct: z.number(),
+  scheduled_pct: z.number(),
+  unscheduled_pct: z.number(),
+  rav_threshold_pct: z.number().default(50),
+  category_availability: z
+    .array(
+      z.object({
+        category: z.string(),
+        total: nonNegInt,
+        available: nonNegInt,
+        availability_pct: z.number(),
+      }),
+    )
+    .default([]),
+  asset_economics: z
+    .array(
+      z.object({
+        vehicle_id: numericId,
+        registration: z.string(),
+        make_model: z.string(),
+        asset_class: z.string(),
+        replacement_value_minor: nonNegInt,
+        cumulative_maintenance_minor: nonNegInt,
+        maint_pct_of_rav: z.number(),
+        cost_per_km_minor: nonNegInt.nullable().optional().default(null),
+        cost_per_hour_minor: nonNegInt.nullable().optional().default(null),
+        recommend_replacement: z.boolean(),
+        fixed_asset_id: numericId.nullable().optional().default(null),
+      }),
+    )
+    .default([]),
+  hydraulic_electrical_watchlist: z
+    .array(
+      z.object({
+        vehicle_id: numericId,
+        registration: z.string(),
+        make_model: z.string(),
+        risk_system: z.enum(["hydraulic", "electrical", "hydraulic_and_electrical"]),
+        risk_level: z.enum(["high", "moderate"]),
+        open_issues_count: nonNegInt,
+        reason: z.string(),
+      }),
+    )
+    .default([]),
+  dealer_scorecards: z
+    .array(
+      z.object({
+        dealer_name: z.string(),
+        total_work_orders: nonNegInt,
+        completed_work_orders: nonNegInt,
+        open_work_orders: nonNegInt,
+        avg_turnaround_hours: z.number(),
+        sla_compliance_pct: z.number(),
+        total_spend_minor: nonNegInt,
+      }),
+    )
+    .default([]),
+});
+export type MaintenanceKpiScorecard = z.infer<
+  typeof maintenanceKpiScorecardSchema
+>;
+
+export const scheduledReportSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  report_key: z.enum([
+    "daily_handover",
+    "daily_maintenance",
+    "weekly_exec_maintenance",
+    "monthly_exec_kpi_pack",
+    "monthly_bank_reconciliation",
+    "quarterly_dealer_strategic",
+  ]),
+  title: z.string(),
+  sop_deadline: z.string(),
+  cadence: z.enum(["daily", "weekly", "monthly", "quarterly"]),
+  recipients: z.array(z.string()).default([]),
+  is_active: z.boolean().default(true),
+  last_run_at: z.string().nullable().optional().default(null),
+  last_status: z.string().nullable().optional().default(null),
+  last_dispatched_by_name: z.string().nullable().optional().default(null),
+});
+export type ScheduledReport = z.infer<typeof scheduledReportSchema>;
+
+export const geofenceSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  branch_id: numericId.nullable().optional().default(null),
+  name: z.string(),
+  center_lat: z.number(),
+  center_lng: z.number(),
+  radius_km: z.number().positive(),
+  assigned_vehicle_ids: z.array(numericId).default([]),
+  alert_on_exit: z.boolean().default(true),
+  is_active: z.boolean().default(true),
+});
+export type Geofence = z.infer<typeof geofenceSchema>;
+
+export const telematicsSnapshotSchema = z.object({
+  vehicle_id: numericId,
+  registration: z.string(),
+  make_model: z.string(),
+  asset_class: z.string().default("vehicle"),
+  latitude: z.number(),
+  longitude: z.number(),
+  speed_kmh: z.number().nonnegative(),
+  heading_deg: z.number().nonnegative().default(0),
+  ignition_on: z.boolean(),
+  odometer_km: nonNegInt,
+  engine_hours: nonNegNumber,
+  fuel_level_pct: z.number().min(0).max(100),
+  battery_voltage: z.number().nonnegative().default(24),
+  ecu_fault_codes: z.array(z.string()).default([]),
+  geofence_status: z.enum(["inside", "outside", "unassigned"]),
+  geofence_name: z.string().nullable().optional().default(null),
+  last_ping_at: z.string(),
+  provider: z.string().default("Teltonika-FMB920"),
+});
+export type TelematicsSnapshot = z.infer<typeof telematicsSnapshotSchema>;
+
+export const telematicsAlertSchema = z.object({
+  id: numericId,
+  company_id: numericId,
+  vehicle_id: numericId,
+  vehicle_registration: z.string(),
+  alert_type: z.enum([
+    "geofence_breach",
+    "fuel_loss",
+    "overspeed",
+    "ecu_fault",
+  ]),
+  severity: z.enum(["critical", "warning"]),
+  message: z.string(),
+  latitude: z.number().nullable().optional().default(null),
+  longitude: z.number().nullable().optional().default(null),
+  value_detail: z.string().nullable().optional().default(null),
+  status: z.enum(["open", "acknowledged"]),
+  incident_id: numericId.nullable().optional().default(null),
+  triggered_at: z.string(),
+  acknowledged_by_name: z.string().nullable().optional().default(null),
+});
+export type TelematicsAlert = z.infer<typeof telematicsAlertSchema>;
+
+export const telematicsOverviewSchema = z.object({
+  snapshots: z.array(telematicsSnapshotSchema).default([]),
+  geofences: z.array(geofenceSchema).default([]),
+  alerts: z.array(telematicsAlertSchema).default([]),
+});
+export type TelematicsOverview = z.infer<typeof telematicsOverviewSchema>;
+
+export const scanResolveResultSchema = z.object({
+  entity_type: z.enum(["vehicle", "part"]),
+  entity_id: numericId,
+  tag_code: z.string(),
+  title: z.string(),
+  subtitle: z.string(),
+  status: z.string(),
+  href: z.string(),
+  meta: z.record(z.string(), z.string()).optional().default({}),
+});
+export type ScanResolveResult = z.infer<typeof scanResolveResultSchema>;
+
+export function formatAssetTagCode(
+  companyId: number | string,
+  vehicleId: number,
+  registration: string,
+): string {
+  const clean = registration.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  return `DC-AST-${companyId}-${vehicleId}-${clean}`;
+}
+
+export function formatPartTagCode(
+  companyId: number | string,
+  partId: number,
+  sku: string,
+): string {
+  const clean = sku.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  return `DC-PRT-${companyId}-${partId}-${clean}`;
 }

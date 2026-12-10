@@ -355,18 +355,18 @@ export function LiveDocumentPdfModal({
                         className="h-14 w-full rounded border border-slate-100 bg-slate-50 object-contain"
                       />
                     ) : (
-                      <p className="rounded bg-slate-50 py-4 text-center text-[11px] font-semibold text-rose-600">
-                        {sig.placeholder ?? "Awaiting E-Signature"}
-                      </p>
+                      <div className="flex h-12 items-end rounded border border-slate-200 bg-white px-3 pb-2">
+                        <div className="w-full border-b border-slate-400" />
+                      </div>
                     )}
                     <p className="font-semibold text-slate-900">
-                      {sig.signerName || "Pending signature"}
+                      {sig.signerName || "Name: _______________________"}
                     </p>
-                    {sig.signedAt ? (
-                      <p className="font-mono text-[10px] text-slate-500">
-                        Signed {fmtDate(sig.signedAt)}
-                      </p>
-                    ) : null}
+                    <p className="font-mono text-[10px] text-slate-500">
+                      {sig.signedAt
+                        ? `Signed ${fmtDate(sig.signedAt)}`
+                        : "Date: _______________"}
+                    </p>
                   </div>
                 ))}
               </div>

@@ -9,12 +9,14 @@ import {
   BatteryCharging,
   Package,
   Plus,
+  QrCode,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { TyresBatteriesPanel } from "@/features/operations-srs/tyres-batteries-panel";
+import { TagLabelModal } from "@/features/qr/tag-label-modal";
 import {
   adjustPartStock,
   createPart,
@@ -27,6 +29,7 @@ import {
   can,
   canAccessInventory,
   formatMoneyMinor,
+  formatPartTagCode,
   parseMajorToMinor,
   partConditionLabels,
   type PartCondition,
@@ -113,6 +116,7 @@ export function LiveInventoryPage() {
     null | { mode: "create" } | { mode: "edit"; part: PartRecord }
   >(null);
   const [adjustPart, setAdjustPart] = useState<PartRecord | null>(null);
+  const [tagPart, setTagPart] = useState<PartRecord | null>(null);
   const [notice, setNotice] = useState("");
   const branchId = scope.branch !== "all" ? scope.branch : undefined;
 
@@ -450,32 +454,40 @@ export function LiveInventoryPage() {
                         {part.min_stock}
                       </DataTableCell>
                       <DataTableCell align="right">
-                        {canManage ? (
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setAdjustPart(part)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
-                            >
-                              <SlidersHorizontal
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                              Adjust stock
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPartDialogMode({ mode: "edit", part })
-                              }
-                              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-                            >
-                              Edit
-                            </button>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setTagPart(part)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
+                          >
+                            <QrCode className="size-3.5" aria-hidden="true" />
+                            QR Tag
+                          </button>
+                          {canManage ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setAdjustPart(part)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
+                              >
+                                <SlidersHorizontal
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                                Adjust stock
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPartDialogMode({ mode: "edit", part })
+                                }
+                                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                              >
+                                Edit
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
                       </DataTableCell>
                     </DataTableRow>
                   );
@@ -606,6 +618,25 @@ export function LiveInventoryPage() {
           setNotice(`Stock adjusted for ${part.sku} — now ${part.on_hand} on hand.`);
           void refreshInventory();
         }}
+      />
+
+      <TagLabelModal
+        companyName={scope.company?.name ?? `Company #${scope.companyId}`}
+        item={
+          tagPart
+            ? {
+                tagCode: formatPartTagCode(
+                  scope.companyId,
+                  tagPart.id,
+                  tagPart.sku,
+                ),
+                title: `${tagPart.sku} — ${tagPart.name}`,
+                subtitle: `${partConditionLabels[tagPart.part_condition ?? "brand_new_oem"]}${tagPart.oem_part_number ? ` · OEM ${tagPart.oem_part_number}` : ""}`,
+                kindLabel: "OEM PART TAG",
+              }
+            : null
+        }
+        onClose={() => setTagPart(null)}
       />
     </ViewFadeIn>
   );

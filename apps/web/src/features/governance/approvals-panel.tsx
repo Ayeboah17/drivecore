@@ -423,7 +423,7 @@ export function ApprovalsPanel() {
                 </label>
                 <Input
                   id="apr-prev"
-                  placeholder="e.g. ZMW 50,000"
+                  placeholder="e.g. GHC 50,000"
                   value={prevValue}
                   onChange={(e) => setPrevValue(e.target.value)}
                   disabled={busy}
@@ -435,7 +435,7 @@ export function ApprovalsPanel() {
                 </label>
                 <Input
                   id="apr-req"
-                  placeholder="e.g. ZMW 100,000"
+                  placeholder="e.g. GHC 100,000"
                   value={reqValue}
                   onChange={(e) => setReqValue(e.target.value)}
                   disabled={busy}

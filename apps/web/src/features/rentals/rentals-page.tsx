@@ -14,6 +14,7 @@ import {
   FileText,
   PenLine,
   Printer,
+  Upload,
   UserCheck,
   X,
   XCircle,
@@ -21,6 +22,10 @@ import {
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { EntityDocumentsPanel } from "@/features/documents/documents-panel";
+import {
+  listDocuments,
+  uploadDocument,
+} from "@/features/documents/service";
 import {
   LiveDocumentPdfModal,
   type LivePdfDocument,
@@ -1372,6 +1377,8 @@ export function RentalDetailPage() {
   const [amendError, setAmendError] = useState<string | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
+  const [contractUploading, setContractUploading] = useState(false);
+  const [contractUploadErr, setContractUploadErr] = useState<string | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [certificateDoc, setCertificateDoc] =
     useState<SopCertificateDoc | null>(null);
@@ -1393,6 +1400,26 @@ export function RentalDetailPage() {
         signal,
       ),
     enabled: valid && canView && !!scope.companyId,
+    staleTime: 0,
+  });
+
+  const rentalDocsQuery = useQuery({
+    queryKey: [...scope.key, "documents", "rental", rentalId, "contract-check"],
+    queryFn: ({ signal }) =>
+      listDocuments(
+        {
+          companyId: scope.companyId,
+          branch: scope.branch,
+          entityType: "rental",
+          entityId: Number(rentalId),
+        },
+        signal,
+      ),
+    enabled:
+      valid &&
+      canView &&
+      !!scope.companyId &&
+      (can(user!, "documents.view") || driverOnly),
     staleTime: 0,
   });
 
@@ -1471,9 +1498,43 @@ export function RentalDetailPage() {
     rental.contract_signatures?.customer_signature_data_url &&
       rental.contract_signatures?.guarantor_signature_data_url,
   );
+  const uploadedContractDocs = (rentalDocsQuery.data?.items ?? []).filter(
+    (d) => d.category === "contract",
+  );
+  const hasUploadedContract = uploadedContractDocs.length > 0;
+  const leaseExecuted = leaseSigned || hasUploadedContract;
   const driverBlocked =
     rental.driver_compliance_status === "expired" ||
     rental.driver_compliance_status === "missing";
+
+  async function handleUploadSignedContract(file: File | null) {
+    if (!file || contractUploading) return;
+    setContractUploading(true);
+    setContractUploadErr(null);
+    const ac = new AbortController();
+    try {
+      await uploadDocument(
+        {
+          companyId: rental.company_id,
+          branchId: rental.branch_id,
+          file,
+          category: "contract",
+          entityType: "rental",
+          entityId: rental.id,
+        },
+        ac.signal,
+      );
+      setNotice(`Signed contract "${file.name}" uploaded for Rental #${rental.id}.`);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: [...scope.key, "documents"] }),
+        client.invalidateQueries({ queryKey: [...scope.key, "rentals", rentalId] }),
+      ]);
+    } catch (err) {
+      setContractUploadErr(errorText(err));
+    } finally {
+      setContractUploading(false);
+    }
+  }
 
   const rentalPdfSignatures = [
     {
@@ -1481,14 +1542,12 @@ export function RentalDetailPage() {
       signerName: rental.contract_signatures?.customer_name ?? null,
       signedAt: rental.contract_signatures?.customer_signed_at ?? null,
       dataUrl: rental.contract_signatures?.customer_signature_data_url ?? null,
-      placeholder: "Awaiting Customer E-Signature",
     },
     {
       roleLabel: "Guarantor Lease Signature",
       signerName: rental.contract_signatures?.guarantor_name ?? null,
       signedAt: rental.contract_signatures?.guarantor_signed_at ?? null,
       dataUrl: rental.contract_signatures?.guarantor_signature_data_url ?? null,
-      placeholder: "Awaiting Guarantor E-Signature",
     },
     ...(handoverInspection?.signature_data_url
       ? [
@@ -1976,25 +2035,64 @@ export function RentalDetailPage() {
             </div>
             <div>
               <dt className="text-label text-muted-foreground">
-                Saved E-Signatures
+                Lease Execution (Digital or Signed Upload)
               </dt>
               <dd className="mt-1.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusDotBadge tone={leaseSigned ? "success" : "warning"}>
+                  <StatusDotBadge tone={leaseExecuted ? "success" : "warning"}>
                     {leaseSigned
                       ? "Customer & Guarantor Signed"
-                      : "Awaiting Signatures"}
+                      : hasUploadedContract
+                        ? "Signed Contract Uploaded"
+                        : "Signature or Upload Required"}
                   </StatusDotBadge>
                   {canManage && rental.status !== "returned" ? (
-                    <button
-                      type="button"
-                      onClick={() => setSignOpen(true)}
-                      className="text-xs font-semibold text-link hover:underline"
-                    >
-                      {leaseSigned ? "Update" : "Sign now"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSignOpen(true)}
+                        className="text-xs font-semibold text-link hover:underline"
+                      >
+                        {leaseSigned ? "Update e-sign" : "Sign digitally"}
+                      </button>
+                      {canUploadDocs ? (
+                        <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-link hover:underline">
+                          <Upload className="size-3" aria-hidden="true" />
+                          <span>
+                            {contractUploading
+                              ? "Uploading…"
+                              : "Upload signed contract"}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            aria-label="Upload signed contract"
+                            className="sr-only"
+                            disabled={contractUploading}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] ?? null;
+                              void handleUploadSignedContract(f);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
+                {contractUploadErr ? (
+                  <p role="alert" className="text-xs text-danger-foreground">
+                    {contractUploadErr}
+                  </p>
+                ) : null}
+                {hasUploadedContract ? (
+                  <p className="text-xs text-success-foreground">
+                    Signed contract on file:{" "}
+                    <span className="font-medium">
+                      {uploadedContractDocs[0]?.original_name ?? "Contract document"}
+                    </span>
+                  </p>
+                ) : null}
                 {leaseSigned && rental.contract_signatures ? (
                   <div className="grid gap-2">
                     <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
@@ -2039,12 +2137,12 @@ export function RentalDetailPage() {
                       </p>
                     </div>
                   </div>
-                ) : (
+                ) : !hasUploadedContract ? (
                   <p className="text-xs text-muted-foreground">
-                    Both Customer and Guarantor signatures are required before
-                    handover.
+                    Either sign digitally (Customer &amp; Guarantor) OR upload
+                    the signed contract/agreement file before handover.
                   </p>
-                )}
+                ) : null}
                 {handoverInspection?.signature_data_url ? (
                   <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
                     <p className="text-[10px] font-semibold uppercase text-muted-foreground">
@@ -2123,6 +2221,7 @@ export function RentalDetailPage() {
       <HandoverReturnDialog
         rental={transitionMode ? rental : null}
         mode={transitionMode ?? "handover"}
+        hasUploadedContract={hasUploadedContract}
         scheduledAt={
           transitionMode === "handover"
             ? rentalWindow.starts_at

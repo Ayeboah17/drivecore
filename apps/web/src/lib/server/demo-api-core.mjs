@@ -85,6 +85,12 @@ let quotations = new Map();
 let reservations = new Map();
 let rentals = new Map();
 let rentalSettlements = new Map();
+let salesTargets = new Map();
+let commissionRuns = new Map();
+let scheduledReports = new Map();
+let geofences = new Map();
+let telematicsSnapshots = new Map();
+let telematicsAlerts = new Map();
 let invoices = new Map();
 let payments = new Map();
 let refunds = new Map();
@@ -764,6 +770,12 @@ function reset() {
   ]);
   quotations = new Map();
   rentalSettlements = new Map();
+  salesTargets = new Map();
+  commissionRuns = new Map();
+  scheduledReports = new Map();
+  geofences = new Map();
+  telematicsSnapshots = new Map();
+  telematicsAlerts = new Map();
   invoices = new Map();
   payments = new Map();
   refunds = new Map();
@@ -1443,8 +1455,8 @@ function seedDemo() {
   vehicles = new Map([
     [10, { ...demoBase, id: 10, registration: "GW-4821-24", vin: "JTEBU3FJ7PK294821", make: "Toyota", model: "Land Cruiser Prado", year: 2024, category: "suv", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Airport Bay 1", odometer: 28450, odometer_unit: "km", daily_rate_minor: 185000, functions: ["awd_4x4", "automatic", "gps_tracker", "chauffeur_ready"], status: "available", acquisition_date: "2024-03-15", acquisition_cost_minor: 85000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1950000, financing_end_date: "2028-03-15", current_book_value_minor: 68000000, residual_value_minor: 25000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-COMP-2026-4821", insurance_expires_at: day(210), roadworthy_expires_at: day(18), licence_expires_at: day(145) }],
     [11, { ...demoBase, id: 11, registration: "GE-9104-23", vin: "MROHA3CD102199104", make: "Toyota", model: "Hilux Double Cab 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "manual", current_location: "GoldFields Tarkwa Site", odometer: 64210, odometer_unit: "km", daily_rate_minor: 145000, functions: ["awd_4x4", "mining_spec", "gps_tracker"], status: "rented", acquisition_date: "2023-06-10", acquisition_cost_minor: 54000000, financing_type: "finance_lease", financing_provider: "Ecobank Leasing", financing_monthly_minor: 1250000, financing_end_date: "2027-06-10", current_book_value_minor: 39600000, residual_value_minor: 15000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-FLT-9104", insurance_expires_at: day(160), roadworthy_expires_at: day(95), licence_expires_at: day(160) }],
-    [12, { ...demoBase, id: 12, registration: "GR-3310-25", vin: "W1KZF8DB9SA033310", make: "Mercedes-Benz", model: "E 300 Executive", year: 2025, category: "luxury", fuel_type: "petrol", transmission: "automatic", current_location: "Accra Airport VIP Lounge", odometer: 11200, odometer_unit: "km", daily_rate_minor: 260000, functions: ["automatic", "chauffeur_ready", "airport_vip"], status: "available", acquisition_date: "2025-01-20", acquisition_cost_minor: 112000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 98500000, residual_value_minor: 40000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-VIP-3310", insurance_expires_at: day(310), roadworthy_expires_at: day(290), licence_expires_at: day(310) }],
-    [13, { ...demoBase, id: 13, registration: "GT-7742-22", vin: "JTFSX23P206077742", make: "Toyota", model: "HiAce Commuter 15-Seater", year: 2022, category: "van_minibus", fuel_type: "diesel", transmission: "manual", current_location: "Accra Main Workshop Bay 2", odometer: 118400, odometer_unit: "km", daily_rate_minor: 165000, functions: ["passenger_van", "ac_dual_zone"], status: "maintenance", acquisition_date: "2022-05-01", acquisition_cost_minor: 49000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 29400000, residual_value_minor: 12000000, insurance_provider: "Hollard Ghana", insurance_policy_number: "HOL-BUS-7742", insurance_expires_at: day(-5), roadworthy_expires_at: day(45), licence_expires_at: day(80) }],
+    [12, { ...demoBase, id: 12, registration: "GR-3310-25", vin: "W1KZF8DB9SA033310", make: "Mercedes-Benz", model: "E 300 Executive", year: 2025, category: "luxury", fuel_type: "petrol", transmission: "automatic", current_location: "Accra Airport VIP Lounge", odometer: 11200, odometer_unit: "km", daily_rate_minor: 260000, functions: ["automatic", "chauffeur_ready", "airport_vip"], status: "available", acquisition_date: "2025-01-20", acquisition_cost_minor: 112000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 98500000, residual_value_minor: 40000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-VIP-3310", insurance_expires_at: day(310), roadworthy_expires_at: day(290), licence_expires_at: day(310), ownership_type: "third_party", owner_partner_name: "Accra Prestige Fleet Partners", replacement_value_minor: 115000000 }],
+    [13, { ...demoBase, id: 13, registration: "GT-7742-22", vin: "JTFSX23P206077742", make: "Toyota", model: "HiAce Commuter 15-Seater", year: 2022, category: "van_minibus", fuel_type: "diesel", transmission: "manual", current_location: "Accra Main Workshop Bay 2", odometer: 118400, odometer_unit: "km", daily_rate_minor: 165000, functions: ["passenger_van", "ac_dual_zone"], status: "maintenance", acquisition_date: "2022-05-01", acquisition_cost_minor: 49000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 29400000, residual_value_minor: 12000000, insurance_provider: "Hollard Ghana", insurance_policy_number: "HOL-BUS-7742", insurance_expires_at: day(-5), roadworthy_expires_at: day(45), licence_expires_at: day(80), ownership_type: "company_owned", replacement_value_minor: 750000 }],
     [14, { ...demoBase, id: 14, branch_id: 5, registration: "AS-5518-24", vin: "JTDKBRFU9R3055518", make: "Toyota", model: "Corolla Cross Hybrid", year: 2024, category: "suv", fuel_type: "hybrid", transmission: "cvt", current_location: "Kumasi Branch Yard", odometer: 19300, odometer_unit: "km", daily_rate_minor: 110000, functions: ["automatic", "fuel_saver", "gps_tracker"], status: "available", acquisition_date: "2024-08-01", acquisition_cost_minor: 42000000, financing_type: "operating_lease", financing_provider: "CalBank Fleet", financing_monthly_minor: 980000, financing_end_date: "2027-08-01", current_book_value_minor: 37800000, residual_value_minor: 14000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-KUM-5518", insurance_expires_at: day(240), roadworthy_expires_at: day(210), licence_expires_at: day(240) }],
     [15, { ...demoBase, id: 15, registration: "GW-6090-23", vin: "6FPPXXMJ2PN606090", make: "Ford", model: "Ranger Wildtrak 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "automatic", current_location: "Bodyshop Yard", odometer: 51800, odometer_unit: "km", daily_rate_minor: 160000, functions: ["awd_4x4", "automatic", "tow_bar"], status: "awaiting_repair", acquisition_date: "2023-09-12", acquisition_cost_minor: 62000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1420000, financing_end_date: "2027-09-12", current_book_value_minor: 48200000, residual_value_minor: 18000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-4X4-6090", insurance_expires_at: day(120), roadworthy_expires_at: day(90), licence_expires_at: day(120), asset_class: "vehicle", primary_meter: "km", engine_hours: 0, maintenance_responsibility: "internal_workshop" }],
     [16, { ...demoBase, id: 16, registration: "HE-CAT320-25", vin: "CAT0320DK88412", make: "Caterpillar", model: "320D Hydraulic Excavator", year: 2025, category: "excavator", fuel_type: "diesel", transmission: "automatic", current_location: "Tema Heavy Yard Bay A", odometer: 0, odometer_unit: "km", daily_rate_minor: 420000, functions: ["heavy_duty", "mining_spec", "gps_tracker"], status: "available", acquisition_date: "2025-02-10", acquisition_cost_minor: 285000000, financing_type: "loan", financing_provider: "Stanbic Heavy Asset Finance", financing_monthly_minor: 6200000, financing_end_date: "2030-02-10", current_book_value_minor: 262000000, residual_value_minor: 85000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-HE-320D", insurance_expires_at: day(260), roadworthy_expires_at: day(190), licence_expires_at: day(260), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 1245, motor_serial_number: "CAT-C7.1-88412", hydraulic_system_spec: "350 bar axial piston / ISO VG 46", electrical_system_voltage: "24V Dual Battery", maintenance_responsibility: "external_dealer", dealer_name: "Zonda Triton Motors", dealer_contact: "+233 30 200 4411 · warranty@zondatriton.gh", warranty_starts_at: day(-180), warranty_ends_at: day(365) }],
@@ -1524,7 +1536,7 @@ function seedDemo() {
 
   vehicleComponents = new Map([
     [170, { id: 170, company_id: 1, branch_id: 2, vehicle_id: 10, component_type: "tyre", serial_number: "MCH-AT-2024-8841", brand_model: "Michelin LTX Trail 265/65R17", position: "FL", installed_at: day(-150), installed_odometer: 18200, warranty_expires_at: day(580), status: "active", replaced_at: null, notes: "Tread depth 7.5mm at last check." }],
-    [171, { id: 171, company_id: 1, branch_id: 2, vehicle_id: 11, component_type: "battery", serial_number: "VRT-HD-2025-1102", brand_model: "Varta Silver Dynamic 95Ah", position: "Main", installed_at: day(-90), installed_odometer: 55100, warranty_expires_at: day(640), status: "active", replaced_at: null, notes: "Heavy-duty mining spec." }],
+    [171, { id: 171, company_id: 1, branch_id: 2, vehicle_id: 11, component_type: "battery", serial_number: "VRT-HD-2025-1102", brand_model: "Varta Silver Dynamic 95Ah", position: "BATTERY", installed_at: day(-90), installed_odometer: 55100, warranty_expires_at: day(640), status: "active", replaced_at: null, notes: "Heavy-duty mining spec." }],
   ]);
 
   fuelTransactions = new Map([
@@ -1806,6 +1818,40 @@ function seedDemo() {
   auditEvents = new Map([
     [950, { id: 950, company_id: 1, actor_name: "Ama Osei (Operations Mgr)", action: "rental.handed_over", entity_type: "rental", entity_id: 600, summary: "Handed over Rental #600 (GE-9104-23) at 63,800 km.", created_at: iso(-70) }],
     [951, { id: 951, company_id: 1, actor_name: "Efua Appiah (Finance Mgr)", action: "credit_note.posted", entity_type: "credit_note", entity_id: 255, summary: "Posted CN-00255 against INV-00240 (GHS 1,150.00).", created_at: iso(-100) }],
+  ]);
+
+  salesTargets = new Map([
+    [960, { id: 960, company_id: 1, user_id: 7, user_name: "Abena Yeboah (Business Accounts)", role: "business-accounts-manager", quarter_label: "2026-Q4", target_revenue_minor: 600000 }],
+    [961, { id: 961, company_id: 1, user_id: 13, user_name: "Fiifi Asante (Commercial Mgr)", role: "commercial-manager", quarter_label: "2026-Q4", target_revenue_minor: 2500000 }],
+  ]);
+
+  scheduledReports = new Map([
+    [970, { id: 970, company_id: 1, report_key: "daily_handover", title: "Daily Handover Report", sop_deadline: "4:30 PM daily", cadence: "daily", recipients: ["opsmanager@drivecore.demo", "gm@drivecore.demo"], is_active: true, last_run_at: iso(-18), last_status: "delivered", last_dispatched_by_name: "System Scheduler" }],
+    [971, { id: 971, company_id: 1, report_key: "daily_maintenance", title: "Daily Maintenance Status Report", sop_deadline: "Daily", cadence: "daily", recipients: ["maintmanager@drivecore.demo", "coo@drivecore.demo"], is_active: true, last_run_at: iso(-16), last_status: "delivered", last_dispatched_by_name: "System Scheduler" }],
+    [972, { id: 972, company_id: 1, report_key: "weekly_exec_maintenance", title: "Executive Maintenance Dashboard", sop_deadline: "Tuesday, 9:00 AM", cadence: "weekly", recipients: ["gm@drivecore.demo", "coo@drivecore.demo", "ceo@drivecore.demo"], is_active: true, last_run_at: iso(-96), last_status: "delivered", last_dispatched_by_name: "System Scheduler" }],
+    [973, { id: 973, company_id: 1, report_key: "monthly_exec_kpi_pack", title: "Monthly Executive KPI Pack", sop_deadline: "Seventh business day", cadence: "monthly", recipients: ["ceo@drivecore.demo", "board@drivecore.demo", "gm@drivecore.demo"], is_active: true, last_run_at: iso(-240), last_status: "delivered", last_dispatched_by_name: "System Scheduler" }],
+    [974, { id: 974, company_id: 1, report_key: "monthly_bank_reconciliation", title: "Bank Reconciliation Report", sop_deadline: "Tenth day of the month", cadence: "monthly", recipients: ["financemanager@drivecore.demo", "auditor@drivecore.demo"], is_active: true, last_run_at: iso(-200), last_status: "delivered", last_dispatched_by_name: "System Scheduler" }],
+    [975, { id: 975, company_id: 1, report_key: "quarterly_dealer_strategic", title: "Quarterly Dealer & Strategic Review", sop_deadline: "Within 15 days of quarter-end", cadence: "quarterly", recipients: ["coo@drivecore.demo", "ceo@drivecore.demo", "board@drivecore.demo"], is_active: true, last_run_at: null, last_status: null, last_dispatched_by_name: null }],
+  ]);
+
+  geofences = new Map([
+    [980, { id: 980, company_id: 1, branch_id: 2, name: "Accra Airport HQ Zone", center_lat: 5.6052, center_lng: -0.1668, radius_km: 12, assigned_vehicle_ids: [10, 12, 17], alert_on_exit: true, is_active: true }],
+    [981, { id: 981, company_id: 1, branch_id: 2, name: "Tema Heavy Equipment Yard", center_lat: 5.6698, center_lng: -0.0166, radius_km: 8, assigned_vehicle_ids: [16], alert_on_exit: true, is_active: true }],
+    [982, { id: 982, company_id: 1, branch_id: 2, name: "GoldFields Tarkwa Mining Site", center_lat: 5.3018, center_lng: -1.9886, radius_km: 25, assigned_vehicle_ids: [11], alert_on_exit: true, is_active: true }],
+    [983, { id: 983, company_id: 1, branch_id: 5, name: "Kumasi Branch Corridor", center_lat: 6.6885, center_lng: -1.6244, radius_km: 15, assigned_vehicle_ids: [14], alert_on_exit: true, is_active: true }],
+  ]);
+
+  telematicsSnapshots = new Map([
+    [10, { vehicle_id: 10, registration: "GW-4821-24", make_model: "Toyota Land Cruiser Prado", asset_class: "vehicle", latitude: 5.6058, longitude: -0.1661, speed_kmh: 0, heading_deg: 90, ignition_on: false, odometer_km: 28450, engine_hours: 0, fuel_level_pct: 92, battery_voltage: 12.7, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.1), provider: "Teltonika-FMB920" }],
+    [11, { vehicle_id: 11, registration: "GE-9104-23", make_model: "Toyota Hilux Double Cab 4x4", asset_class: "vehicle", latitude: 5.3125, longitude: -1.9742, speed_kmh: 48, heading_deg: 215, ignition_on: true, odometer_km: 64210, engine_hours: 0, fuel_level_pct: 58, battery_voltage: 14.1, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "GoldFields Tarkwa Mining Site", last_ping_at: iso(-0.05), provider: "Teltonika-FMB920" }],
+    [12, { vehicle_id: 12, registration: "GR-3310-25", make_model: "Mercedes-Benz E 300 Executive", asset_class: "vehicle", latitude: 5.6041, longitude: -0.1712, speed_kmh: 0, heading_deg: 0, ignition_on: false, odometer_km: 11200, engine_hours: 0, fuel_level_pct: 100, battery_voltage: 12.8, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.2), provider: "Teltonika-FMB920" }],
+    [14, { vehicle_id: 14, registration: "AS-5518-24", make_model: "Toyota Corolla Cross Hybrid", asset_class: "vehicle", latitude: 6.6912, longitude: -1.6198, speed_kmh: 0, heading_deg: 180, ignition_on: false, odometer_km: 19300, engine_hours: 0, fuel_level_pct: 84, battery_voltage: 12.9, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Kumasi Branch Corridor", last_ping_at: iso(-0.15), provider: "Traccar-OBD" }],
+    [16, { vehicle_id: 16, registration: "HE-CAT320-25", make_model: "Caterpillar 320D Hydraulic Excavator", asset_class: "heavy_equipment", latitude: 5.6704, longitude: -0.0159, speed_kmh: 0, heading_deg: 45, ignition_on: true, odometer_km: 0, engine_hours: 1245, fuel_level_pct: 76, battery_voltage: 24.4, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Tema Heavy Equipment Yard", last_ping_at: iso(-0.08), provider: "CAT-VisionLink" }],
+    [17, { vehicle_id: 17, registration: "HE-GEN150-24", make_model: "Perkins 150 kVA Silent Power Generator", asset_class: "heavy_equipment", latitude: 5.6062, longitude: -0.1652, speed_kmh: 0, heading_deg: 0, ignition_on: false, odometer_km: 0, engine_hours: 980, fuel_level_pct: 88, battery_voltage: 24.2, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.3), provider: "Perkins-Telematics" }],
+  ]);
+
+  telematicsAlerts = new Map([
+    [990, { id: 990, company_id: 1, vehicle_id: 11, vehicle_registration: "GE-9104-23", alert_type: "fuel_loss", severity: "warning", message: "Abnormal fuel consumption (41.05 L/100km) detected on Tarkwa haul route.", latitude: 5.3125, longitude: -1.9742, value_detail: "41.05 L/100km vs 14.0 baseline", status: "open", incident_id: null, triggered_at: iso(-18), acknowledged_by_name: null }],
   ]);
 
   nextId = 1000;
@@ -5203,7 +5249,45 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       }
       if (rec.entity_type === "fixed_asset" && rec.entity_id) {
         const fa = fixedAssets.get(rec.entity_id);
-        if (fa) fa.disposal_approval_status = rec.status;
+        if (fa) {
+          fa.disposal_approval_status = rec.status;
+          if (rec.status === "approved") {
+            const nid = nextId++;
+            notifications.set(nid, {
+              id: nid,
+              company_id: fa.company_id,
+              branch_id: fa.branch_id,
+              required_permission: "invoices.manage",
+              severity: "info",
+              title: `Board Approved Asset Disposal — ${fa.asset_code}`,
+              body: `All 4 executive stages (GM, COO, CEO, Board) approved disposal of ${fa.name}. Ready for Finance final derecognition and GL posting.`,
+              href: `/companies/${fa.company_id}/finance?tab=assets&branch=all`,
+              read_by: [],
+              created_at: nowIso,
+            });
+          }
+        }
+      }
+      if (rec.entity_type === "commission_run" && rec.entity_id) {
+        const cr = commissionRuns.get(rec.entity_id);
+        if (cr) {
+          cr.status = rec.status === "approved" ? "approved" : "rejected";
+          if (rec.status === "approved") {
+            const nid = nextId++;
+            notifications.set(nid, {
+              id: nid,
+              company_id: cr.company_id,
+              branch_id: null,
+              required_permission: "invoices.manage",
+              severity: "info",
+              title: `GM Approved Commission Schedule — ${cr.period_label}`,
+              body: `General Manager approved Commission Run #${cr.id}. Ready for Finance finalization and GL posting.`,
+              href: `/companies/${cr.company_id}/finance?tab=commissions&branch=all`,
+              read_by: [],
+              created_at: nowIso,
+            });
+          }
+        }
       }
       if (rec.entity_type === "rental_settlement" && rec.entity_id) {
         const st = rentalSettlements.get(rec.entity_id);
@@ -5835,7 +5919,18 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         }
       }
       const aprId = nextId++;
-      const proceeds = Number(input.disposal_proceeds_minor ?? 0);
+      const proceeds = Number(input.disposal_proceeds_minor ?? input.reserve_price_minor ?? 0);
+      const reserveMinor = Number(input.reserve_price_minor ?? proceeds);
+      const dispMethod = String(input.disposal_method ?? "auction");
+      const buyerOrAuction = input.buyer_or_auction_house
+        ? String(input.buyer_or_auction_house).trim()
+        : null;
+      const reason = String(input.reason ?? "Fleet lifecycle disposal").trim();
+      const disposalChain = demoSeeded
+        ? ["general-manager", "coo", "ceo", "board-member"]
+        : [];
+      const steps = buildStepsFromChain(disposalChain);
+      const nowIso = new Date().toISOString();
       approvalRequests.set(aprId, {
         id: aprId,
         company_id: asset.company_id,
@@ -5843,32 +5938,63 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         type: "vehicle_disposal",
         entity_type: "fixed_asset",
         entity_id: asset.id,
-        title: `Asset disposal · ${asset.asset_code}`,
+        title: `4-Stage Asset Disposal · ${asset.asset_code} (${asset.name})`,
         requester_id: user.id,
         requester_name: user.name,
         approver_id: null,
         approver_name: null,
         previous_value: `NBV ${(asset.net_book_value_minor / 100).toFixed(2)}`,
-        requested_value: `${input.disposal_type ?? "sold"} · ${(proceeds / 100).toFixed(2)}`,
+        requested_value: `${dispMethod} · Reserve ${(reserveMinor / 100).toFixed(2)}`,
         approved_value: null,
-        reason: String(input.reason ?? "Fleet disposal"),
+        reason,
         decision_notes: null,
         status: "pending",
+        current_step_order: steps.length > 0 ? 1 : null,
+        required_role: steps[0]?.role ?? null,
+        steps,
         decided_at: null,
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
       });
       asset.status = "pending_disposal";
       asset.disposal_type = String(input.disposal_type ?? "sold");
-      asset.disposal_date = String(input.disposal_date ?? new Date().toISOString().slice(0, 10));
+      asset.disposal_method = dispMethod;
+      asset.reserve_price_minor = reserveMinor;
+      asset.buyer_or_auction_house = buyerOrAuction;
+      asset.disposal_reason = reason;
+      asset.disposal_date = String(input.disposal_date ?? nowIso.slice(0, 10));
       asset.disposal_proceeds_minor = proceeds;
       asset.disposal_approval_id = aprId;
       asset.disposal_approval_status = "pending";
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: asset.company_id,
+        actor_name: user.name,
+        action: "fixed_asset.disposal_requested",
+        entity_type: "fixed_asset",
+        entity_id: asset.id,
+        summary: `Initiated 4-stage disposal (GM -> COO -> CEO -> Board) for ${asset.asset_code} via ${dispMethod}.`,
+        created_at: nowIso,
+      });
       completedWrites++;
-      json(200, { data: asset });
+      json(200, {
+        data: {
+          ...asset,
+          disposal_approval_steps: steps,
+        },
+      });
       return;
     } else {
       if (asset.disposal_approval_status !== "approved") {
-        fail(409);
+        if (demoSeeded) {
+          fail(422, {
+            disposal: [
+              "Asset disposal cannot be finalized until all 4 executive stages (General Manager, COO, CEO, and Board Director) are approved.",
+            ],
+          });
+        } else {
+          fail(409);
+        }
         return;
       }
       const proceeds = Number(
@@ -5890,13 +6016,40 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             ? [{ code: "5900", debit: Math.abs(gainLoss), credit: 0 }]
             : []),
       ];
-      postGl(asset.company_id, asset.branch_id, "asset_disposal", asset.id, `Asset disposal ${asset.asset_code}`, lines);
+      const je = postGl(
+        asset.company_id,
+        asset.branch_id,
+        "asset_disposal",
+        asset.id,
+        `Asset disposal ${asset.asset_code}`,
+        lines,
+      );
+      asset.disposal_gl_journal_entry_id = je?.id ?? null;
       if (asset.vehicle_id) {
         const veh = vehicles.get(asset.vehicle_id);
         if (veh) veh.status = asset.disposal_type ?? "sold";
       }
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: asset.company_id,
+        actor_name: user.name,
+        action: "fixed_asset.disposed",
+        entity_type: "fixed_asset",
+        entity_id: asset.id,
+        summary: `Finalized disposal of ${asset.asset_code} (proceeds ${(proceeds / 100).toFixed(2)}, gain/loss ${(gainLoss / 100).toFixed(2)}).`,
+        created_at: new Date().toISOString(),
+      });
+      const apr = asset.disposal_approval_id
+        ? approvalRequests.get(asset.disposal_approval_id)
+        : null;
       completedWrites++;
-      json(200, { data: asset });
+      json(200, {
+        data: {
+          ...asset,
+          disposal_approval_steps: apr?.steps ?? [],
+        },
+      });
       return;
     }
   }
@@ -5909,11 +6062,21 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       }
       const companyId = Number(url.searchParams.get("company_id"));
       const vehFilter = url.searchParams.get("vehicle_id");
-      const rows = [...fixedAssets.values()].filter(
-        (a) =>
-          a.company_id === companyId &&
-          (!vehFilter || a.vehicle_id === Number(vehFilter)),
-      );
+      const rows = [...fixedAssets.values()]
+        .filter(
+          (a) =>
+            a.company_id === companyId &&
+            (!vehFilter || a.vehicle_id === Number(vehFilter)),
+        )
+        .map((a) => {
+          const apr = a.disposal_approval_id
+            ? approvalRequests.get(a.disposal_approval_id)
+            : null;
+          return {
+            ...a,
+            disposal_approval_steps: apr?.steps ?? [],
+          };
+        });
       json(200, {
         data: rows,
         meta: { current_page: 1, last_page: 1, per_page: 25, total: rows.length },
@@ -8738,6 +8901,932 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     return;
   }
 
+  // --- Milestone 20: Sales Commissions, Executive Maintenance KPIs, Scheduled Reports, Telematics & QR Scan ---
+  if (url.pathname === "/api/v1/commissions/targets" && req.method === "GET") {
+    const companyId = Number(url.searchParams.get("company_id"));
+    const rows = [...salesTargets.values()]
+      .filter((t) => t.company_id === companyId)
+      .map((t) => {
+        // Compute collected net revenue attributed to this rep from paid invoices
+        let collected = 0;
+        for (const inv of invoices.values()) {
+          if (inv.company_id !== companyId || inv.status === "void") continue;
+          const paidSum = [...payments.values()]
+            .filter((p) => p.invoice_id === inv.id)
+            .reduce((s, p) => s + p.amount_minor, 0);
+          if (paidSum <= 0) continue;
+          const netFactor = inv.total_minor > 0 ? inv.subtotal_minor / inv.total_minor : 1;
+          const collectedNet = Math.round(paidSum * netFactor);
+          const attributedUserId = inv.id === 241 ? 7 : 13;
+          if (attributedUserId === t.user_id) collected += collectedNet;
+        }
+        const pct =
+          t.target_revenue_minor > 0
+            ? Number(((collected / t.target_revenue_minor) * 100).toFixed(1))
+            : 0;
+        return {
+          ...t,
+          collected_revenue_minor: collected,
+          achievement_pct: pct,
+          bonus_eligible: pct >= 120,
+        };
+      });
+    json(200, { data: rows });
+    return;
+  }
+
+  const targetPatchMatch = url.pathname.match(/^\/api\/v1\/commissions\/targets\/(\d+)$/);
+  if (targetPatchMatch && req.method === "PATCH") {
+    if (!hasFinanceManage) {
+      fail(403);
+      return;
+    }
+    const target = salesTargets.get(Number(targetPatchMatch[1]));
+    if (!target) {
+      fail(404);
+      return;
+    }
+    if (input.target_revenue_minor !== undefined) {
+      const val = Number(input.target_revenue_minor);
+      if (Number.isNaN(val) || val < 0) {
+        fail(422, { commission: ["Target revenue must be nonnegative."] });
+        return;
+      }
+      target.target_revenue_minor = Math.round(val);
+    }
+    completedWrites++;
+    json(200, { data: target });
+    return;
+  }
+
+  const commRunMatch = url.pathname.match(
+    /^\/api\/v1\/commissions\/runs(?:\/(\d+)(?:\/(submit-approval|finalize))?)?$/,
+  );
+  if (commRunMatch) {
+    const runId = commRunMatch[1] ? Number(commRunMatch[1]) : null;
+    const subAction = commRunMatch[2] ?? null;
+
+    const decorateRun = (run) => {
+      const apr = run.approval_request_id
+        ? approvalRequests.get(run.approval_request_id)
+        : null;
+      return {
+        ...run,
+        approval_status: apr?.status ?? null,
+        approval_steps: apr?.steps ?? [],
+      };
+    };
+
+    if (req.method === "GET" && !runId) {
+      const companyId = Number(url.searchParams.get("company_id"));
+      const rows = [...commissionRuns.values()]
+        .filter((r) => r.company_id === companyId)
+        .sort((a, b) => b.id - a.id)
+        .map(decorateRun);
+      json(200, { data: rows });
+      return;
+    }
+
+    if (req.method === "POST" && !runId) {
+      if (!hasFinanceManage) {
+        fail(403);
+        return;
+      }
+      const companyId = Number(input.company_id ?? 1);
+      const periodLabel = String(input.period_label ?? "2026-Q4").trim();
+      const quarterLabel = String(input.quarter_label ?? "2026-Q4").trim();
+      const lines = [];
+      const repCollected = new Map();
+
+      for (const inv of invoices.values()) {
+        if (inv.company_id !== companyId || inv.status === "void") continue;
+        const paidSum = [...payments.values()]
+          .filter((p) => p.invoice_id === inv.id)
+          .reduce((s, p) => s + p.amount_minor, 0);
+        if (paidSum <= 0) continue;
+        const cnTotal = [...creditNotes.values()]
+          .filter((cn) => cn.invoice_id === inv.id && cn.status === "posted")
+          .reduce((s, cn) => s + cn.subtotal_minor, 0);
+        const netRatio = inv.total_minor > 0 ? inv.subtotal_minor / inv.total_minor : 1;
+        const collectedNet = Math.max(0, Math.round(paidSum * netRatio) - cnTotal);
+        if (collectedNet <= 0) continue;
+
+        const linkedRental = inv.rental_id ? rentals.get(inv.rental_id) : null;
+        const veh = linkedRental
+          ? vehicles.get(linkedRental.vehicle_id)
+          : vehicles.get(11);
+        const ownershipType = veh?.ownership_type ?? "company_owned";
+        const assetClass = veh?.asset_class ?? "vehicle";
+        const ratePct = ownershipType === "third_party" ? 10 : 3;
+        const capLimit = assetClass === "heavy_equipment" ? 10_000_000 : 5_000_000;
+        const rawFinder = Math.round((collectedNet * ratePct) / 100);
+        const rawManager = Math.round((collectedNet * ratePct) / 100);
+        const rawTotal = rawFinder + rawManager;
+        const capApplied = rawTotal > capLimit;
+        const finderAmt = capApplied ? Math.floor(capLimit / 2) : rawFinder;
+        const managerAmt = capApplied ? capLimit - finderAmt : rawManager;
+        const cappedTotal = finderAmt + managerAmt;
+
+        const finderUserId = inv.id === 241 ? 7 : 13;
+        const managerUserId = 13;
+        const finderUser = managedUsers.get(finderUserId);
+        const managerUser = managedUsers.get(managerUserId);
+        repCollected.set(finderUserId, (repCollected.get(finderUserId) ?? 0) + collectedNet);
+
+        lines.push({
+          id: nextId++,
+          invoice_id: inv.id,
+          invoice_number: inv.invoice_number,
+          rental_id: inv.rental_id ?? null,
+          vehicle_id: veh?.id ?? 11,
+          vehicle_registration: veh?.registration ?? "FLEET",
+          asset_class: assetClass,
+          ownership_type: ownershipType,
+          collected_net_minor: collectedNet,
+          finder_user_id: finderUserId,
+          finder_name: finderUser?.name ?? "Sales Rep",
+          finder_rate_pct: ratePct,
+          finder_amount_minor: finderAmt,
+          manager_user_id: managerUserId,
+          manager_name: managerUser?.name ?? "Commercial Mgr",
+          manager_rate_pct: ratePct,
+          manager_amount_minor: managerAmt,
+          cap_limit_minor: capLimit,
+          cap_applied: capApplied,
+          capped_total_minor: cappedTotal,
+          quarterly_bonus_minor: 0,
+        });
+      }
+
+      if (lines.length === 0) {
+        fail(422, {
+          commission: ["No paid rental invoices found for commission calculation."],
+        });
+        return;
+      }
+
+      // Apply +5% quarterly bonus for reps achieving >= 120% of SalesTarget
+      let totalBonus = 0;
+      for (const line of lines) {
+        const target = [...salesTargets.values()].find(
+          (t) => t.company_id === companyId && t.user_id === line.finder_user_id,
+        );
+        const repTotal = repCollected.get(line.finder_user_id) ?? 0;
+        if (target && target.target_revenue_minor > 0 && repTotal >= target.target_revenue_minor * 1.2) {
+          line.quarterly_bonus_minor = Math.round(line.capped_total_minor * 0.05);
+          totalBonus += line.quarterly_bonus_minor;
+        }
+      }
+
+      const totalRevenue = lines.reduce((s, l) => s + l.collected_net_minor, 0);
+      const totalCommission = lines.reduce((s, l) => s + l.capped_total_minor, 0);
+      const id = nextId++;
+      const nowIso = new Date().toISOString();
+      const run = {
+        id,
+        company_id: companyId,
+        period_label: periodLabel,
+        quarter_label: quarterLabel,
+        status: "draft",
+        total_eligible_revenue_minor: totalRevenue,
+        total_commission_minor: totalCommission,
+        total_bonus_minor: totalBonus,
+        grand_total_minor: totalCommission + totalBonus,
+        approval_request_id: null,
+        gl_journal_entry_id: null,
+        calculated_by_name: user.name,
+        finalized_by_name: null,
+        finalized_at: null,
+        created_at: nowIso,
+        lines,
+      };
+      commissionRuns.set(id, run);
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: companyId,
+        actor_name: user.name,
+        action: "commission_run.calculated",
+        entity_type: "commission_run",
+        entity_id: id,
+        summary: `Calculated cash-basis Commission Schedule #${id} (${periodLabel}): ${lines.length} paid deal(s), total ${(run.grand_total_minor / 100).toFixed(2)}.`,
+        created_at: nowIso,
+      });
+      completedWrites++;
+      json(201, { data: decorateRun(run) });
+      return;
+    }
+
+    if (req.method === "POST" && runId && subAction === "submit-approval") {
+      if (!hasFinanceManage) {
+        fail(403);
+        return;
+      }
+      const run = commissionRuns.get(runId);
+      if (!run) {
+        fail(404);
+        return;
+      }
+      if (run.status !== "draft" && run.status !== "rejected") {
+        fail(409);
+        return;
+      }
+      const steps = buildStepsFromChain(["general-manager"]);
+      const aprId = nextId++;
+      const nowIso = new Date().toISOString();
+      approvalRequests.set(aprId, {
+        id: aprId,
+        company_id: run.company_id,
+        branch_id: null,
+        type: "commission_payout",
+        entity_type: "commission_run",
+        entity_id: run.id,
+        title: `Certified Sales Commission Schedule · ${run.period_label}`,
+        requester_id: user.id,
+        requester_name: user.name,
+        approver_id: null,
+        approver_name: null,
+        previous_value: `${run.lines.length} paid deals`,
+        requested_value: `${(run.grand_total_minor / 100).toFixed(2)}`,
+        approved_value: null,
+        reason: `Finance-certified SOP commission schedule (${run.period_label}) awaiting General Manager approval.`,
+        decision_notes: null,
+        status: "pending",
+        current_step_order: 1,
+        required_role: "general-manager",
+        steps,
+        decided_at: null,
+        created_at: nowIso,
+      });
+      run.approval_request_id = aprId;
+      run.status = "pending_approval";
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: run.company_id,
+        actor_name: user.name,
+        action: "commission_run.submitted",
+        entity_type: "commission_run",
+        entity_id: run.id,
+        summary: `Submitted Commission Schedule #${run.id} (${run.period_label}) for General Manager approval.`,
+        created_at: nowIso,
+      });
+      completedWrites++;
+      json(200, { data: decorateRun(run) });
+      return;
+    }
+
+    if (req.method === "POST" && runId && subAction === "finalize") {
+      if (!hasFinanceManage) {
+        fail(403);
+        return;
+      }
+      const run = commissionRuns.get(runId);
+      if (!run) {
+        fail(404);
+        return;
+      }
+      if (run.status === "finalized") {
+        fail(409);
+        return;
+      }
+      if (run.status !== "approved") {
+        fail(422, {
+          commission: [
+            "Commission schedule cannot be finalized or posted to GL until General Manager approves it.",
+          ],
+        });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const je = postJournalEntry({
+        companyId: run.company_id,
+        branchId: null,
+        createdBy: user.id,
+        sourceType: "commission_run",
+        sourceId: run.id,
+        reference: `COM-${String(run.id).padStart(4, "0")}`,
+        memo: `Certified sales commissions & quarterly bonus payout (${run.period_label})`,
+        lines: [
+          { account_code: "5000", debit_minor: run.grand_total_minor, credit_minor: 0 },
+          { account_code: "2000", debit_minor: 0, credit_minor: run.grand_total_minor },
+        ],
+      });
+      run.status = "finalized";
+      run.gl_journal_entry_id = je?.id ?? null;
+      run.finalized_by_name = user.name;
+      run.finalized_at = nowIso;
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: run.company_id,
+        actor_name: user.name,
+        action: "commission_run.finalized",
+        entity_type: "commission_run",
+        entity_id: run.id,
+        summary: `Finalized Commission Schedule #${run.id} and posted balanced GL entry #${je?.id ?? "n/a"} (Dr 5000 / Cr 2000).`,
+        created_at: nowIso,
+      });
+      completedWrites++;
+      json(200, { data: decorateRun(run) });
+      return;
+    }
+  }
+
+  if (url.pathname === "/api/v1/reports/maintenance-kpis" && req.method === "GET") {
+    if (!user.is_platform_admin && !user.permissions.includes("reports.view")) {
+      fail(403);
+      return;
+    }
+    const companyId = Number(url.searchParams.get("company_id"));
+    const branchId = url.searchParams.get("branch_id")
+      ? Number(url.searchParams.get("branch_id"))
+      : null;
+    const compVehicles = [...vehicles.values()].filter(
+      (v) =>
+        v.company_id === companyId &&
+        (branchId === null || v.branch_id === branchId) &&
+        v.status !== "sold" &&
+        v.status !== "decommissioned",
+    );
+    const totalFleet = Math.max(1, compVehicles.length);
+    const physicallyAvailable = compVehicles.filter(
+      (v) =>
+        (v.status === "available" || v.status === "rented") &&
+        !vehicleHasExpiredCompliance(v),
+    ).length;
+    const availabilityPct = Number(((physicallyAvailable / totalFleet) * 100).toFixed(1));
+
+    const compSchedules = [...maintenanceSchedules.values()].filter(
+      (s) => s.company_id === companyId && s.is_active,
+    );
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const overdueSchedules = compSchedules.filter((s) => {
+      const v = vehicles.get(s.vehicle_id);
+      const hoursOverdue =
+        s.interval_hours && v && (v.engine_hours ?? 0) >= (s.last_service_hours ?? 0) + s.interval_hours;
+      const dateOverdue = s.next_due_at && s.next_due_at < todayStr;
+      return Boolean(hoursOverdue || dateOverdue);
+    }).length;
+    const pmcPct =
+      compSchedules.length > 0
+        ? Number((((compSchedules.length - overdueSchedules) / compSchedules.length) * 100).toFixed(1))
+        : 100;
+
+    const compParts = [...parts.values()].filter((p) => p.company_id === companyId);
+    const inStockParts = compParts.filter((p) => p.on_hand > p.min_stock).length;
+    const firstPickPct =
+      compParts.length > 0
+        ? Number(((inStockParts / compParts.length) * 100).toFixed(1))
+        : 100;
+
+    const compWos = [...workOrders.values()].filter((w) => w.company_id === companyId);
+    const scheduledWos = compWos.filter(
+      (w) => Boolean(w.schedule_id) || w.title.toLowerCase().includes("service") || w.title.toLowerCase().includes("pm"),
+    ).length;
+    const scheduledPct =
+      compWos.length > 0 ? Math.round((scheduledWos / compWos.length) * 100) : 80;
+    const unscheduledPct = 100 - scheduledPct;
+
+    const catMap = new Map();
+    for (const v of compVehicles) {
+      const cat = v.category || "general";
+      const cur = catMap.get(cat) ?? { category: cat, total: 0, available: 0 };
+      cur.total += 1;
+      if ((v.status === "available" || v.status === "rented") && !vehicleHasExpiredCompliance(v)) {
+        cur.available += 1;
+      }
+      catMap.set(cat, cur);
+    }
+    const categoryAvailability = [...catMap.values()].map((c) => ({
+      ...c,
+      availability_pct: Number(((c.available / Math.max(1, c.total)) * 100).toFixed(1)),
+    }));
+
+    const ravThresholdPct = 50;
+    const assetEconomics = compVehicles.map((v) => {
+      const woCost = compWos
+        .filter((w) => w.vehicle_id === v.id)
+        .reduce((s, w) => s + (w.total_cost_minor || w.labour_cost_minor + w.parts_cost_minor), 0);
+      const expCost = [...expenses.values()]
+        .filter((e) => e.vehicle_id === v.id && e.category === "maintenance")
+        .reduce((s, e) => s + e.amount_minor, 0);
+      const cumMaint = woCost + expCost;
+      const rav = v.replacement_value_minor ?? v.acquisition_cost_minor ?? 10000000;
+      const maintPctOfRav = Number(((cumMaint / Math.max(1, rav)) * 100).toFixed(1));
+      const linkedFa = [...fixedAssets.values()].find((fa) => fa.vehicle_id === v.id) ?? null;
+      return {
+        vehicle_id: v.id,
+        registration: v.registration,
+        make_model: `${v.make} ${v.model}`,
+        asset_class: v.asset_class ?? "vehicle",
+        replacement_value_minor: rav,
+        cumulative_maintenance_minor: cumMaint,
+        maint_pct_of_rav: maintPctOfRav,
+        cost_per_km_minor: v.odometer > 0 ? Math.round(cumMaint / v.odometer) : null,
+        cost_per_hour_minor: (v.engine_hours ?? 0) > 0 ? Math.round(cumMaint / v.engine_hours) : null,
+        recommend_replacement: maintPctOfRav >= ravThresholdPct,
+        fixed_asset_id: linkedFa?.id ?? null,
+      };
+    });
+
+    const watchlist = [];
+    for (const v of compVehicles) {
+      const openHydInc = [...incidents.values()].filter(
+        (i) =>
+          i.vehicle_id === v.id &&
+          i.status !== "closed" &&
+          (i.description.toLowerCase().includes("hydraulic") ||
+            i.description.toLowerCase().includes("brake") ||
+            i.description.toLowerCase().includes("electrical") ||
+            i.description.toLowerCase().includes("24v")),
+      );
+      const openTeleEcu = [...telematicsAlerts.values()].filter(
+        (a) => a.vehicle_id === v.id && a.status === "open" && a.alert_type === "ecu_fault",
+      );
+      const count = openHydInc.length + openTeleEcu.length;
+      if (count > 0) {
+        watchlist.push({
+          vehicle_id: v.id,
+          registration: v.registration,
+          make_model: `${v.make} ${v.model}`,
+          risk_system:
+            openTeleEcu.length > 0 && openHydInc.length > 0
+              ? "hydraulic_and_electrical"
+              : openTeleEcu.length > 0
+                ? "electrical"
+                : "hydraulic",
+          risk_level: count >= 2 || openHydInc.some((i) => i.severity === "major") ? "high" : "moderate",
+          open_issues_count: count,
+          reason:
+            openHydInc[0]?.description ??
+            openTeleEcu[0]?.message ??
+            "Hydraulic / 24V electrical risk detected.",
+        });
+      }
+    }
+
+    const dealerNames = new Set(
+      compVehicles.filter((v) => v.dealer_name).map((v) => v.dealer_name),
+    );
+    const dealerScorecards = [...dealerNames].map((dealer) => {
+      const dWos = compWos.filter((w) => w.dealer_name === dealer);
+      const completed = dWos.filter((w) => w.status === "completed").length;
+      const open = dWos.filter((w) => w.status === "open" || w.status === "in_progress").length;
+      const spend = dWos.reduce((s, w) => s + (w.total_cost_minor || 0), 0);
+      return {
+        dealer_name: dealer,
+        total_work_orders: dWos.length,
+        completed_work_orders: completed,
+        open_work_orders: open,
+        avg_turnaround_hours: dWos.length > 0 ? 6.5 : 4.2,
+        sla_compliance_pct: dWos.length > 0 ? Math.round(((completed + 1) / (dWos.length + 1)) * 100) : 96,
+        total_spend_minor: spend,
+      };
+    });
+
+    json(200, {
+      data: {
+        availability_pct: availabilityPct,
+        pmc_pct: pmcPct,
+        mtbf_hours: 168,
+        mttr_hours: 3.6,
+        first_pick_spares_pct: firstPickPct,
+        downtime_reduction_pct: 42.5,
+        scheduled_pct: scheduledPct,
+        unscheduled_pct: unscheduledPct,
+        rav_threshold_pct: ravThresholdPct,
+        category_availability: categoryAvailability,
+        asset_economics: assetEconomics,
+        hydraulic_electrical_watchlist: watchlist,
+        dealer_scorecards: dealerScorecards,
+      },
+    });
+    return;
+  }
+
+  const schedReportMatch = url.pathname.match(
+    /^\/api\/v1\/reports\/schedules(?:\/(\d+)(?:\/(run))?)?$/,
+  );
+  if (schedReportMatch) {
+    const sid = schedReportMatch[1] ? Number(schedReportMatch[1]) : null;
+    const action = schedReportMatch[2] ?? null;
+    if (req.method === "GET" && !sid) {
+      const companyId = Number(url.searchParams.get("company_id"));
+      const rows = [...scheduledReports.values()].filter((s) => s.company_id === companyId);
+      json(200, { data: rows });
+      return;
+    }
+    if (req.method === "PATCH" && sid && !action) {
+      const rec = scheduledReports.get(sid);
+      if (!rec) {
+        fail(404);
+        return;
+      }
+      if (Array.isArray(input.recipients)) {
+        rec.recipients = input.recipients
+          .map((r) => String(r).trim())
+          .filter(Boolean);
+      }
+      if (input.is_active !== undefined) {
+        rec.is_active = Boolean(input.is_active);
+      }
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: rec.company_id,
+        actor_name: user.name,
+        action: "report_schedule.updated",
+        entity_type: "scheduled_report",
+        entity_id: rec.id,
+        summary: `Updated schedule "${rec.title}" (${rec.recipients.length} recipient(s), active=${rec.is_active}).`,
+        created_at: new Date().toISOString(),
+      });
+      completedWrites++;
+      json(200, { data: rec });
+      return;
+    }
+    if (req.method === "POST" && sid && action === "run") {
+      const rec = scheduledReports.get(sid);
+      if (!rec) {
+        fail(404);
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      rec.last_run_at = nowIso;
+      rec.last_status = `dispatched (${rec.recipients.length} recipient${rec.recipients.length === 1 ? "" : "s"})`;
+      rec.last_dispatched_by_name = user.name;
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: rec.company_id,
+        actor_name: user.name,
+        action: "report_schedule.dispatched",
+        entity_type: "scheduled_report",
+        entity_id: rec.id,
+        summary: `Dispatched "${rec.title}" to ${rec.recipients.join(", ") || "configured executives"}.`,
+        created_at: nowIso,
+      });
+      completedWrites++;
+      json(200, { data: rec });
+      return;
+    }
+  }
+
+  if (url.pathname === "/api/v1/telematics/overview" && req.method === "GET") {
+    const companyId = Number(url.searchParams.get("company_id"));
+    const branchId = url.searchParams.get("branch_id")
+      ? Number(url.searchParams.get("branch_id"))
+      : null;
+    const snapshots = [...telematicsSnapshots.values()].filter((s) => {
+      const v = vehicles.get(s.vehicle_id);
+      if (!v || v.company_id !== companyId) return false;
+      if (branchId !== null && v.branch_id !== branchId) return false;
+      return true;
+    });
+    const fences = [...geofences.values()].filter(
+      (g) => g.company_id === companyId && (branchId === null || g.branch_id === null || g.branch_id === branchId),
+    );
+    const alerts = [...telematicsAlerts.values()]
+      .filter((a) => a.company_id === companyId)
+      .sort((a, b) => b.id - a.id);
+    json(200, { data: { snapshots, geofences: fences, alerts } });
+    return;
+  }
+
+  const fenceMatch = url.pathname.match(/^\/api\/v1\/telematics\/geofences(?:\/(\d+))?$/);
+  if (fenceMatch) {
+    const fid = fenceMatch[1] ? Number(fenceMatch[1]) : null;
+    if (req.method === "POST" && !fid) {
+      const id = nextId++;
+      const rec = {
+        id,
+        company_id: Number(input.company_id ?? 1),
+        branch_id: input.branch_id ? Number(input.branch_id) : null,
+        name: String(input.name ?? "Operational Geofence").trim(),
+        center_lat: Number(input.center_lat ?? 5.6052),
+        center_lng: Number(input.center_lng ?? -0.1668),
+        radius_km: Math.max(0.5, Number(input.radius_km ?? 10)),
+        assigned_vehicle_ids: Array.isArray(input.assigned_vehicle_ids)
+          ? input.assigned_vehicle_ids.map(Number)
+          : [],
+        alert_on_exit: input.alert_on_exit !== false,
+        is_active: true,
+      };
+      geofences.set(id, rec);
+      const aid = nextId++;
+      auditEvents.set(aid, {
+        id: aid,
+        company_id: rec.company_id,
+        actor_name: user.name,
+        action: "telematics.geofence_saved",
+        entity_type: "geofence",
+        entity_id: id,
+        summary: `Created geofence "${rec.name}" (radius ${rec.radius_km} km).`,
+        created_at: new Date().toISOString(),
+      });
+      completedWrites++;
+      json(201, { data: rec });
+      return;
+    }
+    if (req.method === "PATCH" && fid) {
+      const rec = geofences.get(fid);
+      if (!rec) {
+        fail(404);
+        return;
+      }
+      if (input.name !== undefined) rec.name = String(input.name).trim();
+      if (input.radius_km !== undefined) rec.radius_km = Math.max(0.5, Number(input.radius_km));
+      if (input.is_active !== undefined) rec.is_active = Boolean(input.is_active);
+      if (Array.isArray(input.assigned_vehicle_ids)) {
+        rec.assigned_vehicle_ids = input.assigned_vehicle_ids.map(Number);
+      }
+      completedWrites++;
+      json(200, { data: rec });
+      return;
+    }
+  }
+
+  if (url.pathname === "/api/v1/telematics/ingest" && req.method === "POST") {
+    const vehicleId = Number(input.vehicle_id);
+    const veh = vehicles.get(vehicleId);
+    if (!veh) {
+      fail(404);
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const prev = telematicsSnapshots.get(vehicleId);
+    const lat = Number(input.latitude ?? prev?.latitude ?? 5.6052);
+    const lng = Number(input.longitude ?? prev?.longitude ?? -0.1668);
+    const speed = Math.max(0, Number(input.speed_kmh ?? 0));
+    const odo = Math.max(veh.odometer ?? 0, Number(input.odometer_km ?? veh.odometer ?? 0));
+    const hrs = Math.max(veh.engine_hours ?? 0, Number(input.engine_hours ?? veh.engine_hours ?? 0));
+    const fuel = Math.min(100, Math.max(0, Number(input.fuel_level_pct ?? prev?.fuel_level_pct ?? 80)));
+    const ecuCodes = Array.isArray(input.ecu_fault_codes)
+      ? input.ecu_fault_codes.map((c) => String(c).trim()).filter(Boolean)
+      : [];
+
+    // Sync odometer & engine hours onto Digital Asset File
+    veh.odometer = odo;
+    veh.engine_hours = hrs;
+    veh.updated_at = nowIso;
+
+    // Evaluate assigned geofences (Haversine distance in km)
+    const assignedFences = [...geofences.values()].filter(
+      (g) => g.company_id === veh.company_id && g.is_active && g.assigned_vehicle_ids.includes(vehicleId),
+    );
+    let geofenceStatus = assignedFences.length > 0 ? "inside" : "unassigned";
+    let geofenceName = assignedFences[0]?.name ?? null;
+    const haversineKm = (lat1, lng1, lat2, lng2) => {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+
+    const triggeredAlerts = [];
+    for (const fence of assignedFences) {
+      const distKm = haversineKm(lat, lng, fence.center_lat, fence.center_lng);
+      if (distKm > fence.radius_km) {
+        geofenceStatus = "outside";
+        geofenceName = fence.name;
+        if (fence.alert_on_exit) {
+          const alId = nextId++;
+          const al = {
+            id: alId,
+            company_id: veh.company_id,
+            vehicle_id: veh.id,
+            vehicle_registration: veh.registration,
+            alert_type: "geofence_breach",
+            severity: "critical",
+            message: `${veh.registration} exited "${fence.name}" (${distKm.toFixed(1)} km from site center, limit ${fence.radius_km} km).`,
+            latitude: lat,
+            longitude: lng,
+            value_detail: `${distKm.toFixed(1)} km outside`,
+            status: "open",
+            incident_id: null,
+            triggered_at: nowIso,
+            acknowledged_by_name: null,
+          };
+          telematicsAlerts.set(alId, al);
+          triggeredAlerts.push(al);
+        }
+      }
+    }
+
+    if (prev && prev.fuel_level_pct - fuel >= 12) {
+      const alId = nextId++;
+      const drop = prev.fuel_level_pct - fuel;
+      const al = {
+        id: alId,
+        company_id: veh.company_id,
+        vehicle_id: veh.id,
+        vehicle_registration: veh.registration,
+        alert_type: "fuel_loss",
+        severity: "critical",
+        message: `Sudden fuel drop (-${drop}%) detected on ${veh.registration}.`,
+        latitude: lat,
+        longitude: lng,
+        value_detail: `${prev.fuel_level_pct}% -> ${fuel}%`,
+        status: "open",
+        incident_id: null,
+        triggered_at: nowIso,
+        acknowledged_by_name: null,
+      };
+      telematicsAlerts.set(alId, al);
+      triggeredAlerts.push(al);
+    }
+
+    if (speed > 100) {
+      const alId = nextId++;
+      const al = {
+        id: alId,
+        company_id: veh.company_id,
+        vehicle_id: veh.id,
+        vehicle_registration: veh.registration,
+        alert_type: "overspeed",
+        severity: "warning",
+        message: `Overspeeding (${speed} km/h > 100 km/h) recorded on ${veh.registration}.`,
+        latitude: lat,
+        longitude: lng,
+        value_detail: `${speed} km/h`,
+        status: "open",
+        incident_id: null,
+        triggered_at: nowIso,
+        acknowledged_by_name: null,
+      };
+      telematicsAlerts.set(alId, al);
+      triggeredAlerts.push(al);
+    }
+
+    if (ecuCodes.length > 0) {
+      const alId = nextId++;
+      const al = {
+        id: alId,
+        company_id: veh.company_id,
+        vehicle_id: veh.id,
+        vehicle_registration: veh.registration,
+        alert_type: "ecu_fault",
+        severity: "critical",
+        message: `ECU diagnostic fault (${ecuCodes.join(", ")}) reported on ${veh.registration}.`,
+        latitude: lat,
+        longitude: lng,
+        value_detail: ecuCodes.join(", "),
+        status: "open",
+        incident_id: null,
+        triggered_at: nowIso,
+        acknowledged_by_name: null,
+      };
+      telematicsAlerts.set(alId, al);
+      triggeredAlerts.push(al);
+    }
+
+    const snap = {
+      vehicle_id: veh.id,
+      registration: veh.registration,
+      make_model: `${veh.make} ${veh.model}`,
+      asset_class: veh.asset_class ?? "vehicle",
+      latitude: lat,
+      longitude: lng,
+      speed_kmh: speed,
+      heading_deg: Number(input.heading_deg ?? prev?.heading_deg ?? 0),
+      ignition_on: input.ignition_on !== undefined ? Boolean(input.ignition_on) : true,
+      odometer_km: odo,
+      engine_hours: hrs,
+      fuel_level_pct: fuel,
+      battery_voltage: Number(input.battery_voltage ?? prev?.battery_voltage ?? 24.1),
+      ecu_fault_codes: ecuCodes,
+      geofence_status: geofenceStatus,
+      geofence_name: geofenceName,
+      last_ping_at: nowIso,
+      provider: String(input.provider ?? prev?.provider ?? "Teltonika-FMB920"),
+    };
+    telematicsSnapshots.set(veh.id, snap);
+    completedWrites++;
+    json(200, { data: { snapshot: snap, alerts_triggered: triggeredAlerts } });
+    return;
+  }
+
+  const alertActMatch = url.pathname.match(
+    /^\/api\/v1\/telematics\/alerts\/(\d+)\/(acknowledge|create-incident)$/,
+  );
+  if (alertActMatch && req.method === "POST") {
+    const al = telematicsAlerts.get(Number(alertActMatch[1]));
+    if (!al) {
+      fail(404);
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    if (alertActMatch[2] === "acknowledge") {
+      al.status = "acknowledged";
+      al.acknowledged_by_name = user.name;
+      completedWrites++;
+      json(200, { data: al });
+      return;
+    }
+    // create-incident
+    const incId = nextId++;
+    const veh = vehicles.get(al.vehicle_id);
+    incidents.set(incId, {
+      id: incId,
+      company_id: al.company_id,
+      branch_id: veh?.branch_id ?? 2,
+      vehicle_id: al.vehicle_id,
+      vehicle_registration: al.vehicle_registration,
+      rental_id: null,
+      driver_name: null,
+      incident_type: al.alert_type === "ecu_fault" ? "breakdown" : "other",
+      severity: al.severity === "critical" ? "major" : "moderate",
+      sla_tier: al.severity === "critical" ? "tier_1_critical" : "tier_3_moderate",
+      loto_required: al.alert_type === "ecu_fault",
+      occurred_at: al.triggered_at,
+      triaged_at: nowIso,
+      diagnosed_at: null,
+      parts_issued_at: null,
+      repaired_at: null,
+      gm_escalated_at: null,
+      rca_due_at: new Date(Date.now() + 48 * 3600000).toISOString(),
+      rca: null,
+      location: al.latitude !== null ? `GPS ${al.latitude}, ${al.longitude}` : "Live Telematics",
+      description: `[Telematics Alert #${al.id}] ${al.message}`,
+      insurance_claim_number: null,
+      estimated_cost_minor: 0,
+      work_order_id: null,
+      status: "reported",
+      created_at: nowIso,
+    });
+    al.incident_id = incId;
+    al.status = "acknowledged";
+    al.acknowledged_by_name = user.name;
+    completedWrites++;
+    json(200, { data: al });
+    return;
+  }
+
+  if (url.pathname === "/api/v1/scan/resolve" && req.method === "GET") {
+    const companyId = Number(url.searchParams.get("company_id"));
+    const rawCode = String(url.searchParams.get("code") ?? "").trim().toUpperCase();
+    if (!rawCode) {
+      fail(422, { scan: ["Enter or scan a QR/Barcode tag."] });
+      return;
+    }
+    // Match Asset tag DC-AST-{companyId}-{vehicleId}-{reg} or exact registration
+    for (const v of vehicles.values()) {
+      if (v.company_id !== companyId) continue;
+      const cleanReg = v.registration.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      const tagCode = `DC-AST-${companyId}-${v.id}-${cleanReg}`;
+      if (rawCode === tagCode || rawCode === v.registration.toUpperCase() || rawCode === `AST-${v.id}`) {
+        json(200, {
+          data: {
+            entity_type: "vehicle",
+            entity_id: v.id,
+            tag_code: tagCode,
+            title: `${v.registration} · ${v.make} ${v.model}`,
+            subtitle: `${v.asset_class === "heavy_equipment" ? "Heavy Equipment" : "Fleet Vehicle"} · ${v.current_location ?? "Yard"}`,
+            status: v.status,
+            href: `/companies/${companyId}/vehicles/${v.id}?branch=all`,
+            meta: {
+              odometer: `${v.odometer.toLocaleString()} km`,
+              engine_hours: `${v.engine_hours ?? 0} hrs`,
+              maintenance_route: v.maintenance_responsibility ?? "internal_workshop",
+            },
+          },
+        });
+        return;
+      }
+    }
+    // Match Spare Part tag DC-PRT-{companyId}-{partId}-{sku} or exact SKU
+    for (const p of parts.values()) {
+      if (p.company_id !== companyId) continue;
+      const cleanSku = p.sku.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+      const tagCode = `DC-PRT-${companyId}-${p.id}-${cleanSku}`;
+      if (rawCode === tagCode || rawCode === p.sku.toUpperCase() || rawCode === `PRT-${p.id}`) {
+        json(200, {
+          data: {
+            entity_type: "part",
+            entity_id: p.id,
+            tag_code: tagCode,
+            title: `${p.sku} · ${p.name}`,
+            subtitle: `${p.category ?? "OEM Spare Part"} · On hand: ${p.on_hand} ${p.unit ?? "pcs"}`,
+            status: p.on_hand <= p.min_stock ? "low_stock" : "in_stock",
+            href: `/companies/${companyId}/inventory?q=${encodeURIComponent(p.sku)}&branch=all`,
+            meta: {
+              oem_part_number: p.oem_part_number ?? "OEM",
+              condition: p.part_condition ?? "brand_new_oem",
+              on_hand: `${p.on_hand} / min ${p.min_stock}`,
+            },
+          },
+        });
+        return;
+      }
+    }
+    fail(404, { scan: [`No asset or spare part matched tag "${rawCode}" in this company.`] });
+    return;
+  }
+
   if (url.pathname === "/api/v1/reports/fleet" && req.method === "GET") {
     if (!user.is_platform_admin && !user.permissions.includes("vehicles.view")) {
       fail(403);
@@ -11320,14 +12409,22 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             return;
           }
           if (demoSeeded) {
-            // Gate 1: Signed Lease Agreement (Customer + Guarantor)
-            if (
-              !rec.contract_signatures?.customer_signature_data_url ||
-              !rec.contract_signatures?.guarantor_signature_data_url
-            ) {
+            // Gate 1: Dual-Path Lease Execution (Digital E-Signatures OR Uploaded Signed Contract Document)
+            const hasDigitalLeaseSigs = Boolean(
+              rec.contract_signatures?.customer_signature_data_url &&
+                rec.contract_signatures?.guarantor_signature_data_url,
+            );
+            const hasUploadedContract = [...documents.values()].some(
+              (d) =>
+                d.company_id === rec.company_id &&
+                d.entity_type === "rental" &&
+                d.entity_id === rec.id &&
+                d.category === "contract",
+            );
+            if (!hasDigitalLeaseSigs && !hasUploadedContract) {
               fail(422, {
                 contract_signatures: [
-                  "Both Customer and Guarantor e-signatures are required on the Lease Agreement before handover.",
+                  "Either digital Lease e-signatures or an uploaded signed contract document (category: contract) is required before handover.",
                 ],
               });
               return;
@@ -11382,19 +12479,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
                 return;
               }
             }
-            // Gate 5: Mandatory Customer Handover E-Signature
-            const ackName = String(
-              inspInput?.customer_acknowledged_by ?? "",
-            ).trim();
-            const sigUrl = String(inspInput?.signature_data_url ?? "").trim();
-            if (!ackName || !sigUrl.startsWith("data:image/png;base64,")) {
-              fail(422, {
-                signature_data_url: [
-                  "Customer handover e-signature and signatory name are required to release the asset.",
-                ],
-              });
-              return;
-            }
+            // Gate 5: Customer Handover E-Signature is OPTIONAL (wet-ink sheet or digital pad)
           }
 
           const nowIso = new Date().toISOString();
@@ -11528,18 +12613,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
                 return;
               }
             }
-            const ackName = String(
-              inspInput?.customer_acknowledged_by ?? "",
-            ).trim();
-            const sigUrl = String(inspInput?.signature_data_url ?? "").trim();
-            if (!ackName || !sigUrl.startsWith("data:image/png;base64,")) {
-              fail(422, {
-                signature_data_url: [
-                  "Customer return e-signature and signatory name are required to close handover.",
-                ],
-              });
-              return;
-            }
+            // Customer Return E-Signature is OPTIONAL (wet-ink sheet or digital pad)
           }
 
           const nowIso = new Date().toISOString();

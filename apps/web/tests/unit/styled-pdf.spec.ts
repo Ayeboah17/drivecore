@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
+  buildAssetDisposalCertificatePdf,
+  buildCommissionSchedulePdf,
+  buildExecutiveKpiPackPdf,
   buildSopCertificatePdf,
   buildStandardDocumentPdf,
 } from "../../src/features/pdf/styled-pdf-builder";
+import { buildQrStickerSheetPdf } from "../../src/features/qr/qr-service";
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -300,4 +304,216 @@ test("buildSopCertificatePdf produces styled A4 PDFs for all 4 SOP templates (Le
     },
   });
   expect(await blobStartsWithPdfHeader(jobCardBlob)).toBe(true);
+});
+
+test("M20 styled PDF builders produce valid A4 PDFs (Commission Schedule, Executive KPI Pack, Disposal Certificate, QR Sticker Sheet)", async () => {
+  const commissionBlob = buildCommissionSchedulePdf({
+    companyName: "DriveCore Solutions Ghana Ltd",
+    currency: "GHC",
+    run: {
+      id: 700,
+      company_id: 1,
+      period_label: "2026-Q4",
+      quarter_label: "2026-Q4",
+      status: "finalized",
+      total_eligible_revenue_minor: 780000,
+      total_commission_minor: 156000,
+      total_bonus_minor: 39000,
+      grand_total_minor: 195000,
+      approval_request_id: 901,
+      approval_status: "approved",
+      approval_steps: [],
+      gl_journal_entry_id: 412,
+      calculated_by_name: "Efua Obeng",
+      finalized_by_name: "Efua Obeng",
+      finalized_at: "2026-12-10T10:30:00Z",
+      created_at: "2026-12-10T10:00:00Z",
+      lines: [
+        {
+          id: 1,
+          invoice_id: 241,
+          invoice_number: "INV-00241",
+          rental_id: 602,
+          vehicle_id: 12,
+          vehicle_registration: "GR-3310-25",
+          asset_class: "vehicle",
+          ownership_type: "third_party",
+          collected_net_minor: 780000,
+          finder_user_id: 7,
+          finder_name: "Kofi Mensah",
+          finder_rate_pct: 10,
+          finder_amount_minor: 78000,
+          manager_user_id: 13,
+          manager_name: "Commercial Manager",
+          manager_rate_pct: 10,
+          manager_amount_minor: 78000,
+          cap_limit_minor: 5000000,
+          cap_applied: false,
+          capped_total_minor: 156000,
+          quarterly_bonus_minor: 39000,
+        },
+      ],
+    },
+  });
+  expect(await blobStartsWithPdfHeader(commissionBlob)).toBe(true);
+  expect(commissionBlob.size).toBeGreaterThan(1500);
+
+  const kpiBlob = buildExecutiveKpiPackPdf({
+    companyName: "DriveCore Solutions Ghana Ltd",
+    currency: "GHC",
+    reportTitle: "Monthly Executive KPI Pack",
+    sopDeadline: "7th business day of the month",
+    kpis: {
+      availability_pct: 86.7,
+      pmc_pct: 96.0,
+      mtbf_hours: 168.5,
+      mttr_hours: 3.4,
+      first_pick_spares_pct: 95.8,
+      downtime_reduction_pct: 42.1,
+      scheduled_pct: 81.5,
+      unscheduled_pct: 18.5,
+      rav_threshold_pct: 50,
+      category_availability: [
+        {
+          category: "excavator",
+          total: 1,
+          available: 1,
+          availability_pct: 100,
+        },
+      ],
+      hydraulic_electrical_watchlist: [
+        {
+          vehicle_id: 16,
+          registration: "HE-CAT320-25",
+          make_model: "Caterpillar 320D",
+          risk_system: "hydraulic",
+          risk_level: "high",
+          open_issues_count: 1,
+          reason: "Pressure drop detected",
+        },
+      ],
+      dealer_scorecards: [
+        {
+          dealer_name: "Mantrac Ghana Ltd",
+          total_work_orders: 2,
+          completed_work_orders: 2,
+          open_work_orders: 0,
+          avg_turnaround_hours: 6.5,
+          sla_compliance_pct: 100,
+          total_spend_minor: 420000,
+        },
+      ],
+      asset_economics: [
+        {
+          vehicle_id: 13,
+          registration: "GT-7742-22",
+          make_model: "Toyota HiAce",
+          asset_class: "vehicle",
+          replacement_value_minor: 750000,
+          cumulative_maintenance_minor: 450000,
+          maint_pct_of_rav: 60,
+          cost_per_km_minor: 280,
+          cost_per_hour_minor: null,
+          recommend_replacement: true,
+          fixed_asset_id: null,
+        },
+      ],
+    },
+  });
+  expect(await blobStartsWithPdfHeader(kpiBlob)).toBe(true);
+  expect(kpiBlob.size).toBeGreaterThan(1500);
+
+  const disposalBlob = buildAssetDisposalCertificatePdf({
+    companyName: "DriveCore Solutions Ghana Ltd",
+    currency: "GHC",
+    asset: {
+      id: 291,
+      company_id: 1,
+      branch_id: 2,
+      vehicle_id: 11,
+      vehicle_registration: "GE-9104-23",
+      asset_code: "FA-VEH-011",
+      name: "2023 Toyota Hilux 4x4",
+      category: "vehicle",
+      acquisition_cost_minor: 54000000,
+      residual_value_minor: 15000000,
+      capitalisation_date: "2023-06-10",
+      useful_life_months: 60,
+      depreciation_method: "straight_line",
+      accumulated_depreciation_minor: 14400000,
+      net_book_value_minor: 39600000,
+      status: "disposed",
+      disposal_type: "sold",
+      disposal_method: "auction",
+      reserve_price_minor: 38000000,
+      buyer_or_auction_house: "Accra Auto Auction House",
+      disposal_reason: "End of 3-year mining lease lifecycle",
+      disposal_date: "2026-12-10",
+      disposal_proceeds_minor: 41000000,
+      disposal_gain_loss_minor: 1400000,
+      disposal_approval_id: 950,
+      disposal_approval_status: "approved",
+      disposal_gl_journal_entry_id: 415,
+      disposal_approval_steps: [
+        {
+          step_order: 1,
+          role: "General Manager",
+          status: "approved",
+          approver_id: 11,
+          approver_name: "GM User",
+          decided_at: "2026-12-10T09:00:00Z",
+          notes: null,
+        },
+        {
+          step_order: 2,
+          role: "Chief Operating Officer (COO)",
+          status: "approved",
+          approver_id: 12,
+          approver_name: "COO User",
+          decided_at: "2026-12-10T09:10:00Z",
+          notes: null,
+        },
+        {
+          step_order: 3,
+          role: "Chief Executive Officer (CEO)",
+          status: "approved",
+          approver_id: 5,
+          approver_name: "CEO User",
+          decided_at: "2026-12-10T09:20:00Z",
+          notes: null,
+        },
+        {
+          step_order: 4,
+          role: "Board Director",
+          status: "approved",
+          approver_id: 13,
+          approver_name: "Board User",
+          decided_at: "2026-12-10T09:30:00Z",
+          notes: null,
+        },
+      ],
+    },
+  });
+  expect(await blobStartsWithPdfHeader(disposalBlob)).toBe(true);
+  expect(disposalBlob.size).toBeGreaterThan(1500);
+
+  const stickerBlob = await buildQrStickerSheetPdf({
+    companyName: "DriveCore Solutions Ghana Ltd",
+    items: [
+      {
+        tagCode: "DC-AST-1-16-HE-CAT320-25",
+        title: "HE-CAT320-25 — Caterpillar 320D",
+        subtitle: "excavator · CAT0320D8812",
+        kindLabel: "ASSET TAG",
+      },
+      {
+        tagCode: "DC-PRT-1-203-HYD-FLT-320D",
+        title: "HYD-FLT-320D — CAT 320D Hydraulic Filter",
+        subtitle: "Brand-New OEM · CAT-1R-0777",
+        kindLabel: "OEM PART TAG",
+      },
+    ],
+  });
+  expect(await blobStartsWithPdfHeader(stickerBlob)).toBe(true);
+  expect(stickerBlob.size).toBeGreaterThan(2000);
 });

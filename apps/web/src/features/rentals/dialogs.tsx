@@ -1369,12 +1369,14 @@ export function HandoverReturnDialog({
   rental,
   mode,
   scheduledAt,
+  hasUploadedContract = false,
   onClose,
   onCompleted,
 }: {
   rental: Rental | null;
   mode: "handover" | "return";
   scheduledAt?: string | null;
+  hasUploadedContract?: boolean;
   onClose: () => void;
   onCompleted: (updated: Rental) => void;
 }) {
@@ -1408,8 +1410,8 @@ export function HandoverReturnDialog({
           </DialogTitle>
           <DialogDescription>
             {mode === "handover"
-              ? "Complete the 11-point SOP technical checklist, capture 6 timestamped photo angles, and obtain Customer handover signature."
-              : "Record return meter/fuel readings, 11-point inspection, 6 photo angles, and Customer return signature to trigger Phase 7 variance settlement."}
+              ? "Complete the 11-point SOP technical checklist and capture 6 timestamped photo angles. Customer digital signature is optional when using a signed wet-ink sheet."
+              : "Record return meter/fuel readings, 11-point inspection, and 6 photo angles to trigger Phase 7 variance settlement. Digital signature is optional."}
           </DialogDescription>
         </DialogHeader>
         {rental ? (
@@ -1418,6 +1420,7 @@ export function HandoverReturnDialog({
             rental={rental}
             mode={mode}
             scheduledAt={effectiveScheduledAt}
+            hasUploadedContract={hasUploadedContract}
             onBusyChange={setBusy}
             onCancel={onClose}
             onCompleted={(updated) => {
@@ -1530,6 +1533,7 @@ function HandoverReturnForm({
   rental,
   mode,
   scheduledAt,
+  hasUploadedContract = false,
   onBusyChange,
   onCancel,
   onCompleted,
@@ -1537,6 +1541,7 @@ function HandoverReturnForm({
   rental: Rental;
   mode: "handover" | "return";
   scheduledAt?: string | null;
+  hasUploadedContract?: boolean;
   onBusyChange: (busy: boolean) => void;
   onCancel: () => void;
   onCompleted: (updated: Rental) => void;
@@ -1643,6 +1648,7 @@ function HandoverReturnForm({
     rental.contract_signatures?.customer_signature_data_url &&
       rental.contract_signatures?.guarantor_signature_data_url,
   );
+  const leaseReady = contractSigned || hasUploadedContract;
   const driverBlocked =
     rental.driver_compliance_status === "expired" ||
     rental.driver_compliance_status === "missing";
@@ -1783,17 +1789,19 @@ function HandoverReturnForm({
         {mode === "handover" ? (
           <div className="grid gap-2 rounded-xl border border-border/80 bg-muted/25 p-3 text-xs sm:grid-cols-2">
             <div className="flex items-start gap-2">
-              {contractSigned ? (
+              {leaseReady ? (
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-foreground" aria-hidden="true" />
               ) : (
                 <ShieldAlert className="mt-0.5 size-4 shrink-0 text-danger-foreground" aria-hidden="true" />
               )}
               <div>
-                <p className="font-semibold">Lease Agreement E-Signatures</p>
-                <p className={contractSigned ? "text-success-foreground" : "text-danger-foreground"}>
+                <p className="font-semibold">Lease Agreement Execution</p>
+                <p className={leaseReady ? "text-success-foreground" : "text-danger-foreground"}>
                   {contractSigned
-                    ? `Signed (${rental.contract_signatures?.customer_name} & ${rental.contract_signatures?.guarantor_name})`
-                    : "Unsigned — Customer & Guarantor signatures required before dispatch"}
+                    ? `Digitally Signed (${rental.contract_signatures?.customer_name} & ${rental.contract_signatures?.guarantor_name})`
+                    : hasUploadedContract
+                      ? "Signed Contract Document Uploaded"
+                      : "Sign digitally OR upload the signed contract document before dispatch"}
                 </p>
               </div>
             </div>
@@ -2094,7 +2102,7 @@ function HandoverReturnForm({
                 htmlFor={`${formId}-signatory`}
                 className="text-xs font-medium"
               >
-                Customer signatory name (required)
+                Customer signatory name (optional)
               </label>
               <Input
                 id={`${formId}-signatory`}
@@ -2119,8 +2127,8 @@ function HandoverReturnForm({
               <DigitalSignaturePad
                 label={
                   mode === "handover"
-                    ? "Customer handover digital signature (required)"
-                    : "Customer return digital signature (required)"
+                    ? "Customer handover digital signature (optional — skip if using wet-ink sheet)"
+                    : "Customer return digital signature (optional — skip if using wet-ink sheet)"
                 }
                 value={signatureDataUrl}
                 onChange={setSignatureDataUrl}
