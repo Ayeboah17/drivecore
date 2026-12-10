@@ -10,6 +10,7 @@ import { ApiError, errorText, initializeCsrf } from "@/lib/api/client";
 import {
   assignableRoleNames,
   canAssignRole,
+  evaluateDriverCompliance,
   managedRoleLabels,
   managedRoleNames,
   type ManagedRoleName,
@@ -410,11 +411,13 @@ export function CreateUserDialog({
 
 function EditUserForm({
   target,
+  complianceOnly = false,
   onBusyChange,
   onCancel,
   onUpdated,
 }: {
   target: ManagedUser;
+  complianceOnly?: boolean;
   onBusyChange: (busy: boolean) => void;
   onCancel: () => void;
   onUpdated: (user: ManagedUser) => void;
@@ -445,6 +448,7 @@ function EditUserForm({
     : "viewer";
 
   const {
+    register,
     handleSubmit,
     setValue,
     control,
@@ -455,12 +459,28 @@ function EditUserForm({
       role: initialRole,
       branch_id: target.branch_id ? String(target.branch_id) : "",
       is_active: target.is_active,
+      driver_licence_class: target.driver_licence_class ?? "",
+      driver_licence_expires_at: target.driver_licence_expires_at ?? "",
+      medical_clearance_expires_at: target.medical_clearance_expires_at ?? "",
+      hse_certification_expires_at: target.hse_certification_expires_at ?? "",
     },
   });
 
   const roleValue = useWatch({ control, name: "role" });
   const branchValue = useWatch({ control, name: "branch_id" });
   const activeValue = useWatch({ control, name: "is_active" });
+  const licenceExpiresVal = useWatch({ control, name: "driver_licence_expires_at" });
+  const medicalExpiresVal = useWatch({ control, name: "medical_clearance_expires_at" });
+  const hseExpiresVal = useWatch({ control, name: "hse_certification_expires_at" });
+
+  const isDriverRole = roleValue === "driver" || target.roles.includes("driver");
+  const previewCompliance = isDriverRole
+    ? evaluateDriverCompliance({
+        driver_licence_expires_at: licenceExpiresVal || null,
+        medical_clearance_expires_at: medicalExpiresVal || null,
+        hse_certification_expires_at: hseExpiresVal || null,
+      })
+    : null;
 
   async function onSubmitValues(values: UpdateUserValues) {
     if (lock.current) return;
@@ -475,18 +495,42 @@ function EditUserForm({
         branch_id?: number | null;
         role?: string;
         is_active?: boolean;
+        driver_licence_class?: string | null;
+        driver_licence_expires_at?: string | null;
+        medical_clearance_expires_at?: string | null;
+        hse_certification_expires_at?: string | null;
       } = {
         company_id: Number(scope.companyId),
       };
-      const nextBranch = values.branch_id ? Number(values.branch_id) : null;
-      if (nextBranch !== target.branch_id) {
-        payload.branch_id = nextBranch;
+      if (!complianceOnly) {
+        const nextBranch = values.branch_id ? Number(values.branch_id) : null;
+        if (nextBranch !== target.branch_id) {
+          payload.branch_id = nextBranch;
+        }
+        if (values.role !== initialRole) {
+          payload.role = values.role;
+        }
+        if (values.is_active !== target.is_active) {
+          payload.is_active = values.is_active;
+        }
       }
-      if (values.role !== initialRole) {
-        payload.role = values.role;
-      }
-      if (values.is_active !== target.is_active) {
-        payload.is_active = values.is_active;
+      if (isDriverRole || complianceOnly) {
+        const nextLicClass = (values.driver_licence_class ?? "").trim() || null;
+        const nextLicExp = values.driver_licence_expires_at || null;
+        const nextMedExp = values.medical_clearance_expires_at || null;
+        const nextHseExp = values.hse_certification_expires_at || null;
+        if (nextLicClass !== (target.driver_licence_class ?? null)) {
+          payload.driver_licence_class = nextLicClass;
+        }
+        if (nextLicExp !== (target.driver_licence_expires_at ?? null)) {
+          payload.driver_licence_expires_at = nextLicExp;
+        }
+        if (nextMedExp !== (target.medical_clearance_expires_at ?? null)) {
+          payload.medical_clearance_expires_at = nextMedExp;
+        }
+        if (nextHseExp !== (target.hse_certification_expires_at ?? null)) {
+          payload.hse_certification_expires_at = nextHseExp;
+        }
       }
       const updated = await updateUser(
         target.id,
@@ -516,70 +560,163 @@ function EditUserForm({
       }}
     >
       <fieldset disabled={busy} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor={`${formId}-role`} className="text-sm font-medium">
-            Role
-          </label>
-          <DriveCoreSelect
-            id={`${formId}-role`}
-            value={roleValue}
-            onValueChange={(val) =>
-              setValue("role", val as ManagedRoleName, {
-                shouldValidate: true,
-              })
-            }
-            ariaInvalid={!!errors.role}
-            options={ROLE_OPTIONS.filter(
-              (o) => !session.user || canAssignRole(session.user, o.value),
-            )}
-          />
-        </div>
+        {!complianceOnly ? (
+          <>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-role`} className="text-sm font-medium">
+                Role
+              </label>
+              <DriveCoreSelect
+                id={`${formId}-role`}
+                value={roleValue}
+                onValueChange={(val) =>
+                  setValue("role", val as ManagedRoleName, {
+                    shouldValidate: true,
+                  })
+                }
+                ariaInvalid={!!errors.role}
+                options={ROLE_OPTIONS.filter(
+                  (o) => !session.user || canAssignRole(session.user, o.value),
+                )}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${formId}-branch`} className="text-sm font-medium">
-            Branch access
-          </label>
-          <DriveCoreSelect
-            id={`${formId}-branch`}
-            value={branchValue}
-            onValueChange={(val) =>
-              setValue("branch_id", val, { shouldValidate: true })
-            }
-            ariaInvalid={!!errors.branch_id}
-            options={[
-              { value: "", label: "All branches (whole company)" },
-              ...companyBranches.map((b) => ({
-                value: String(b.id),
-                label: b.name,
-              })),
-            ]}
-          />
-        </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-branch`} className="text-sm font-medium">
+                Branch access
+              </label>
+              <DriveCoreSelect
+                id={`${formId}-branch`}
+                value={branchValue}
+                onValueChange={(val) =>
+                  setValue("branch_id", val, { shouldValidate: true })
+                }
+                ariaInvalid={!!errors.branch_id}
+                options={[
+                  { value: "", label: "All branches (whole company)" },
+                  ...companyBranches.map((b) => ({
+                    value: String(b.id),
+                    label: b.name,
+                  })),
+                ]}
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${formId}-status`} className="text-sm font-medium">
-            Account status
-          </label>
-          <DriveCoreSelect
-            id={`${formId}-status`}
-            value={activeValue ? "active" : "inactive"}
-            onValueChange={(val) =>
-              setValue("is_active", val === "active", {
-                shouldValidate: true,
-              })
-            }
-            options={[
-              { value: "active", label: "Active" },
-              { value: "inactive", label: "Inactive (revokes tokens)" },
-            ]}
-          />
-          {!activeValue ? (
-            <p className="text-xs text-warning-foreground">
-              Deactivating immediately blocks sign-in and revokes active API
-              tokens.
-            </p>
-          ) : null}
-        </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${formId}-status`} className="text-sm font-medium">
+                Account status
+              </label>
+              <DriveCoreSelect
+                id={`${formId}-status`}
+                value={activeValue ? "active" : "inactive"}
+                onValueChange={(val) =>
+                  setValue("is_active", val === "active", {
+                    shouldValidate: true,
+                  })
+                }
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "inactive", label: "Inactive (revokes tokens)" },
+                ]}
+              />
+              {!activeValue ? (
+                <p className="text-xs text-warning-foreground">
+                  Deactivating immediately blocks sign-in and revokes active API
+                  tokens.
+                </p>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+
+        {isDriverRole || complianceOnly ? (
+          <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Driver HR, Medical &amp; HSE Clearance
+              </span>
+              {previewCompliance ? (
+                <Badge
+                  variant={previewCompliance.cleared ? "outline" : "destructive"}
+                  className={
+                    previewCompliance.cleared
+                      ? "border-success/50 bg-success/10 text-success-foreground"
+                      : undefined
+                  }
+                >
+                  {previewCompliance.cleared ? "HSE Cleared" : "Dispatch Blocked"}
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${formId}-licence-class`}
+                className="text-xs font-medium"
+              >
+                Driver licence class
+              </label>
+              <Input
+                id={`${formId}-licence-class`}
+                placeholder="e.g. Class D / Heavy Commercial"
+                maxLength={80}
+                {...register("driver_licence_class")}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${formId}-licence-exp`}
+                  className="text-xs font-medium"
+                >
+                  Licence expiry
+                </label>
+                <Input
+                  id={`${formId}-licence-exp`}
+                  type="date"
+                  {...register("driver_licence_expires_at")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${formId}-medical-exp`}
+                  className="text-xs font-medium"
+                >
+                  Medical clearance expiry
+                </label>
+                <Input
+                  id={`${formId}-medical-exp`}
+                  type="date"
+                  {...register("medical_clearance_expires_at")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${formId}-hse-exp`}
+                  className="text-xs font-medium"
+                >
+                  HSE cert expiry
+                </label>
+                <Input
+                  id={`${formId}-hse-exp`}
+                  type="date"
+                  {...register("hse_certification_expires_at")}
+                />
+              </div>
+            </div>
+
+            {previewCompliance && !previewCompliance.cleared ? (
+              <ul className="list-disc space-y-0.5 pl-4 text-xs text-danger-foreground">
+                {previewCompliance.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
       </fieldset>
 
       {error ? (
@@ -605,7 +742,11 @@ function EditUserForm({
           Cancel
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save access"}
+          {busy
+            ? "Saving…"
+            : complianceOnly
+              ? "Save HSE clearance"
+              : "Save access"}
         </Button>
       </div>
     </form>
@@ -614,10 +755,12 @@ function EditUserForm({
 
 export function EditUserDialog({
   target,
+  complianceOnly = false,
   onClose,
   onUpdated,
 }: {
   target: ManagedUser | null;
+  complianceOnly?: boolean;
   onClose: () => void;
   onUpdated: (user: ManagedUser) => void;
 }) {
@@ -632,20 +775,27 @@ export function EditUserDialog({
     >
       <DialogContent
         showCloseButton={!busy}
-        className="rounded-2xl p-card sm:max-w-md"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-card sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle>Edit access — {target?.name}</DialogTitle>
+          <DialogTitle>
+            {complianceOnly
+              ? `Driver HSE clearance — ${target?.name}`
+              : `Edit access — ${target?.name}`}
+          </DialogTitle>
           <DialogDescription>
-            Update role, branch assignment, or account status for{" "}
+            {complianceOnly
+              ? `Update driver licence, annual medical clearance, and HSE certification expiry dates for `
+              : `Update role, branch assignment, account status, or driver compliance for `}
             <span className="font-mono">{target?.email}</span>.
           </DialogDescription>
         </DialogHeader>
 
         {target ? (
           <EditUserForm
-            key={target.id}
+            key={`${target.id}:${complianceOnly ? "hse" : "full"}`}
             target={target}
+            complianceOnly={complianceOnly}
             onBusyChange={setBusy}
             onCancel={onClose}
             onUpdated={(updated) => {

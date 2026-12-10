@@ -4,8 +4,11 @@ import {
   normalizePage,
   pageSchema,
   rentalSchema,
+  rentalSettlementSchema,
   reservationSchema,
+  type InspectionPhoto,
   type Rental,
+  type RentalSettlement,
   type Reservation,
 } from "@/lib/api/contracts";
 
@@ -260,6 +263,7 @@ export async function transitionRental(
   action: "handover" | "return",
   body: {
     odometer: number;
+    engine_hours?: number | null;
     notes: string;
     vehicle_status?: "available" | "maintenance" | "damaged";
     extra_charge_minor?: number;
@@ -273,10 +277,20 @@ export async function transitionRental(
       tools_ok: boolean;
       accessories_ok: boolean;
       documents_ok: boolean;
+      engine_oil_coolant_ok?: boolean;
+      hydraulics_hoses_ok?: boolean;
+      electrical_24v_ok?: boolean;
+      brakes_ok?: boolean;
+      tyres_tracks_ok?: boolean;
+      safety_gear_ok?: boolean;
+      gps_tracker_ok?: boolean;
+      driver_licence_verified?: boolean;
+      driver_medical_hse_verified?: boolean;
       damage_notes?: string | null;
       customer_acknowledged_by?: string | null;
       customer_acknowledged?: boolean;
       signature_data_url?: string | null;
+      photos?: InspectionPhoto[];
     };
   },
   signal: AbortSignal,
@@ -289,6 +303,97 @@ export async function transitionRental(
   const parsed = z.object({ data: rentalSchema }).safeParse(payload);
   if (!parsed.success) {
     throw new ApiError(502, "Unexpected rental transition response.");
+  }
+  return parsed.data.data;
+}
+
+export async function signRentalContract(
+  id: number,
+  body: {
+    customer_name: string;
+    customer_signature_data_url: string;
+    guarantor_name: string;
+    guarantor_signature_data_url: string;
+  },
+  signal: AbortSignal,
+): Promise<Rental> {
+  const payload = await request(`api/v1/rentals/${id}/sign-contract`, {
+    method: "POST",
+    body,
+    signal,
+  });
+  const parsed = z.object({ data: rentalSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected contract signature response.");
+  }
+  return parsed.data.data;
+}
+
+export async function getRentalSettlement(
+  id: number,
+  signal?: AbortSignal,
+): Promise<RentalSettlement | null> {
+  const payload = await read(
+    `api/v1/rentals/${id}/settlement`,
+    z.object({ data: rentalSettlementSchema.nullable() }),
+    signal,
+  );
+  return payload.data;
+}
+
+export async function updateRentalSettlement(
+  id: number,
+  body: {
+    damage_repair_estimate_minor?: number;
+    damage_notes?: string | null;
+    work_order_id?: number | null;
+  },
+  signal?: AbortSignal,
+): Promise<RentalSettlement> {
+  const payload = await request(`api/v1/rentals/${id}/settlement`, {
+    method: "PATCH",
+    body,
+    signal,
+  });
+  const parsed = z.object({ data: rentalSettlementSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected settlement update response.");
+  }
+  return parsed.data.data;
+}
+
+export async function submitRentalSettlementForApproval(
+  id: number,
+  body: { notes?: string },
+  signal?: AbortSignal,
+): Promise<RentalSettlement> {
+  const payload = await request(
+    `api/v1/rentals/${id}/settlement/submit-approval`,
+    {
+      method: "POST",
+      body,
+      signal,
+    },
+  );
+  const parsed = z.object({ data: rentalSettlementSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected settlement approval submission response.");
+  }
+  return parsed.data.data;
+}
+
+export async function finalizeRentalSettlement(
+  id: number,
+  signal?: AbortSignal,
+): Promise<RentalSettlement> {
+  const payload = await request(`api/v1/rentals/${id}/settlement/finalize`, {
+    method: "POST",
+    body: {},
+    signal,
+  });
+  const parsed = z.object({ data: rentalSettlementSchema }).safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiError(502, "Unexpected settlement finalization response.");
   }
   return parsed.data.data;
 }

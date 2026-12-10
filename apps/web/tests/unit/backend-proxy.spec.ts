@@ -1112,3 +1112,68 @@ test("M18 CMMS & compliance routes (vehicles/{id}/compliance, yard-preservations
     expect(res.status).toBe(200);
   }
 });
+
+test("M19 Phase 4/5/7 routes (sign-contract, settlement GET/PATCH/submit-approval/finalize) enforce allowlists and 2 MB body limit for signatures/photos", async () => {
+  for (const [method, url] of [
+    ["DELETE", "api/v1/rentals/601/sign-contract"],
+    ["GET", "api/v1/rentals/601/sign-contract"],
+    ["POST", "api/v1/rentals/601/settlement"],
+    ["GET", "api/v1/rentals/601/settlement/finalize"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () => {
+      throw new Error("Must not reach upstream");
+    });
+    expect(res.status).toBe(404);
+  }
+
+  for (const [method, url] of [
+    ["POST", "api/v1/rentals/601/sign-contract"],
+    ["GET", "api/v1/rentals/600/settlement"],
+    ["PATCH", "api/v1/rentals/600/settlement"],
+    ["POST", "api/v1/rentals/600/settlement/submit-approval"],
+    ["POST", "api/v1/rentals/600/settlement/finalize"],
+  ] as const) {
+    const res = await proxy(make(url, method), url, config, async () =>
+      Response.json({ data: {} }),
+    );
+    expect(res.status).toBe(200);
+  }
+
+  // Handover & sign-contract allow payloads > 64 KB (up to 2 MB) for PNG signatures & 6 photo slots
+  const mediumPayload = JSON.stringify({ payload: "x".repeat(90_000) });
+  const largeHandover = await proxy(
+    new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
+      method: "POST",
+      headers: {
+        origin: config.app,
+        "content-type": "application/json",
+        "x-xsrf-token": "synthetic",
+      },
+      body: mediumPayload,
+    }),
+    "api/v1/rentals/601/handover",
+    config,
+    async () => Response.json({ data: {} }),
+  );
+  expect(largeHandover.status).toBe(200);
+
+  // Oversized payloads (> 2 MB) are still rejected with 413
+  const hugePayload = JSON.stringify({ payload: "x".repeat(2_200_000) });
+  const tooLargeHandover = await proxy(
+    new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
+      method: "POST",
+      headers: {
+        origin: config.app,
+        "content-type": "application/json",
+        "x-xsrf-token": "synthetic",
+      },
+      body: hugePayload,
+    }),
+    "api/v1/rentals/601/handover",
+    config,
+    async () => {
+      throw new Error("Must not reach upstream");
+    },
+  );
+  expect(tooLargeHandover.status).toBe(413);
+});

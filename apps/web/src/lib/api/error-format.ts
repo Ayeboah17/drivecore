@@ -56,6 +56,12 @@ const FIELD_LABELS: Record<string, string> = {
   part_condition: "Part condition",
   rca: "5-Why Root Cause Analysis",
   supervisor_signed_by: "Site Supervisor sign-off",
+  contract_signatures: "Lease agreement e-signatures",
+  driver_compliance: "Driver HR / Medical / HSE clearance",
+  inspection: "Pre-dispatch technical inspection",
+  photos: "Inspection photographs",
+  signature_data_url: "Customer digital signature",
+  settlement: "Return deposit settlement",
 };
 
 const MESSAGE_REPLACEMENTS: readonly [RegExp, string][] = [

@@ -15,11 +15,16 @@ import {
   PackageMinus,
   Play,
   Plus,
+  Printer,
   ShieldAlert,
   ShieldCheck,
   Wrench,
   X,
 } from "lucide-react";
+import {
+  SopCertificateModal,
+  type SopCertificateDoc,
+} from "@/features/pdf/sop-certificates";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { EntityDocumentsPanel } from "@/features/documents/documents-panel";
@@ -1065,6 +1070,8 @@ export function LiveWorkOrderDetailPage({
   const [startLotoOpen, setStartLotoOpen] = useState(false);
   const [consumeOpen, setConsumeOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [certificateDoc, setCertificateDoc] =
+    useState<SopCertificateDoc | null>(null);
 
   const query = useQuery({
     queryKey: [...scope.key, "work-orders", "detail", workOrderId],
@@ -1175,56 +1182,105 @@ export function LiveWorkOrderDetailPage({
           </p>
         </div>
 
-        {canManage ? (
-          <div className="flex flex-wrap gap-2">
-            {wo.status === "open" ? (
-              <>
-                <Button
-                  type="button"
-                  disabled={busyAction !== ""}
-                  onClick={() => setStartLotoOpen(true)}
-                  className="gap-1.5"
-                >
-                  <Play className="size-4" aria-hidden="true" />
-                  Start work
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busyAction !== ""}
-                  onClick={() => {
-                    void handleCancel();
-                  }}
-                  className="gap-1.5"
-                >
-                  <Ban className="size-4" aria-hidden="true" />
-                  Cancel
-                </Button>
-              </>
-            ) : null}
-            {wo.status === "in_progress" ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setConsumeOpen(true)}
-                  className="gap-1.5"
-                >
-                  <PackageMinus className="size-4" aria-hidden="true" />
-                  Consume parts
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => setCompleteOpen(true)}
-                  className="gap-1.5"
-                >
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                  Complete work order
-                </Button>
-              </>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              setCertificateDoc({
+                template: "job_card",
+                companyName:
+                  scope.company?.name ?? `Company #${wo.company_id}`,
+                branchName: scope.directory?.branches.find(
+                  (b) => b.id === wo.branch_id,
+                )?.name,
+                currency,
+                vehicleRegistration:
+                  wo.vehicle_registration ?? `Asset #${wo.vehicle_id}`,
+                vehicleLabel: wo.vehicle_label ?? `Asset #${wo.vehicle_id}`,
+                workOrder: wo,
+              })
+            }
+            className="gap-1.5"
+          >
+            <Printer className="size-4" aria-hidden="true" />
+            Workshop Job Card
+          </Button>
+          {wo.rts_certificate ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setCertificateDoc({
+                  template: "rts_certificate",
+                  companyName:
+                    scope.company?.name ?? `Company #${wo.company_id}`,
+                  branchName: scope.directory?.branches.find(
+                    (b) => b.id === wo.branch_id,
+                  )?.name,
+                  vehicleRegistration:
+                    wo.vehicle_registration ?? `Asset #${wo.vehicle_id}`,
+                  vehicleLabel: wo.vehicle_label ?? `Asset #${wo.vehicle_id}`,
+                  workOrder: wo,
+                })
+              }
+              className="gap-1.5"
+            >
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              RTS Certificate
+            </Button>
+          ) : null}
+          {canManage ? (
+            <>
+              {wo.status === "open" ? (
+                <>
+                  <Button
+                    type="button"
+                    disabled={busyAction !== ""}
+                    onClick={() => setStartLotoOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <Play className="size-4" aria-hidden="true" />
+                    Start work
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyAction !== ""}
+                    onClick={() => {
+                      void handleCancel();
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Ban className="size-4" aria-hidden="true" />
+                    Cancel
+                  </Button>
+                </>
+              ) : null}
+              {wo.status === "in_progress" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConsumeOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <PackageMinus className="size-4" aria-hidden="true" />
+                    Consume parts
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setCompleteOpen(true)}
+                    className="gap-1.5"
+                  >
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                    Complete work order
+                  </Button>
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
 
       {notice ? (
@@ -1248,7 +1304,37 @@ export function LiveWorkOrderDetailPage({
         conflictMessage="Cannot start maintenance while the vehicle is rented, has an active/future confirmed reservation, or has another work order in progress."
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
+          <p className="text-label text-muted-foreground">Assigned asset</p>
+          <div className="mt-1.5 space-y-1">
+            {can(user!, "vehicles.view") ? (
+              <Link
+                href={`/companies/${scope.companyId}/vehicles/${wo.vehicle_id}?branch=${encodeURIComponent(scope.branch)}`}
+                className="group block space-y-1"
+              >
+                <PlateTag className="group-hover:border-link/50 group-hover:text-link">
+                  {wo.vehicle_registration ?? `Vehicle #${wo.vehicle_id}`}
+                </PlateTag>
+                <p className="truncate text-xs text-muted-foreground">
+                  {wo.vehicle_label ?? `Asset #${wo.vehicle_id}`}
+                </p>
+                <p className="text-xs font-semibold text-link group-hover:underline">
+                  Open asset file →
+                </p>
+              </Link>
+            ) : (
+              <>
+                <PlateTag>
+                  {wo.vehicle_registration ?? `Vehicle #${wo.vehicle_id}`}
+                </PlateTag>
+                <p className="truncate text-xs text-muted-foreground">
+                  {wo.vehicle_label ?? `Asset #${wo.vehicle_id}`}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
         <div className="dc-shadow-card rounded-2xl border bg-surface p-4">
           <p className="text-label text-muted-foreground">Maintenance route</p>
           <p className="mt-1 text-sm font-bold">
@@ -1411,6 +1497,11 @@ export function LiveWorkOrderDetailPage({
           );
           void refreshAll();
         }}
+      />
+
+      <SopCertificateModal
+        doc={certificateDoc}
+        onClose={() => setCertificateDoc(null)}
       />
     </ViewFadeIn>
   );

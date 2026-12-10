@@ -117,6 +117,10 @@ export async function updateUser(
     branch_id?: number | null;
     role?: string;
     is_active?: boolean;
+    driver_licence_class?: string | null;
+    driver_licence_expires_at?: string | null;
+    medical_clearance_expires_at?: string | null;
+    hse_certification_expires_at?: string | null;
   },
   signal: AbortSignal,
 ) {

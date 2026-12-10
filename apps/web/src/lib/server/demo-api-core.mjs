@@ -84,6 +84,7 @@ let companySettings = new Map();
 let quotations = new Map();
 let reservations = new Map();
 let rentals = new Map();
+let rentalSettlements = new Map();
 let invoices = new Map();
 let payments = new Map();
 let refunds = new Map();
@@ -125,6 +126,7 @@ const SYSTEM_GL_ACCOUNTS = [
   { id: 14, code: "5500", name: "Depreciation Expense", type: "expense", is_system: true },
   { id: 15, code: "5600", name: "Bank Charges", type: "expense", is_system: true },
   { id: 16, code: "5900", name: "Loss on Asset Disposal", type: "expense", is_system: true },
+  { id: 17, code: "2200", name: "Security Deposit Liability", type: "liability", is_system: true },
 ];
 let collectionReads = 0;
 let completedWrites = 0;
@@ -151,6 +153,9 @@ const ROLE_DEFS = [
       "reservations.manage",
       "rentals.view",
       "rentals.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "documents.manage",
       "users.view",
@@ -226,6 +231,9 @@ const ROLE_DEFS = [
       "reservations.manage",
       "rentals.view",
       "rentals.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "documents.manage",
       "work_orders.view",
@@ -314,6 +322,9 @@ const ROLE_DEFS = [
       "suppliers.view",
       "purchase_orders.view",
       "purchase_orders.approve",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "messages.view",
       "meetings.view",
       "meetings.manage",
@@ -356,6 +367,9 @@ const ROLE_DEFS = [
       "reservations.manage",
       "rentals.view",
       "rentals.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "documents.manage",
       "messages.view",
@@ -371,6 +385,7 @@ const ROLE_DEFS = [
       "companies.view",
       "branches.view",
       "vehicles.view",
+      "rentals.view",
       "work_orders.view",
       "work_orders.manage",
       "parts.view",
@@ -379,6 +394,9 @@ const ROLE_DEFS = [
       "suppliers.manage",
       "purchase_orders.view",
       "purchase_orders.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "messages.view",
       "messages.send",
@@ -408,6 +426,8 @@ const ROLE_DEFS = [
       "gl.view",
       "purchase_orders.view",
       "purchase_orders.approve",
+      "approvals.view",
+      "approvals.request",
       "meetings.view",
       "meetings.manage",
       "reports.view",
@@ -419,7 +439,11 @@ const ROLE_DEFS = [
       "companies.view",
       "branches.view",
       "customers.view",
+      "rentals.view",
       "invoices.view",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "messages.view",
       "messages.send",
@@ -481,6 +505,9 @@ const ROLE_DEFS = [
       "reservations.manage",
       "rentals.view",
       "rentals.manage",
+      "approvals.view",
+      "approvals.request",
+      "approvals.decide",
       "documents.view",
       "documents.manage",
       "invoices.view",
@@ -736,6 +763,7 @@ function reset() {
     ],
   ]);
   quotations = new Map();
+  rentalSettlements = new Map();
   invoices = new Map();
   payments = new Map();
   refunds = new Map();
@@ -1335,7 +1363,7 @@ function seedDemo() {
         currency: "GHC",
         vat_rate_pct: 15,
         discount_approval_threshold_pct: 10,
-        require_inspection_photos: false,
+        require_inspection_photos: true,
         distance_unit: "km",
         volume_unit: "l",
         fuel_efficiency_unit: "l_per_100km",
@@ -1348,7 +1376,7 @@ function seedDemo() {
 
   managedUsers = new Map([
     [1, { id: 1, name: "Kofi Yeboah (System Admin)", email: "sysadmin@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["system-administrator"], memberships: [{ company_id: 1, branch_id: null }] }],
-    [2, { id: 2, name: "Yaw Obeng (Fleet Driver)", email: "activedriver@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["driver"], memberships: [{ company_id: 1, branch_id: 2 }] }],
+    [2, { id: 2, name: "Yaw Obeng (Fleet Driver)", email: "activedriver@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["driver"], memberships: [{ company_id: 1, branch_id: 2 }], driver_licence_class: "Class D / Heavy Commercial", driver_licence_expires_at: day(320), medical_clearance_expires_at: day(180), hse_certification_expires_at: day(240) }],
     [3, { id: 3, name: "Ama Yeboah (Operations Mgr)", email: "opsmanager@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["operations-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
     [4, { id: 4, name: "Efua Obeng (Finance Mgr)", email: "financemanager@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["finance-manager"], memberships: [{ company_id: 1, branch_id: null }] }],
     [5, { id: 5, name: "Kojo Yeboah (Lead Mechanic)", email: "mechanic@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["mechanic-technician"], memberships: [{ company_id: 1, branch_id: 2 }] }],
@@ -1366,6 +1394,7 @@ function seedDemo() {
     [17, { id: 17, name: "Afia Danso (HSE Officer)", email: "hse@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["hse-officer"], memberships: [{ company_id: 1, branch_id: null }] }],
     [18, { id: 18, name: "Tetteh Quaye (Storekeeper)", email: "storekeeper@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["storekeeper"], memberships: [{ company_id: 1, branch_id: 2 }] }],
     [19, { id: 19, name: "Dr. Araba Owusu (Board Director)", email: "board@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["board-member"], memberships: [{ company_id: 1, branch_id: null }] }],
+    [20, { id: 20, name: "Kwaku Mensah (Expired Medical Driver)", email: "kwaku.driver@drivecore.demo", is_active: true, is_platform_admin: false, roles: ["driver"], memberships: [{ company_id: 1, branch_id: 2 }], driver_licence_class: "Class C / Commercial", driver_licence_expires_at: day(190), medical_clearance_expires_at: day(-10), hse_certification_expires_at: day(90) }],
   ]);
 
   for (const privilegedUserId of [1, 4, 6, 10, 11, 12, 14, 15, 19]) {
@@ -1444,14 +1473,28 @@ function seedDemo() {
     [502, { ...demoBase, id: 502, customer_id: 13, vehicle_id: 12, created_by: 3, starts_at: iso(-168), ends_at: iso(-96), status: "completed" }],
   ]);
 
+  const demoSigPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
   rentals = new Map([
-    [600, { ...demoBase, id: 600, reservation_id: 501, vehicle_id: 11, driver_user_id: 2, status: "active", handed_over_at: iso(-70), returned_at: null, handover_odometer: 63800, return_odometer: null, handover_notes: "Full tank, mining beacon & spare tyre verified.", return_notes: null, security_deposit_minor: 500000, deposit_status: "held" }],
-    [601, { ...demoBase, id: 601, reservation_id: 500, vehicle_id: 10, driver_user_id: 2, status: "draft", handed_over_at: null, returned_at: null, handover_odometer: null, return_odometer: null, handover_notes: null, return_notes: null, security_deposit_minor: 350000, deposit_status: "held" }],
-    [602, { ...demoBase, id: 602, reservation_id: 502, vehicle_id: 12, driver_user_id: 2, status: "returned", handed_over_at: iso(-167), returned_at: iso(-97), handover_odometer: 10720, return_odometer: 11200, handover_notes: "Clean VIP handover at Kotoka Terminal 3.", return_notes: "Returned clean with full tank.", security_deposit_minor: 1000000, deposit_status: "refunded" }],
+    [600, { ...demoBase, id: 600, reservation_id: 501, vehicle_id: 11, driver_user_id: 2, status: "active", handed_over_at: iso(-70), returned_at: null, handover_odometer: 63800, return_odometer: null, handover_engine_hours: 0, return_engine_hours: null, handover_notes: "Full tank, mining beacon & spare tyre verified.", return_notes: null, security_deposit_minor: 500000, deposit_status: "held", contract_signatures: { customer_name: "Grace Yeboah (CFO, Atlantic Energy)", customer_signature_data_url: demoSigPng, customer_signed_at: iso(-71), guarantor_name: "Grace Yeboah (Corporate Guarantor)", guarantor_signature_data_url: demoSigPng, guarantor_signed_at: iso(-71), recorded_by_name: "Ama Yeboah (Operations Mgr)" } }],
+    [601, { ...demoBase, id: 601, reservation_id: 500, vehicle_id: 10, driver_user_id: 2, status: "draft", handed_over_at: null, returned_at: null, handover_odometer: null, return_odometer: null, handover_engine_hours: null, return_engine_hours: null, handover_notes: null, return_notes: null, security_deposit_minor: 350000, deposit_status: "held", contract_signatures: null }],
+    [602, { ...demoBase, id: 602, reservation_id: 502, vehicle_id: 12, driver_user_id: 2, status: "returned", handed_over_at: iso(-167), returned_at: iso(-97), handover_odometer: 10720, return_odometer: 11200, handover_engine_hours: 0, return_engine_hours: 0, handover_notes: "Clean VIP handover at Kotoka Terminal 3.", return_notes: "Returned clean with full tank.", security_deposit_minor: 1000000, deposit_status: "refunded", contract_signatures: { customer_name: "Kwame Yeboah", customer_signature_data_url: demoSigPng, customer_signed_at: iso(-168), guarantor_name: "Kofi Mensah", guarantor_signature_data_url: demoSigPng, guarantor_signed_at: iso(-168), recorded_by_name: "Ama Yeboah (Operations Mgr)" } }],
   ]);
 
   inspections = new Map([
-    [130, { id: 130, company_id: 1, branch_id: 2, rental_id: 600, vehicle_id: 11, type: "handover", odometer: 63800, fuel_level_pct: 100, exterior_ok: true, interior_ok: true, tyres_ok: true, spare_tyre_ok: true, tools_ok: true, accessories_ok: true, documents_ok: true, damage_notes: "No pre-existing dents.", customer_acknowledged_by: "Grace Yeboah", customer_acknowledged: true, inspected_by: 3, inspected_by_name: "Ama Yeboah (Operations Mgr)", created_at: iso(-70) }],
+    [130, { id: 130, company_id: 1, branch_id: 2, rental_id: 600, vehicle_id: 11, type: "handover", odometer: 63800, engine_hours: 0, fuel_level_pct: 100, exterior_ok: true, interior_ok: true, tyres_ok: true, spare_tyre_ok: true, tools_ok: true, accessories_ok: true, documents_ok: true, engine_oil_coolant_ok: true, hydraulics_hoses_ok: true, electrical_24v_ok: true, brakes_ok: true, tyres_tracks_ok: true, safety_gear_ok: true, gps_tracker_ok: true, driver_licence_verified: true, driver_medical_hse_verified: true, damage_notes: "No pre-existing dents.", customer_acknowledged_by: "Grace Yeboah", customer_acknowledged: true, signature_data_url: demoSigPng, photos: [
+      { slot: "front", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "front.png" },
+      { slot: "rear", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "rear.png" },
+      { slot: "left_side", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "left_side.png" },
+      { slot: "right_side", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "right_side.png" },
+      { slot: "interior_cab", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "interior_cab.png" },
+      { slot: "engine_bay", data_url: demoSigPng, captured_at: iso(-70), latitude: 5.6052, longitude: -0.1668, file_name: "engine_bay.png" },
+    ], inspected_by: 3, inspected_by_name: "Ama Yeboah (Operations Mgr)", created_at: iso(-70) }],
+  ]);
+
+  rentalSettlements = new Map([
+    [650, { id: 650, company_id: 1, branch_id: 2, rental_id: 602, status: "finalized", security_deposit_minor: 1000000, handover_odometer: 10720, return_odometer: 11200, actual_km: 480, allowed_km: 750, excess_km: 0, excess_km_rate_minor: 650, excess_km_fee_minor: 0, handover_engine_hours: 0, return_engine_hours: 0, allowed_hours: 0, excess_hours: 0, excess_hours_rate_minor: 15000, excess_hours_fee_minor: 0, handover_fuel_pct: 100, return_fuel_pct: 100, fuel_shortage_pct: 0, fuel_shortage_fee_minor: 0, late_hours: 0, late_return_hourly_minor: 40000, late_return_fee_minor: 0, damage_repair_estimate_minor: 0, damage_notes: null, work_order_id: null, total_deductions_minor: 0, net_refund_minor: 1000000, balance_due_minor: 0, approval_request_id: null, gl_journal_entry_id: null, final_invoice_id: null, finalized_by: 4, finalized_by_name: "Efua Obeng (Finance Mgr)", finalized_at: iso(-95), created_at: iso(-97), updated_at: iso(-95) }],
   ]);
 
   workOrders = new Map([
@@ -1819,6 +1862,198 @@ function decorateReservation(resRecord) {
   };
 }
 
+function evaluateDriverComplianceServer(rentalRecord, resRecord) {
+  const today = new Date().toISOString().slice(0, 10);
+  const issues = [];
+  let hasExpired = false;
+  let hasMissing = false;
+  if (rentalRecord.driver_user_id) {
+    const driver = managedUsers.get(rentalRecord.driver_user_id);
+    if (!driver) {
+      return { status: "missing", issues: ["Assigned driver account was not found."] };
+    }
+    const lic = driver.driver_licence_expires_at ?? null;
+    const med = driver.medical_clearance_expires_at ?? null;
+    const hse = driver.hse_certification_expires_at ?? null;
+    if (!lic) {
+      hasMissing = true;
+      issues.push("Driver licence expiry date is missing.");
+    } else if (lic < today) {
+      hasExpired = true;
+      issues.push(`Driver licence expired on ${lic}.`);
+    }
+    if (!med) {
+      hasMissing = true;
+      issues.push("Driver annual medical clearance is missing.");
+    } else if (med < today) {
+      hasExpired = true;
+      issues.push(`Driver medical clearance expired on ${med}.`);
+    }
+    if (!hse) {
+      hasMissing = true;
+      issues.push("Driver HSE training certificate is missing.");
+    } else if (hse < today) {
+      hasExpired = true;
+      issues.push(`Driver HSE certification expired on ${hse}.`);
+    }
+    return {
+      status: hasExpired ? "expired" : hasMissing ? "missing" : "cleared",
+      issues,
+    };
+  }
+  const customer = resRecord ? customers.get(resRecord.customer_id) : null;
+  if (customer && customer.type === "individual") {
+    const custLic = customer.driver_licence_expires_at ?? null;
+    if (!custLic) {
+      hasMissing = true;
+      issues.push("Self-drive customer driver licence expiry is missing.");
+    } else if (custLic < today) {
+      hasExpired = true;
+      issues.push(`Self-drive customer driver licence expired on ${custLic}.`);
+    }
+  }
+  return {
+    status: hasExpired ? "expired" : hasMissing ? "missing" : "cleared",
+    issues,
+  };
+}
+
+function recalculateSettlement(s) {
+  s.total_deductions_minor =
+    (s.excess_km_fee_minor || 0) +
+    (s.excess_hours_fee_minor || 0) +
+    (s.fuel_shortage_fee_minor || 0) +
+    (s.late_return_fee_minor || 0) +
+    (s.damage_repair_estimate_minor || 0);
+  s.net_refund_minor = Math.max(0, (s.security_deposit_minor || 0) - s.total_deductions_minor);
+  s.balance_due_minor = Math.max(0, s.total_deductions_minor - (s.security_deposit_minor || 0));
+  return s;
+}
+
+function decorateSettlement(s) {
+  if (!s) return null;
+  const approval = s.approval_request_id
+    ? approvalRequests.get(s.approval_request_id)
+    : null;
+  return {
+    ...s,
+    approval_status: approval?.status ?? null,
+    approval_steps: approval?.steps ?? [],
+  };
+}
+
+function computeRentalSettlement(rentalRecord, resRec, vehicle, returnInspection, extraMinor) {
+  const handoverInsp = [...inspections.values()].find(
+    (i) => i.rental_id === rentalRecord.id && i.type === "handover",
+  );
+  const rentalDays = resRec
+    ? Math.max(
+        1,
+        Math.ceil(
+          (Date.parse(resRec.ends_at) - Date.parse(resRec.starts_at)) / 86_400_000,
+        ),
+      )
+    : 1;
+  const matchedRateCard =
+    [...rateCards.values()].find(
+      (rc) =>
+        rc.company_id === rentalRecord.company_id &&
+        rc.is_active &&
+        rc.customer_id === resRec?.customer_id &&
+        rc.vehicle_category === vehicle?.category,
+    ) ??
+    [...rateCards.values()].find(
+      (rc) =>
+        rc.company_id === rentalRecord.company_id &&
+        rc.is_active &&
+        rc.vehicle_category === vehicle?.category,
+    ) ??
+    null;
+
+  const handoverOdo = rentalRecord.handover_odometer ?? 0;
+  const returnOdo = rentalRecord.return_odometer ?? handoverOdo;
+  const allowedKm = rentalDays * (matchedRateCard?.daily_km_limit ?? 250);
+  const excessKm = Math.max(0, returnOdo - handoverOdo - allowedKm);
+  const excessKmRate = matchedRateCard?.excess_km_rate_minor ?? 450;
+  const excessKmCharge = excessKm * excessKmRate;
+
+  const handoverHours = rentalRecord.handover_engine_hours ?? 0;
+  const returnHours = rentalRecord.return_engine_hours ?? handoverHours;
+  const isHoursAsset =
+    vehicle?.primary_meter === "hours" || returnHours > handoverHours;
+  const allowedHours = isHoursAsset ? rentalDays * 10 : 0;
+  const excessHours = isHoursAsset
+    ? Math.max(0, Number((returnHours - handoverHours - allowedHours).toFixed(2)))
+    : 0;
+  const excessHoursRate = 15000;
+  const excessHoursCharge = Math.round(excessHours * excessHoursRate);
+
+  const handoverFuel = handoverInsp?.fuel_level_pct ?? 100;
+  const returnFuel = returnInspection?.fuel_level_pct ?? 100;
+  const fuelShortagePct = Math.max(0, handoverFuel - returnFuel);
+  const fuelShortageCharge = fuelShortagePct * 1500;
+
+  const endMs = resRec ? Date.parse(resRec.ends_at) : Date.now();
+  const retMs = rentalRecord.returned_at
+    ? Date.parse(rentalRecord.returned_at)
+    : Date.now();
+  const lateHours = Math.max(0, Math.ceil((retMs - endMs) / 3_600_000));
+  const lateRate = matchedRateCard?.late_return_hourly_minor ?? 25000;
+  const lateFee = lateHours * lateRate;
+
+  const damageMinor = Math.max(0, Math.round(Number(extraMinor ?? 0)));
+  const nowIso = new Date().toISOString();
+  const existing = [...rentalSettlements.values()].find(
+    (s) => s.rental_id === rentalRecord.id,
+  );
+  const id = existing?.id ?? nextId++;
+  const rec = {
+    id,
+    company_id: rentalRecord.company_id,
+    branch_id: rentalRecord.branch_id,
+    rental_id: rentalRecord.id,
+    status: "draft",
+    security_deposit_minor: rentalRecord.security_deposit_minor ?? 0,
+    handover_odometer: handoverOdo,
+    return_odometer: returnOdo,
+    actual_km: Math.max(0, returnOdo - handoverOdo),
+    allowed_km: allowedKm,
+    excess_km: excessKm,
+    excess_km_rate_minor: excessKmRate,
+    excess_km_fee_minor: excessKmCharge,
+    handover_engine_hours: handoverHours,
+    return_engine_hours: returnHours,
+    allowed_hours: allowedHours,
+    excess_hours: excessHours,
+    excess_hours_rate_minor: excessHoursRate,
+    excess_hours_fee_minor: excessHoursCharge,
+    handover_fuel_pct: handoverFuel,
+    return_fuel_pct: returnFuel,
+    fuel_shortage_pct: fuelShortagePct,
+    fuel_shortage_fee_minor: fuelShortageCharge,
+    late_hours: lateHours,
+    late_return_hourly_minor: lateRate,
+    late_return_fee_minor: lateFee,
+    damage_repair_estimate_minor: damageMinor,
+    damage_notes: returnInspection?.damage_notes ?? null,
+    work_order_id: null,
+    total_deductions_minor: 0,
+    net_refund_minor: 0,
+    balance_due_minor: 0,
+    approval_request_id: null,
+    gl_journal_entry_id: null,
+    final_invoice_id: null,
+    finalized_by: null,
+    finalized_by_name: null,
+    finalized_at: null,
+    created_at: existing?.created_at ?? nowIso,
+    updated_at: nowIso,
+  };
+  recalculateSettlement(rec);
+  rentalSettlements.set(id, rec);
+  return rec;
+}
+
 function decorateRental(rentalRecord) {
   if (control.stripSummaryFields) {
     return { ...rentalRecord };
@@ -1832,9 +2067,15 @@ function decorateRental(rentalRecord) {
   const linkedInvoice = [...invoices.values()].find(
     (inv) => inv.rental_id === rentalRecord.id,
   );
+  const driverCompliance = evaluateDriverComplianceServer(rentalRecord, resRecord);
   return {
     ...rentalRecord,
     odometer_unit: "km",
+    handover_engine_hours: rentalRecord.handover_engine_hours ?? null,
+    return_engine_hours: rentalRecord.return_engine_hours ?? null,
+    contract_signatures: rentalRecord.contract_signatures ?? null,
+    driver_compliance_status: driverCompliance.status,
+    driver_compliance_issues: driverCompliance.issues,
     customer_id: resRecord?.customer_id ?? null,
     customer_name: customer?.name ?? null,
     vehicle_registration: vehicle?.registration ?? null,
@@ -3576,6 +3817,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             roles: u.roles,
             company_id: companyId,
             branch_id: m?.branch_id ?? null,
+            driver_licence_class: u.driver_licence_class ?? null,
+            driver_licence_expires_at: u.driver_licence_expires_at ?? null,
+            medical_clearance_expires_at: u.medical_clearance_expires_at ?? null,
+            hse_certification_expires_at: u.hse_certification_expires_at ?? null,
           };
         });
       paginateSlice(
@@ -3652,9 +3897,21 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     }
 
     if (req.method === "PATCH" && targetId) {
+      const isHseOfficer = user.roles.includes("hse-officer");
+      const hasCompliancePayload =
+        Object.prototype.hasOwnProperty.call(input, "driver_licence_class") ||
+        Object.prototype.hasOwnProperty.call(input, "driver_licence_expires_at") ||
+        Object.prototype.hasOwnProperty.call(input, "medical_clearance_expires_at") ||
+        Object.prototype.hasOwnProperty.call(input, "hse_certification_expires_at");
+      const isComplianceOnly =
+        hasCompliancePayload &&
+        input.role === undefined &&
+        input.is_active === undefined &&
+        !Object.prototype.hasOwnProperty.call(input, "branch_id");
       if (
         !user.is_platform_admin &&
-        !user.permissions.includes("users.manage")
+        !user.permissions.includes("users.manage") &&
+        !(isHseOfficer && isComplianceOnly)
       ) {
         fail(403);
         return;
@@ -3669,7 +3926,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(404);
         return;
       }
-      if (target.id === user.id) {
+      if (target.id === user.id && !isComplianceOnly) {
         fail(409);
         return;
       }
@@ -3686,6 +3943,33 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       if (Object.prototype.hasOwnProperty.call(input, "branch_id")) {
         membership.branch_id = input.branch_id ?? null;
       }
+      if (Object.prototype.hasOwnProperty.call(input, "driver_licence_class")) {
+        target.driver_licence_class = input.driver_licence_class
+          ? String(input.driver_licence_class).trim()
+          : null;
+      }
+      if (Object.prototype.hasOwnProperty.call(input, "driver_licence_expires_at")) {
+        target.driver_licence_expires_at = input.driver_licence_expires_at || null;
+      }
+      if (Object.prototype.hasOwnProperty.call(input, "medical_clearance_expires_at")) {
+        target.medical_clearance_expires_at = input.medical_clearance_expires_at || null;
+      }
+      if (Object.prototype.hasOwnProperty.call(input, "hse_certification_expires_at")) {
+        target.hse_certification_expires_at = input.hse_certification_expires_at || null;
+      }
+      if (hasCompliancePayload) {
+        const aid = nextId++;
+        auditEvents.set(aid, {
+          id: aid,
+          company_id: companyId,
+          actor_name: user.name,
+          action: "driver.compliance_updated",
+          entity_type: "user",
+          entity_id: target.id,
+          summary: `Updated HR/Medical/HSE compliance clearance for ${target.name}.`,
+          created_at: new Date().toISOString(),
+        });
+      }
       completedWrites++;
       json(200, {
         data: {
@@ -3696,6 +3980,10 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           roles: target.roles,
           company_id: companyId,
           branch_id: membership.branch_id,
+          driver_licence_class: target.driver_licence_class ?? null,
+          driver_licence_expires_at: target.driver_licence_expires_at ?? null,
+          medical_clearance_expires_at: target.medical_clearance_expires_at ?? null,
+          hse_certification_expires_at: target.hse_certification_expires_at ?? null,
         },
       });
       return;
@@ -4916,6 +5204,28 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       if (rec.entity_type === "fixed_asset" && rec.entity_id) {
         const fa = fixedAssets.get(rec.entity_id);
         if (fa) fa.disposal_approval_status = rec.status;
+      }
+      if (rec.entity_type === "rental_settlement" && rec.entity_id) {
+        const st = rentalSettlements.get(rec.entity_id);
+        if (st) {
+          st.status = rec.status === "approved" ? "approved" : "rejected";
+          st.updated_at = nowIso;
+          if (rec.status === "approved") {
+            const nid = nextId++;
+            notifications.set(nid, {
+              id: nid,
+              company_id: st.company_id,
+              branch_id: st.branch_id,
+              required_permission: "invoices.manage",
+              severity: "info",
+              title: `Deposit Settlement Approved — Rental #${st.rental_id}`,
+              body: `All 4 departmental approvals (Operations, Maintenance, Credit Control, GM) completed. Ready for Finance finalization and GL posting.`,
+              href: `/companies/${st.company_id}/rentals/${st.rental_id}?branch=all`,
+              read_by: [],
+              created_at: nowIso,
+            });
+          }
+        }
       }
       completedWrites++;
       json(200, { data: rec });
@@ -10477,11 +10787,12 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
   }
 
   const rentalMatch = url.pathname.match(
-    /^\/api\/v1\/rentals(?:\/(\d+)(?:\/(handover|return|extend|assign-driver))?)?$/,
+    /^\/api\/v1\/rentals(?:\/(\d+)(?:\/(handover|return|extend|assign-driver|sign-contract|settlement)(?:\/(submit-approval|finalize))?)?)?$/,
   );
   if (rentalMatch) {
     const rentalId = rentalMatch[1] ? Number(rentalMatch[1]) : null;
     const action = rentalMatch[2] ?? null;
+    const subAction = rentalMatch[3] ?? null;
     if (req.method === "GET" && !rentalId) {
       if (
         !user.is_platform_admin &&
@@ -10596,6 +10907,314 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       json(201, { data: decorateRental(created) });
       return;
     }
+    if (rentalId && action === "settlement") {
+      const rec = rentals.get(rentalId);
+      if (!rec) {
+        fail(404);
+        return;
+      }
+      const resRec = reservations.get(rec.reservation_id);
+      const vehicle = vehicles.get(rec.vehicle_id);
+      const findSettlement = () =>
+        [...rentalSettlements.values()].find((s) => s.rental_id === rec.id) ?? null;
+
+      if (req.method === "GET" && !subAction) {
+        if (
+          !user.is_platform_admin &&
+          !user.permissions.includes("rentals.view") &&
+          !user.permissions.includes("invoices.view") &&
+          !user.permissions.includes("approvals.view") &&
+          !user.permissions.includes("work_orders.view")
+        ) {
+          fail(403);
+          return;
+        }
+        let st = findSettlement();
+        if (!st && rec.status === "returned") {
+          const retInsp = [...inspections.values()].find(
+            (i) => i.rental_id === rec.id && i.type === "return",
+          );
+          st = computeRentalSettlement(rec, resRec, vehicle, retInsp ?? null, 0);
+        }
+        json(200, { data: decorateSettlement(st) });
+        return;
+      }
+
+      if (req.method === "PATCH" && !subAction) {
+        if (
+          !user.is_platform_admin &&
+          !user.permissions.includes("work_orders.manage") &&
+          !user.permissions.includes("rentals.manage") &&
+          !user.permissions.includes("invoices.manage")
+        ) {
+          fail(403);
+          return;
+        }
+        const st = findSettlement();
+        if (!st) {
+          fail(404);
+          return;
+        }
+        if (st.status !== "draft" && st.status !== "rejected") {
+          fail(409, {
+            settlement: [
+              "Settlement can only be edited while in draft or rejected status.",
+            ],
+          });
+          return;
+        }
+        if (input.damage_repair_estimate_minor !== undefined) {
+          const val = Number(input.damage_repair_estimate_minor);
+          if (Number.isNaN(val) || val < 0) {
+            fail(422, {
+              damage_repair_estimate_minor: [
+                "Damage repair estimate must be zero or greater.",
+              ],
+            });
+            return;
+          }
+          st.damage_repair_estimate_minor = Math.round(val);
+        }
+        if (Object.prototype.hasOwnProperty.call(input, "damage_notes")) {
+          st.damage_notes = input.damage_notes ? String(input.damage_notes).trim() : null;
+        }
+        if (Object.prototype.hasOwnProperty.call(input, "work_order_id")) {
+          st.work_order_id = input.work_order_id ? Number(input.work_order_id) : null;
+        }
+        recalculateSettlement(st);
+        st.updated_at = new Date().toISOString();
+        const aid = nextId++;
+        auditEvents.set(aid, {
+          id: aid,
+          company_id: st.company_id,
+          actor_name: user.name,
+          action: "settlement.updated",
+          entity_type: "rental_settlement",
+          entity_id: st.id,
+          summary: `Updated return settlement #${st.id} for Rental #${rec.id} (total deductions ${st.total_deductions_minor}, net refund ${st.net_refund_minor}).`,
+          created_at: st.updated_at,
+        });
+        completedWrites++;
+        json(200, { data: decorateSettlement(st) });
+        return;
+      }
+
+      if (req.method === "POST" && subAction === "submit-approval") {
+        if (
+          !user.is_platform_admin &&
+          !user.permissions.includes("rentals.manage") &&
+          !user.permissions.includes("work_orders.manage") &&
+          !user.permissions.includes("invoices.manage")
+        ) {
+          fail(403);
+          return;
+        }
+        const st = findSettlement();
+        if (!st) {
+          fail(404);
+          return;
+        }
+        if (st.status !== "draft" && st.status !== "rejected") {
+          fail(409, {
+            settlement: ["Settlement is already submitted or finalized."],
+          });
+          return;
+        }
+        const chain = [
+          "operations-manager",
+          "maintenance-manager",
+          "credit-control-manager",
+          "general-manager",
+        ];
+        const steps = buildStepsFromChain(chain);
+        const aprId = nextId++;
+        const nowIso = new Date().toISOString();
+        const aprRec = {
+          id: aprId,
+          company_id: st.company_id,
+          branch_id: st.branch_id,
+          type: "refund_writeoff",
+          entity_type: "rental_settlement",
+          entity_id: st.id,
+          title: `Deposit Settlement — Rental #${rec.id} (${vehicle?.registration ?? `Asset #${rec.vehicle_id}`})`,
+          requester_id: user.id,
+          requester_name: user.name,
+          approver_id: null,
+          approver_name: null,
+          previous_value: `Deposit Held: ${st.security_deposit_minor}`,
+          requested_value: `Deductions: ${st.total_deductions_minor} / Net Refund: ${st.net_refund_minor}`,
+          approved_value: null,
+          reason:
+            String(input.notes ?? "").trim() ||
+            `Phase 7 multi-departmental deposit reconciliation for Rental #${rec.id}.`,
+          decision_notes: null,
+          status: "pending",
+          current_step_order: 1,
+          required_role: steps[0].role,
+          steps,
+          decided_at: null,
+          created_at: nowIso,
+        };
+        approvalRequests.set(aprId, aprRec);
+        st.approval_request_id = aprId;
+        st.status = "pending_approval";
+        st.updated_at = nowIso;
+        const aid = nextId++;
+        auditEvents.set(aid, {
+          id: aid,
+          company_id: st.company_id,
+          actor_name: user.name,
+          action: "settlement.submitted_for_approval",
+          entity_type: "rental_settlement",
+          entity_id: st.id,
+          summary: `Submitted Rental #${rec.id} deposit settlement for 4-stage approval (Approval #${aprId}).`,
+          created_at: nowIso,
+        });
+        completedWrites++;
+        json(200, { data: decorateSettlement(st) });
+        return;
+      }
+
+      if (req.method === "POST" && subAction === "finalize") {
+        if (
+          !user.is_platform_admin &&
+          !user.permissions.includes("invoices.manage")
+        ) {
+          fail(403, {
+            settlement: [
+              "Only Finance Manager or System Administrator can finalize deposit settlement and post GL entries.",
+            ],
+          });
+          return;
+        }
+        const st = findSettlement();
+        if (!st) {
+          fail(404);
+          return;
+        }
+        if (st.status === "finalized") {
+          fail(409, { settlement: ["Settlement is already finalized."] });
+          return;
+        }
+        if (st.status !== "approved") {
+          fail(422, {
+            settlement: [
+              "Deposit settlement cannot be finalized until all 4 departmental approvals (Operations, Maintenance, Credit Control, and General Manager) are completed.",
+            ],
+          });
+          return;
+        }
+        const nowIso = new Date().toISOString();
+        const jeLines = [];
+        if (st.security_deposit_minor > 0) {
+          jeLines.push({
+            account_code: "2200",
+            debit_minor: st.security_deposit_minor,
+            credit_minor: 0,
+          });
+        }
+        if (st.balance_due_minor > 0) {
+          jeLines.push({
+            account_code: "1100",
+            debit_minor: st.balance_due_minor,
+            credit_minor: 0,
+          });
+        }
+        if (st.total_deductions_minor > 0) {
+          jeLines.push({
+            account_code: "4000",
+            debit_minor: 0,
+            credit_minor: st.total_deductions_minor,
+          });
+        }
+        if (st.net_refund_minor > 0) {
+          jeLines.push({
+            account_code: "1000",
+            debit_minor: 0,
+            credit_minor: st.net_refund_minor,
+          });
+        }
+        const je = postJournalEntry({
+          companyId: st.company_id,
+          branchId: st.branch_id,
+          createdBy: user.id,
+          sourceType: "rental_settlement",
+          sourceId: st.id,
+          reference: `SET-${String(st.id).padStart(5, "0")}`,
+          memo: `Phase 7 deposit reconciliation & settlement for Rental #${rec.id}`,
+          lines: jeLines,
+        });
+
+        let finalInvId = null;
+        if (st.balance_due_minor > 0) {
+          finalInvId = nextId++;
+          const invLines = [
+            {
+              description: `Final Return Settlement Balance Due — Rental #${rec.id} (${vehicle?.registration ?? `Asset #${rec.vehicle_id}`})`,
+              quantity: 1,
+              unit_price_minor: st.balance_due_minor,
+            },
+          ];
+          const totals = computeInvoiceTotals(invLines, 0, 0);
+          invoices.set(finalInvId, {
+            id: finalInvId,
+            company_id: st.company_id,
+            branch_id: st.branch_id,
+            customer_id: resRec?.customer_id ?? 10,
+            rental_id: rec.id,
+            created_by: user.id,
+            invoice_number: `INV-SET-${String(finalInvId).padStart(4, "0")}`,
+            status: "issued",
+            due_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+            issued_at: nowIso,
+            voided_at: null,
+            discount_pct: 0,
+            vat_rate_pct: 0,
+            ...totals,
+            notes: `Auto-generated from approved Phase 7 Settlement #${st.id}.`,
+            created_at: nowIso,
+            updated_at: nowIso,
+          });
+        }
+
+        if (st.security_deposit_minor <= 0) {
+          rec.deposit_status = "none";
+        } else if (st.total_deductions_minor <= 0) {
+          rec.deposit_status = "refunded";
+        } else if (st.net_refund_minor <= 0) {
+          rec.deposit_status = "forfeited";
+        } else {
+          rec.deposit_status = "partially_refunded";
+        }
+        rec.updated_at = nowIso;
+
+        st.status = "finalized";
+        st.gl_journal_entry_id = je?.id ?? null;
+        st.final_invoice_id = finalInvId;
+        st.finalized_by = user.id;
+        st.finalized_by_name = user.name;
+        st.finalized_at = nowIso;
+        st.updated_at = nowIso;
+
+        const aid = nextId++;
+        auditEvents.set(aid, {
+          id: aid,
+          company_id: st.company_id,
+          actor_name: user.name,
+          action: "settlement.finalized",
+          entity_type: "rental_settlement",
+          entity_id: st.id,
+          summary: `Finalized deposit settlement #${st.id} for Rental #${rec.id} (GL JE #${je?.id ?? "n/a"}, deposit status: ${rec.deposit_status}).`,
+          created_at: nowIso,
+        });
+        completedWrites++;
+        json(200, { data: decorateSettlement(st) });
+        return;
+      }
+      fail(404);
+      return;
+    }
+
     if (req.method === "POST" && rentalId && action) {
       const rec = rentals.get(rentalId);
       if (!rec) {
@@ -10604,6 +11223,59 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       }
       const vehicle = vehicles.get(rec.vehicle_id);
       const resRec = reservations.get(rec.reservation_id);
+
+      if (action === "sign-contract") {
+        if (
+          !user.is_platform_admin &&
+          !user.permissions.includes("rentals.manage")
+        ) {
+          fail(403);
+          return;
+        }
+        const customerName = String(input.customer_name ?? "").trim();
+        const customerSig = String(input.customer_signature_data_url ?? "").trim();
+        const guarantorName = String(input.guarantor_name ?? "").trim();
+        const guarantorSig = String(input.guarantor_signature_data_url ?? "").trim();
+        const errs = [];
+        if (!customerName) errs.push("Customer signatory name is required.");
+        if (!customerSig.startsWith("data:image/png;base64,")) {
+          errs.push("Customer digital PNG signature is required.");
+        }
+        if (!guarantorName) errs.push("Guarantor signatory name is required.");
+        if (!guarantorSig.startsWith("data:image/png;base64,")) {
+          errs.push("Guarantor digital PNG signature is required.");
+        }
+        if (errs.length > 0) {
+          fail(422, { contract_signatures: errs });
+          return;
+        }
+        const nowIso = new Date().toISOString();
+        rec.contract_signatures = {
+          customer_name: customerName,
+          customer_signature_data_url: customerSig,
+          customer_signed_at: nowIso,
+          guarantor_name: guarantorName,
+          guarantor_signature_data_url: guarantorSig,
+          guarantor_signed_at: nowIso,
+          recorded_by_name: user.name,
+        };
+        rec.updated_at = nowIso;
+        const aid = nextId++;
+        auditEvents.set(aid, {
+          id: aid,
+          company_id: rec.company_id,
+          actor_name: user.name,
+          action: "rental.contract_signed",
+          entity_type: "rental",
+          entity_id: rec.id,
+          summary: `Lease Agreement signed for Rental #${rec.id} by Customer (${customerName}) and Guarantor (${guarantorName}).`,
+          created_at: nowIso,
+        });
+        completedWrites++;
+        json(200, { data: decorateRental(rec) });
+        return;
+      }
+
       if (action === "handover" || action === "return") {
         if (
           !user.is_platform_admin &&
@@ -10613,6 +11285,26 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
           fail(403);
           return;
         }
+        const settings = companySettings.get(rec.company_id) ?? {
+          vat_rate_pct: 15,
+          require_inspection_photos: false,
+        };
+        const REQUIRED_PHOTO_SLOTS = [
+          "front",
+          "rear",
+          "left_side",
+          "right_side",
+          "interior_cab",
+          "engine_bay",
+        ];
+        const inspInput =
+          input.inspection && typeof input.inspection === "object"
+            ? input.inspection
+            : null;
+        const photosInput = Array.isArray(inspInput?.photos)
+          ? inspInput.photos
+          : [];
+
         if (action === "handover") {
           if (
             rec.status !== "draft" ||
@@ -10627,14 +11319,177 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             fail(422, { odometer: ["Odometer cannot decrease."] });
             return;
           }
+          if (demoSeeded) {
+            // Gate 1: Signed Lease Agreement (Customer + Guarantor)
+            if (
+              !rec.contract_signatures?.customer_signature_data_url ||
+              !rec.contract_signatures?.guarantor_signature_data_url
+            ) {
+              fail(422, {
+                contract_signatures: [
+                  "Both Customer and Guarantor e-signatures are required on the Lease Agreement before handover.",
+                ],
+              });
+              return;
+            }
+            // Gate 2: Driver HR / Annual Medical / HSE Clearance
+            const driverCheck = evaluateDriverComplianceServer(rec, resRec);
+            if (driverCheck.status !== "cleared") {
+              fail(422, { driver_compliance: driverCheck.issues });
+              return;
+            }
+            // Gate 3: 6 Critical 11-Point Technical Safety Items
+            const criticalLabels = [
+              ["engine_oil_coolant_ok", "Engine oil & coolant levels"],
+              ["hydraulics_hoses_ok", "Hydraulic fluid & hose integrity"],
+              ["electrical_24v_ok", "Battery & 24V electrical system"],
+              ["brakes_ok", "Service & parking brakes"],
+              ["tyres_tracks_ok", "Tyres / undercarriage tracks"],
+              ["safety_gear_ok", "Fire extinguisher & first-aid kit"],
+            ];
+            const failedCritical = criticalLabels
+              .filter(([key]) => !inspInput || inspInput[key] === false)
+              .map(([, label]) => label);
+            if (failedCritical.length > 0) {
+              fail(422, {
+                inspection: [
+                  `Dispatch blocked — critical pre-dispatch safety checks failed: ${failedCritical.join(", ")}.`,
+                ],
+              });
+              return;
+            }
+            // Gate 4: 6-Slot Geotagged Inspection Photos
+            if (settings.require_inspection_photos) {
+              const presentSlots = new Set(
+                photosInput
+                  .filter(
+                    (p) =>
+                      p &&
+                      typeof p.data_url === "string" &&
+                      p.data_url.startsWith("data:image/"),
+                  )
+                  .map((p) => p.slot),
+              );
+              const missingSlots = REQUIRED_PHOTO_SLOTS.filter(
+                (slot) => !presentSlots.has(slot),
+              );
+              if (missingSlots.length > 0) {
+                fail(422, {
+                  photos: [
+                    `All 6 timestamped inspection photo slots are required before handover. Missing: ${missingSlots.join(", ")}.`,
+                  ],
+                });
+                return;
+              }
+            }
+            // Gate 5: Mandatory Customer Handover E-Signature
+            const ackName = String(
+              inspInput?.customer_acknowledged_by ?? "",
+            ).trim();
+            const sigUrl = String(inspInput?.signature_data_url ?? "").trim();
+            if (!ackName || !sigUrl.startsWith("data:image/png;base64,")) {
+              fail(422, {
+                signature_data_url: [
+                  "Customer handover e-signature and signatory name are required to release the asset.",
+                ],
+              });
+              return;
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          const engineHours =
+            input.engine_hours !== undefined && input.engine_hours !== null
+              ? Number(input.engine_hours)
+              : (vehicle?.engine_hours ?? 0);
           rec.status = "active";
-          rec.handed_over_at = new Date().toISOString();
+          rec.handed_over_at = nowIso;
           rec.handover_odometer = Number(input.odometer);
+          rec.handover_engine_hours = engineHours;
           rec.handover_notes = String(input.notes ?? "");
-          rec.updated_at = new Date().toISOString();
+          rec.updated_at = nowIso;
           if (vehicle) {
             vehicle.status = "rented";
             vehicle.odometer = Number(input.odometer);
+            if (engineHours > (vehicle.engine_hours ?? 0)) {
+              vehicle.engine_hours = engineHours;
+            }
+          }
+
+          if (inspInput) {
+            const inspId = nextId++;
+            inspections.set(inspId, {
+              id: inspId,
+              company_id: rec.company_id,
+              branch_id: rec.branch_id,
+              rental_id: rec.id,
+              vehicle_id: rec.vehicle_id,
+              type: "handover",
+              odometer: Number(input.odometer),
+              engine_hours: engineHours,
+              fuel_level_pct: Number(inspInput.fuel_level_pct ?? 100),
+              exterior_ok: Boolean(inspInput.exterior_ok ?? true),
+              interior_ok: Boolean(inspInput.interior_ok ?? true),
+              tyres_ok: Boolean(
+                inspInput.tyres_tracks_ok ?? inspInput.tyres_ok ?? true,
+              ),
+              spare_tyre_ok: Boolean(inspInput.spare_tyre_ok ?? true),
+              tools_ok: Boolean(inspInput.tools_ok ?? true),
+              accessories_ok: Boolean(inspInput.accessories_ok ?? true),
+              documents_ok: Boolean(inspInput.documents_ok ?? true),
+              engine_oil_coolant_ok: Boolean(
+                inspInput.engine_oil_coolant_ok ?? true,
+              ),
+              hydraulics_hoses_ok: Boolean(
+                inspInput.hydraulics_hoses_ok ?? true,
+              ),
+              electrical_24v_ok: Boolean(inspInput.electrical_24v_ok ?? true),
+              brakes_ok: Boolean(inspInput.brakes_ok ?? true),
+              tyres_tracks_ok: Boolean(inspInput.tyres_tracks_ok ?? true),
+              safety_gear_ok: Boolean(inspInput.safety_gear_ok ?? true),
+              gps_tracker_ok: Boolean(inspInput.gps_tracker_ok ?? true),
+              driver_licence_verified: Boolean(
+                inspInput.driver_licence_verified ?? true,
+              ),
+              driver_medical_hse_verified: Boolean(
+                inspInput.driver_medical_hse_verified ?? true,
+              ),
+              damage_notes: inspInput.damage_notes
+                ? String(inspInput.damage_notes).trim()
+                : null,
+              customer_acknowledged_by: inspInput.customer_acknowledged_by
+                ? String(inspInput.customer_acknowledged_by).trim()
+                : null,
+              customer_acknowledged: Boolean(
+                inspInput.customer_acknowledged_by ||
+                  inspInput.signature_data_url,
+              ),
+              signature_data_url: inspInput.signature_data_url ?? null,
+              photos: photosInput.map((p) => ({
+                slot: String(p.slot),
+                data_url: String(p.data_url),
+                captured_at: String(p.captured_at ?? nowIso),
+                latitude:
+                  typeof p.latitude === "number" ? p.latitude : null,
+                longitude:
+                  typeof p.longitude === "number" ? p.longitude : null,
+                file_name: p.file_name ? String(p.file_name) : null,
+              })),
+              inspected_by: user.id,
+              inspected_by_name: user.name,
+              created_at: nowIso,
+            });
+            const aid = nextId++;
+            auditEvents.set(aid, {
+              id: aid,
+              company_id: rec.company_id,
+              actor_name: user.name,
+              action: "rental.pre_dispatch_inspected",
+              entity_type: "rental",
+              entity_id: rec.id,
+              summary: `Completed 11-point pre-dispatch inspection #${inspId} for Rental #${rec.id} (${photosInput.length} photos, signed by ${inspInput.customer_acknowledged_by ?? "customer"}).`,
+              created_at: nowIso,
+            });
           }
         } else {
           if (rec.status !== "active") {
@@ -10649,20 +11504,173 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             fail(422, { odometer: ["Odometer cannot decrease."] });
             return;
           }
+          if (demoSeeded) {
+            if (settings.require_inspection_photos) {
+              const presentSlots = new Set(
+                photosInput
+                  .filter(
+                    (p) =>
+                      p &&
+                      typeof p.data_url === "string" &&
+                      p.data_url.startsWith("data:image/"),
+                  )
+                  .map((p) => p.slot),
+              );
+              const missingSlots = REQUIRED_PHOTO_SLOTS.filter(
+                (slot) => !presentSlots.has(slot),
+              );
+              if (missingSlots.length > 0) {
+                fail(422, {
+                  photos: [
+                    `All 6 timestamped return photo slots are required. Missing: ${missingSlots.join(", ")}.`,
+                  ],
+                });
+                return;
+              }
+            }
+            const ackName = String(
+              inspInput?.customer_acknowledged_by ?? "",
+            ).trim();
+            const sigUrl = String(inspInput?.signature_data_url ?? "").trim();
+            if (!ackName || !sigUrl.startsWith("data:image/png;base64,")) {
+              fail(422, {
+                signature_data_url: [
+                  "Customer return e-signature and signatory name are required to close handover.",
+                ],
+              });
+              return;
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          const engineHours =
+            input.engine_hours !== undefined && input.engine_hours !== null
+              ? Number(input.engine_hours)
+              : (vehicle?.engine_hours ?? rec.handover_engine_hours ?? 0);
           rec.status = "returned";
-          rec.returned_at = new Date().toISOString();
+          rec.returned_at = nowIso;
           rec.return_odometer = Number(input.odometer);
+          rec.return_engine_hours = engineHours;
           rec.return_notes = String(input.notes ?? "");
-          rec.updated_at = new Date().toISOString();
+          rec.updated_at = nowIso;
           if (vehicle) {
             vehicle.status = input.vehicle_status ?? "available";
             vehicle.odometer = Number(input.odometer);
+            if (engineHours > (vehicle.engine_hours ?? 0)) {
+              vehicle.engine_hours = engineHours;
+            }
           }
           if (resRec) resRec.status = "completed";
+
+          let savedReturnInsp = null;
+          if (inspInput) {
+            const inspId = nextId++;
+            savedReturnInsp = {
+              id: inspId,
+              company_id: rec.company_id,
+              branch_id: rec.branch_id,
+              rental_id: rec.id,
+              vehicle_id: rec.vehicle_id,
+              type: "return",
+              odometer: Number(input.odometer),
+              engine_hours: engineHours,
+              fuel_level_pct: Number(inspInput.fuel_level_pct ?? 100),
+              exterior_ok: Boolean(inspInput.exterior_ok ?? true),
+              interior_ok: Boolean(inspInput.interior_ok ?? true),
+              tyres_ok: Boolean(
+                inspInput.tyres_tracks_ok ?? inspInput.tyres_ok ?? true,
+              ),
+              spare_tyre_ok: Boolean(inspInput.spare_tyre_ok ?? true),
+              tools_ok: Boolean(inspInput.tools_ok ?? true),
+              accessories_ok: Boolean(inspInput.accessories_ok ?? true),
+              documents_ok: Boolean(inspInput.documents_ok ?? true),
+              engine_oil_coolant_ok: Boolean(
+                inspInput.engine_oil_coolant_ok ?? true,
+              ),
+              hydraulics_hoses_ok: Boolean(
+                inspInput.hydraulics_hoses_ok ?? true,
+              ),
+              electrical_24v_ok: Boolean(inspInput.electrical_24v_ok ?? true),
+              brakes_ok: Boolean(inspInput.brakes_ok ?? true),
+              tyres_tracks_ok: Boolean(inspInput.tyres_tracks_ok ?? true),
+              safety_gear_ok: Boolean(inspInput.safety_gear_ok ?? true),
+              gps_tracker_ok: Boolean(inspInput.gps_tracker_ok ?? true),
+              driver_licence_verified: Boolean(
+                inspInput.driver_licence_verified ?? true,
+              ),
+              driver_medical_hse_verified: Boolean(
+                inspInput.driver_medical_hse_verified ?? true,
+              ),
+              damage_notes: inspInput.damage_notes
+                ? String(inspInput.damage_notes).trim()
+                : null,
+              customer_acknowledged_by: inspInput.customer_acknowledged_by
+                ? String(inspInput.customer_acknowledged_by).trim()
+                : null,
+              customer_acknowledged: Boolean(
+                inspInput.customer_acknowledged_by ||
+                  inspInput.signature_data_url,
+              ),
+              signature_data_url: inspInput.signature_data_url ?? null,
+              photos: photosInput.map((p) => ({
+                slot: String(p.slot),
+                data_url: String(p.data_url),
+                captured_at: String(p.captured_at ?? nowIso),
+                latitude:
+                  typeof p.latitude === "number" ? p.latitude : null,
+                longitude:
+                  typeof p.longitude === "number" ? p.longitude : null,
+                file_name: p.file_name ? String(p.file_name) : null,
+              })),
+              inspected_by: user.id,
+              inspected_by_name: user.name,
+              created_at: nowIso,
+            };
+            inspections.set(inspId, savedReturnInsp);
+            const aid = nextId++;
+            auditEvents.set(aid, {
+              id: aid,
+              company_id: rec.company_id,
+              actor_name: user.name,
+              action: "rental.return_inspected",
+              entity_type: "rental",
+              entity_id: rec.id,
+              summary: `Completed return inspection #${inspId} for Rental #${rec.id} (fuel ${savedReturnInsp.fuel_level_pct}%, signed by ${savedReturnInsp.customer_acknowledged_by ?? "customer"}).`,
+              created_at: nowIso,
+            });
+          }
+
+          // Phase 7: Auto-create Return Variance & Deposit Settlement
+          const extraMinor = Number(input.extra_charge_minor ?? 0);
+          computeRentalSettlement(rec, resRec, vehicle, savedReturnInsp, extraMinor);
+
+          const hasDefects =
+            (input.vehicle_status && input.vehicle_status !== "available") ||
+            Boolean(savedReturnInsp?.damage_notes) ||
+            (savedReturnInsp &&
+              (!savedReturnInsp.engine_oil_coolant_ok ||
+                !savedReturnInsp.hydraulics_hoses_ok ||
+                !savedReturnInsp.electrical_24v_ok ||
+                !savedReturnInsp.brakes_ok ||
+                !savedReturnInsp.tyres_tracks_ok ||
+                !savedReturnInsp.safety_gear_ok));
+          if (hasDefects) {
+            const nid = nextId++;
+            notifications.set(nid, {
+              id: nid,
+              company_id: rec.company_id,
+              branch_id: rec.branch_id,
+              required_permission: "work_orders.view",
+              severity: "warning",
+              title: `Return Damage Assessment Needed — Rental #${rec.id} (${vehicle?.registration ?? ""})`,
+              body: `Asset returned with defects or repair status (${vehicle?.status ?? "available"}). Review Phase 7 settlement and enter repair estimate.`,
+              href: `/companies/${rec.company_id}/rentals/${rec.id}?branch=all`,
+              read_by: [],
+              created_at: nowIso,
+            });
+          }
+
           // Auto-create draft invoice on return carrying quotation discount/VAT or vehicle rate
-          const settings = companySettings.get(rec.company_id) ?? {
-            vat_rate_pct: 15,
-          };
           const linkedQuote = [...quotations.values()].find((q) =>
             q.reservation_ids.includes(rec.reservation_id),
           );
@@ -10687,7 +11695,6 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
               unit_price_minor: unitRate,
             },
           ];
-          const extraMinor = Number(input.extra_charge_minor ?? 0);
           if (extraMinor > 0) {
             invLines.push({
               description:
@@ -10717,8 +11724,8 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
             vat_rate_pct: vatRatePct,
             ...totals,
             notes: null,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            created_at: nowIso,
+            updated_at: nowIso,
           });
         }
         completedWrites++;

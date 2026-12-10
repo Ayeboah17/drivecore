@@ -16,6 +16,7 @@ import {
   canManageRolePermissions,
   canManageUsers,
   canResetUserTwoFactor,
+  evaluateDriverCompliance,
   managedRoleLabels,
   managedRoleNames,
   type ManagedRoleName,
@@ -86,6 +87,7 @@ export function UsersAdminPage() {
 
   const allowed = !!user && canAccessUserAdmin(user, scope.companyId);
   const canManage = !!user && canManageUsers(user, scope.companyId);
+  const isHseOfficer = !!user && user.roles.includes("hse-officer");
   const canEditRoles = !!user && canManageRolePermissions(user);
   const canReset2fa = !!user && canResetUserTwoFactor(user);
   const [resetting2faId, setResetting2faId] = useState<number | null>(null);
@@ -549,9 +551,21 @@ export function UsersAdminPage() {
                         {row.email}
                       </DataTableCell>
                       <DataTableCell>
-                        <StatusDotBadge tone="neutral">
-                          {roleDisplay}
-                        </StatusDotBadge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusDotBadge tone="neutral">
+                            {roleDisplay}
+                          </StatusDotBadge>
+                          {row.roles.includes("driver") ? (() => {
+                            const comp = evaluateDriverCompliance(row);
+                            return (
+                              <StatusDotBadge
+                                tone={comp.cleared ? "success" : "danger"}
+                              >
+                                {comp.cleared ? "HSE Cleared" : "HSE Expired"}
+                              </StatusDotBadge>
+                            );
+                          })() : null}
+                        </div>
                       </DataTableCell>
                       <DataTableCell className="text-muted-foreground">
                         {branchLabel(row.branch_id)}
@@ -630,6 +644,15 @@ export function UsersAdminPage() {
                               ) : null}
                             </div>
                           )
+                        ) : isHseOfficer && row.roles.includes("driver") ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditing(row)}
+                          >
+                            HSE clearance
+                          </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">
                             Read-only
@@ -667,9 +690,14 @@ export function UsersAdminPage() {
 
       <EditUserDialog
         target={editing}
+        complianceOnly={!canManage && isHseOfficer}
         onClose={() => setEditing(null)}
         onUpdated={(updated) => {
-          setNotice(`Updated access for ${updated.name}.`);
+          setNotice(
+            !canManage && isHseOfficer
+              ? `Updated HSE clearance for ${updated.name}.`
+              : `Updated access for ${updated.name}.`,
+          );
           void refreshUsers();
         }}
       />

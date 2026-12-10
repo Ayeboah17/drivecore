@@ -37,14 +37,18 @@ for (const [label, email, pass] of accounts) {
 }
 console.log("==============================================================\n");
 
-const apiProc = spawn(process.execPath, [fixtureScript, "--seed=demo"], {
-  cwd: webDir,
-  env: {
-    ...process.env,
-    DRIVECORE_FIXTURE_PORT: apiPort,
+const apiProc = spawn(
+  process.execPath,
+  ["--watch", fixtureScript, "--seed=demo"],
+  {
+    cwd: webDir,
+    env: {
+      ...process.env,
+      DRIVECORE_FIXTURE_PORT: apiPort,
+    },
+    stdio: "inherit",
   },
-  stdio: "inherit",
-});
+);
 
 const nextCli = path.join(webDir, "node_modules", "next", "dist", "bin", "next");
 

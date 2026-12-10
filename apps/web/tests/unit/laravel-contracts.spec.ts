@@ -10,7 +10,9 @@ import {
   companyMailSettingsSchema,
   complianceExpiryRowSchema,
   complianceSummarySchema,
+  contractSignaturesSchema,
   dailyInspectionSchema,
+  evaluateDriverCompliance,
   evaluateIncidentSla,
   getVehicleWarrantyState,
   heavyEquipmentCategories,
@@ -22,11 +24,14 @@ import {
   pageSchema,
   partSchema,
   pnlStatementSchema,
+  rentalSchema,
+  rentalSettlementSchema,
   resolveQuotationApprovalChain,
   resolveVehicleReadiness,
   vatReturnSchema,
   vehicleHistorySchema,
   vehicleIncidentSchema,
+  vehicleInspectionSchema,
   vehicleSchema,
   workOrderSchema,
   yardPreservationSchema,
@@ -536,4 +541,120 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
   expect(slaEval.gmEscalationRequired).toBe(true);
   expect(slaEval.rcaRequired).toBe(true);
   expect(slaEval.rcaCompleted).toBe(false);
+
+  // 13. M19 Lease E-Signatures, Driver HR/Medical/HSE Clearance, 11-Point Inspection & Phase 7 Settlement
+  const clearedDriver = evaluateDriverCompliance(
+    {
+      driver_licence_expires_at: "2027-06-01",
+      medical_clearance_expires_at: "2027-03-01",
+      hse_certification_expires_at: "2027-04-01",
+    },
+    "2026-12-10",
+  );
+  expect(clearedDriver.cleared).toBe(true);
+  expect(clearedDriver.issues).toHaveLength(0);
+
+  const expiredDriver = evaluateDriverCompliance(
+    {
+      driver_licence_expires_at: "2027-06-01",
+      medical_clearance_expires_at: "2026-11-30",
+      hse_certification_expires_at: null,
+    },
+    "2026-12-10",
+  );
+  expect(expiredDriver.cleared).toBe(false);
+  expect(expiredDriver.issues).toHaveLength(2);
+
+  const sigs = contractSignaturesSchema.parse({
+    customer_name: "Daniel Obeng",
+    customer_signature_data_url: "data:image/png;base64,abc",
+    customer_signed_at: "2026-12-10T09:00:00Z",
+    guarantor_name: "Kwame Boateng",
+    guarantor_signature_data_url: "data:image/png;base64,def",
+    guarantor_signed_at: "2026-12-10T09:01:00Z",
+  });
+  expect(sigs.guarantor_name).toBe("Kwame Boateng");
+
+  const m19Rental = rentalSchema.parse({
+    id: 601,
+    company_id: 1,
+    branch_id: 2,
+    reservation_id: 500,
+    vehicle_id: 10,
+    status: "returned",
+    handed_over_at: "2026-12-01T08:00:00Z",
+    returned_at: "2026-12-10T08:00:00Z",
+    handover_odometer: 10000,
+    return_odometer: 12000,
+    handover_notes: "Clean handover",
+    return_notes: "Returned clean",
+    deposit_status: "partially_refunded",
+    handover_engine_hours: 1200,
+    return_engine_hours: 1240,
+    contract_signatures: sigs,
+    driver_compliance_status: "cleared",
+    driver_compliance_issues: [],
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-10T00:00:00Z",
+  });
+  expect(m19Rental.deposit_status).toBe("partially_refunded");
+  expect(m19Rental.return_engine_hours).toBe(1240);
+
+  const m19Insp = vehicleInspectionSchema.parse({
+    id: 130,
+    company_id: 1,
+    branch_id: 2,
+    rental_id: 600,
+    vehicle_id: 11,
+    type: "handover",
+    odometer: 63800,
+    engine_hours: 0,
+    fuel_level_pct: 100,
+    engine_oil_coolant_ok: true,
+    hydraulics_hoses_ok: true,
+    electrical_24v_ok: true,
+    brakes_ok: true,
+    tyres_tracks_ok: true,
+    safety_gear_ok: true,
+    gps_tracker_ok: true,
+    driver_licence_verified: true,
+    driver_medical_hse_verified: true,
+    photos: [
+      {
+        slot: "front",
+        data_url: "data:image/png;base64,abc",
+        captured_at: "2026-12-10T09:00:00Z",
+        latitude: 5.6052,
+        longitude: -0.1668,
+      },
+    ],
+  });
+  expect(m19Insp.photos).toHaveLength(1);
+  expect(m19Insp.brakes_ok).toBe(true);
+
+  const m19Settlement = rentalSettlementSchema.parse({
+    id: 650,
+    company_id: 1,
+    branch_id: 2,
+    rental_id: 600,
+    status: "pending_approval",
+    security_deposit_minor: 500000,
+    excess_km: 400,
+    excess_km_fee_minor: 180000,
+    fuel_shortage_pct: 25,
+    fuel_shortage_fee_minor: 37500,
+    damage_repair_estimate_minor: 50000,
+    total_deductions_minor: 267500,
+    net_refund_minor: 232500,
+    balance_due_minor: 0,
+    approval_request_id: 1020,
+    approval_steps: [
+      { step_order: 1, role: "operations-manager", status: "approved" },
+      { step_order: 2, role: "maintenance-manager", status: "pending" },
+      { step_order: 3, role: "credit-control-manager", status: "pending" },
+      { step_order: 4, role: "general-manager", status: "pending" },
+    ],
+  });
+  expect(m19Settlement.net_refund_minor).toBe(232500);
+  expect(m19Settlement.approval_steps).toHaveLength(4);
 });

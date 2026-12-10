@@ -764,6 +764,17 @@ export const reservationSchema = z.object({
   payment_gate_reason: z.string().nullable().optional().default(null),
 });
 
+export const contractSignaturesSchema = z.object({
+  customer_name: z.string(),
+  customer_signature_data_url: z.string(),
+  customer_signed_at: z.string(),
+  guarantor_name: z.string(),
+  guarantor_signature_data_url: z.string(),
+  guarantor_signed_at: z.string(),
+  terms_version: z.string().optional().default("SOP-360-v2"),
+});
+export type ContractSignatures = z.infer<typeof contractSignaturesSchema>;
+
 export const rentalSchema = z.object({
   ...ownership,
   reservation_id: id,
@@ -774,6 +785,8 @@ export const rentalSchema = z.object({
   returned_at: z.string().nullable(),
   handover_odometer: z.number().int().nonnegative().nullable(),
   return_odometer: z.number().int().nonnegative().nullable(),
+  handover_engine_hours: nonNegNumber.nullable().optional().default(null),
+  return_engine_hours: nonNegNumber.nullable().optional().default(null),
   handover_notes: z.string().nullable(),
   return_notes: z.string().nullable(),
   odometer_unit: z.literal("km").optional().default("km"),
@@ -787,9 +800,21 @@ export const rentalSchema = z.object({
   invoice_id: numericId.nullable().optional().default(null),
   security_deposit_minor: nonNegInt.optional().default(0),
   deposit_status: z
-    .enum(["none", "held", "refunded", "retained"])
+    .enum([
+      "none",
+      "held",
+      "refunded",
+      "partially_refunded",
+      "retained",
+      "forfeited",
+    ])
     .optional()
     .default("none"),
+  contract_signatures: contractSignaturesSchema.nullable().optional().default(null),
+  driver_compliance_status: z
+    .enum(["cleared", "expired", "missing", "not_applicable"])
+    .optional(),
+  driver_compliance_issues: z.array(z.string()).optional(),
 });
 
 export const paymentMethods = [
@@ -1132,6 +1157,20 @@ export const workOrderSchema = z.object({
   incident_id: numericId.nullable().optional().default(null),
   created_at: z.string(),
   updated_at: z.string(),
+  items: z
+    .array(
+      z.object({
+        id: numericId,
+        part_id: numericId.optional(),
+        sku: z.string().nullable().optional().default(null),
+        name: z.string(),
+        quantity: nonNegNumber,
+        unit_cost_minor: nonNegInt,
+        line_total_minor: nonNegInt,
+      }),
+    )
+    .optional()
+    .default([]),
   movements: z.array(stockMovementSchema).optional().default([]),
 });
 
@@ -1382,7 +1421,45 @@ export const managedUserSchema = z.object({
   roles: z.array(z.string()),
   company_id: id.nullable(),
   branch_id: id.nullable(),
+  driver_licence_class: z.string().nullable().optional(),
+  driver_licence_expires_at: z.string().nullable().optional(),
+  medical_clearance_expires_at: z.string().nullable().optional(),
+  hse_certification_expires_at: z.string().nullable().optional(),
 });
+
+export function evaluateDriverCompliance(
+  driver: {
+    driver_licence_expires_at?: string | null;
+    medical_clearance_expires_at?: string | null;
+    hse_certification_expires_at?: string | null;
+  },
+  todayIso?: string,
+): { status: "cleared" | "expired" | "missing"; cleared: boolean; issues: string[] } {
+  const today = (todayIso ?? new Date().toISOString()).slice(0, 10);
+  const issues: string[] = [];
+  let hasExpired = false;
+  let hasMissing = false;
+  const checks: readonly [string, string | null | undefined][] = [
+    ["Driver licence", driver.driver_licence_expires_at],
+    ["Annual medical clearance", driver.medical_clearance_expires_at],
+    ["HSE safety training certification", driver.hse_certification_expires_at],
+  ];
+  for (const [label, rawDate] of checks) {
+    if (!rawDate) {
+      hasMissing = true;
+      issues.push(`${label} expiry is missing.`);
+    } else if (rawDate.slice(0, 10) < today) {
+      hasExpired = true;
+      issues.push(`${label} expired on ${rawDate.slice(0, 10)}.`);
+    }
+  }
+  const status = hasExpired ? "expired" : hasMissing ? "missing" : "cleared";
+  return {
+    status,
+    cleared: status === "cleared",
+    issues,
+  };
+}
 export const roleDefinitionSchema = z.object({
   name: z.enum(managedRoleNames),
   permissions: z.array(z.string()),
@@ -1709,6 +1786,36 @@ export const rateCardSchema = z.object({
 });
 export type RateCard = z.infer<typeof rateCardSchema>;
 
+export const inspectionPhotoSlots = [
+  "front",
+  "rear",
+  "left_side",
+  "right_side",
+  "interior_cab",
+  "engine_bay",
+] as const;
+export type InspectionPhotoSlot = (typeof inspectionPhotoSlots)[number];
+export const inspectionPhotoSlotLabels: Record<InspectionPhotoSlot, string> = {
+  front: "Front Quadrant",
+  rear: "Rear Quadrant",
+  left_side: "Left Side",
+  right_side: "Right Side",
+  interior_cab: "Interior / Operator Cab",
+  engine_bay: "Engine Bay / Hydraulics",
+};
+
+export const inspectionPhotoSchema = z.object({
+  slot: z.enum(inspectionPhotoSlots),
+  file_name: z.string().nullable().optional().default(null),
+  mime_type: z.string().optional().default("image/jpeg"),
+  data_url: z.string().nullable().optional().default(null),
+  document_id: numericId.nullable().optional().default(null),
+  captured_at: z.string(),
+  latitude: z.number().nullable().optional().default(null),
+  longitude: z.number().nullable().optional().default(null),
+});
+export type InspectionPhoto = z.infer<typeof inspectionPhotoSchema>;
+
 export const vehicleInspectionSchema = z.object({
   id: numericId,
   company_id: numericId,
@@ -1716,22 +1823,103 @@ export const vehicleInspectionSchema = z.object({
   rental_id: numericId,
   vehicle_id: numericId,
   recorded_by_name: z.string().nullable().optional().default(null),
+  inspected_by_name: z.string().nullable().optional().default(null),
   type: z.enum(["handover", "return"]),
   odometer: nonNegInt,
+  engine_hours: nonNegNumber.nullable().optional().default(null),
   fuel_level_pct: z.number().int().min(0).max(100),
-  exterior_ok: z.boolean(),
-  interior_ok: z.boolean(),
-  tyres_ok: z.boolean(),
-  spare_tyre_ok: z.boolean(),
-  tools_ok: z.boolean(),
-  accessories_ok: z.boolean(),
-  documents_ok: z.boolean(),
+  exterior_ok: z.boolean().optional().default(true),
+  interior_ok: z.boolean().optional().default(true),
+  tyres_ok: z.boolean().optional().default(true),
+  spare_tyre_ok: z.boolean().optional().default(true),
+  tools_ok: z.boolean().optional().default(true),
+  accessories_ok: z.boolean().optional().default(true),
+  documents_ok: z.boolean().optional().default(true),
+  engine_oil_coolant_ok: z.boolean().optional().default(true),
+  hydraulics_hoses_ok: z.boolean().optional().default(true),
+  electrical_24v_ok: z.boolean().optional().default(true),
+  brakes_ok: z.boolean().optional().default(true),
+  tyres_tracks_ok: z.boolean().optional().default(true),
+  safety_gear_ok: z.boolean().optional().default(true),
+  gps_tracker_ok: z.boolean().optional().default(true),
+  gps_telemetry_ok: z.boolean().optional().default(true),
+  driver_licence_verified: z.boolean().optional().default(true),
+  driver_medical_hse_verified: z.boolean().optional().default(true),
+  tools_spare_ok: z.boolean().optional().default(true),
   damage_notes: z.string().nullable().optional().default(null),
   customer_acknowledged_by: z.string().nullable().optional().default(null),
   customer_acknowledged_at: z.string().nullable().optional().default(null),
+  signature_data_url: z.string().nullable().optional().default(null),
+  photos: z.array(inspectionPhotoSchema).optional().default([]),
   created_at: z.string().nullable().optional().default(null),
 });
 export type VehicleInspection = z.infer<typeof vehicleInspectionSchema>;
+
+export const rentalSettlementStatuses = [
+  "draft",
+  "pending_approval",
+  "approved",
+  "rejected",
+  "finalized",
+] as const;
+export type RentalSettlementStatus = (typeof rentalSettlementStatuses)[number];
+
+export const rentalSettlementSchema = z.object({
+  id: numericId,
+  rental_id: numericId,
+  company_id: numericId,
+  branch_id: numericId,
+  status: z.enum(rentalSettlementStatuses),
+  handover_odometer: nonNegInt.optional().default(0),
+  return_odometer: nonNegInt.optional().default(0),
+  actual_km: nonNegInt.optional().default(0),
+  allowed_km: nonNegInt.optional().default(0),
+  excess_km: nonNegInt.optional().default(0),
+  excess_km_rate_minor: nonNegInt.optional().default(0),
+  excess_km_fee_minor: nonNegInt.optional().default(0),
+  handover_engine_hours: nonNegNumber.optional().default(0),
+  return_engine_hours: nonNegNumber.optional().default(0),
+  allowed_hours: nonNegNumber.optional().default(0),
+  excess_hours: nonNegNumber.optional().default(0),
+  excess_hours_rate_minor: nonNegInt.optional().default(0),
+  excess_hours_fee_minor: nonNegInt.optional().default(0),
+  handover_fuel_pct: z.number().int().min(0).max(100).optional().default(100),
+  return_fuel_pct: z.number().int().min(0).max(100).optional().default(100),
+  fuel_shortage_pct: nonNegInt.optional().default(0),
+  fuel_shortage_fee_minor: nonNegInt.optional().default(0),
+  late_hours: nonNegInt.optional().default(0),
+  late_return_hourly_minor: nonNegInt.optional().default(0),
+  late_return_fee_minor: nonNegInt.optional().default(0),
+  damage_repair_estimate_minor: nonNegInt.optional().default(0),
+  damage_notes: z.string().nullable().optional().default(null),
+  work_order_id: numericId.nullable().optional().default(null),
+  total_deductions_minor: nonNegInt.optional().default(0),
+  security_deposit_minor: nonNegInt.optional().default(0),
+  net_refund_minor: nonNegInt.optional().default(0),
+  balance_due_minor: nonNegInt.optional().default(0),
+  approval_request_id: numericId.nullable().optional().default(null),
+  approval_status: z.string().nullable().optional().default(null),
+  approval_steps: z
+    .array(
+      z.object({
+        step_order: nonNegInt,
+        role: z.string(),
+        status: z.enum(["pending", "approved", "rejected", "skipped"]),
+        approver_id: numericId.nullable().optional().default(null),
+        approver_name: z.string().nullable().optional().default(null),
+        decided_at: z.string().nullable().optional().default(null),
+        notes: z.string().nullable().optional().default(null),
+      }),
+    )
+    .optional()
+    .default([]),
+  gl_journal_entry_id: numericId.nullable().optional().default(null),
+  final_invoice_id: numericId.nullable().optional().default(null),
+  finalized_by_name: z.string().nullable().optional().default(null),
+  finalized_at: z.string().nullable().optional().default(null),
+  created_at: z.string().nullable().optional().default(null),
+});
+export type RentalSettlement = z.infer<typeof rentalSettlementSchema>;
 
 export const pmTiers = [
   "daily",
