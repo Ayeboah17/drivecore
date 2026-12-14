@@ -1453,14 +1453,14 @@ function seedDemo() {
   ]);
 
   vehicles = new Map([
-    [10, { ...demoBase, id: 10, registration: "GW-4821-24", vin: "JTEBU3FJ7PK294821", make: "Toyota", model: "Land Cruiser Prado", year: 2024, category: "suv", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Airport Bay 1", odometer: 28450, odometer_unit: "km", daily_rate_minor: 185000, functions: ["awd_4x4", "automatic", "gps_tracker", "chauffeur_ready"], status: "available", acquisition_date: "2024-03-15", acquisition_cost_minor: 85000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1950000, financing_end_date: "2028-03-15", current_book_value_minor: 68000000, residual_value_minor: 25000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-COMP-2026-4821", insurance_expires_at: day(210), roadworthy_expires_at: day(18), licence_expires_at: day(145) }],
-    [11, { ...demoBase, id: 11, registration: "GE-9104-23", vin: "MROHA3CD102199104", make: "Toyota", model: "Hilux Double Cab 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "manual", current_location: "GoldFields Tarkwa Site", odometer: 64210, odometer_unit: "km", daily_rate_minor: 145000, functions: ["awd_4x4", "mining_spec", "gps_tracker"], status: "rented", acquisition_date: "2023-06-10", acquisition_cost_minor: 54000000, financing_type: "finance_lease", financing_provider: "Ecobank Leasing", financing_monthly_minor: 1250000, financing_end_date: "2027-06-10", current_book_value_minor: 39600000, residual_value_minor: 15000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-FLT-9104", insurance_expires_at: day(160), roadworthy_expires_at: day(95), licence_expires_at: day(160) }],
-    [12, { ...demoBase, id: 12, registration: "GR-3310-25", vin: "W1KZF8DB9SA033310", make: "Mercedes-Benz", model: "E 300 Executive", year: 2025, category: "luxury", fuel_type: "petrol", transmission: "automatic", current_location: "Accra Airport VIP Lounge", odometer: 11200, odometer_unit: "km", daily_rate_minor: 260000, functions: ["automatic", "chauffeur_ready", "airport_vip"], status: "available", acquisition_date: "2025-01-20", acquisition_cost_minor: 112000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 98500000, residual_value_minor: 40000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-VIP-3310", insurance_expires_at: day(310), roadworthy_expires_at: day(290), licence_expires_at: day(310), ownership_type: "third_party", owner_partner_name: "Accra Prestige Fleet Partners", replacement_value_minor: 115000000 }],
-    [13, { ...demoBase, id: 13, registration: "GT-7742-22", vin: "JTFSX23P206077742", make: "Toyota", model: "HiAce Commuter 15-Seater", year: 2022, category: "van_minibus", fuel_type: "diesel", transmission: "manual", current_location: "Accra Main Workshop Bay 2", odometer: 118400, odometer_unit: "km", daily_rate_minor: 165000, functions: ["passenger_van", "ac_dual_zone"], status: "maintenance", acquisition_date: "2022-05-01", acquisition_cost_minor: 49000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 29400000, residual_value_minor: 12000000, insurance_provider: "Hollard Ghana", insurance_policy_number: "HOL-BUS-7742", insurance_expires_at: day(-5), roadworthy_expires_at: day(45), licence_expires_at: day(80), ownership_type: "company_owned", replacement_value_minor: 750000 }],
-    [14, { ...demoBase, id: 14, branch_id: 5, registration: "AS-5518-24", vin: "JTDKBRFU9R3055518", make: "Toyota", model: "Corolla Cross Hybrid", year: 2024, category: "suv", fuel_type: "hybrid", transmission: "cvt", current_location: "Kumasi Branch Yard", odometer: 19300, odometer_unit: "km", daily_rate_minor: 110000, functions: ["automatic", "fuel_saver", "gps_tracker"], status: "available", acquisition_date: "2024-08-01", acquisition_cost_minor: 42000000, financing_type: "operating_lease", financing_provider: "CalBank Fleet", financing_monthly_minor: 980000, financing_end_date: "2027-08-01", current_book_value_minor: 37800000, residual_value_minor: 14000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-KUM-5518", insurance_expires_at: day(240), roadworthy_expires_at: day(210), licence_expires_at: day(240) }],
-    [15, { ...demoBase, id: 15, registration: "GW-6090-23", vin: "6FPPXXMJ2PN606090", make: "Ford", model: "Ranger Wildtrak 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "automatic", current_location: "Bodyshop Yard", odometer: 51800, odometer_unit: "km", daily_rate_minor: 160000, functions: ["awd_4x4", "automatic", "tow_bar"], status: "awaiting_repair", acquisition_date: "2023-09-12", acquisition_cost_minor: 62000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1420000, financing_end_date: "2027-09-12", current_book_value_minor: 48200000, residual_value_minor: 18000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-4X4-6090", insurance_expires_at: day(120), roadworthy_expires_at: day(90), licence_expires_at: day(120), asset_class: "vehicle", primary_meter: "km", engine_hours: 0, maintenance_responsibility: "internal_workshop" }],
-    [16, { ...demoBase, id: 16, registration: "HE-CAT320-25", vin: "CAT0320DK88412", make: "Caterpillar", model: "320D Hydraulic Excavator", year: 2025, category: "excavator", fuel_type: "diesel", transmission: "automatic", current_location: "Tema Heavy Yard Bay A", odometer: 0, odometer_unit: "km", daily_rate_minor: 420000, functions: ["heavy_duty", "mining_spec", "gps_tracker"], status: "available", acquisition_date: "2025-02-10", acquisition_cost_minor: 285000000, financing_type: "loan", financing_provider: "Stanbic Heavy Asset Finance", financing_monthly_minor: 6200000, financing_end_date: "2030-02-10", current_book_value_minor: 262000000, residual_value_minor: 85000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-HE-320D", insurance_expires_at: day(260), roadworthy_expires_at: day(190), licence_expires_at: day(260), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 1245, motor_serial_number: "CAT-C7.1-88412", hydraulic_system_spec: "350 bar axial piston / ISO VG 46", electrical_system_voltage: "24V Dual Battery", maintenance_responsibility: "external_dealer", dealer_name: "Zonda Triton Motors", dealer_contact: "+233 30 200 4411 · warranty@zondatriton.gh", warranty_starts_at: day(-180), warranty_ends_at: day(365) }],
-    [17, { ...demoBase, id: 17, registration: "HE-GEN150-24", vin: "PRK150KVA5519", make: "Perkins", model: "150 kVA Silent Power Generator", year: 2024, category: "generator", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Standby Plant Yard", odometer: 0, odometer_unit: "km", daily_rate_minor: 180000, functions: ["standby_power", "mining_spec"], status: "available", acquisition_date: "2024-01-15", acquisition_cost_minor: 76000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 61000000, residual_value_minor: 20000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-GEN-150", insurance_expires_at: day(150), roadworthy_expires_at: day(150), licence_expires_at: day(150), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 980, motor_serial_number: "PRK-1106A-5519", hydraulic_system_spec: "N/A (Power Generation)", electrical_system_voltage: "24V Starter / 415V 3-Phase", maintenance_responsibility: "external_dealer", dealer_name: "SCMG Heavy Equipment Ghana", dealer_contact: "+233 30 277 9920 · service@scmg.gh", warranty_starts_at: day(-400), warranty_ends_at: day(-15) }],
+    [10, { ...demoBase, id: 10, registration: "GW-4821-24", vin: "JTEBU3FJ7PK294821", make: "Toyota", model: "Land Cruiser Prado", year: 2024, category: "suv", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Airport Bay 1", odometer: 28450, odometer_unit: "km", daily_rate_minor: 185000, functions: ["awd_4x4", "automatic", "gps_tracker", "chauffeur_ready"], status: "available", acquisition_date: "2024-03-15", acquisition_cost_minor: 85000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1950000, financing_end_date: "2028-03-15", current_book_value_minor: 68000000, residual_value_minor: 25000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-COMP-2026-4821", insurance_expires_at: day(210), roadworthy_expires_at: day(18), licence_expires_at: day(145), gps_device_id: "TLT-352093081144010", gps_provider: "teltonika", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.1) }],
+    [11, { ...demoBase, id: 11, registration: "GE-9104-23", vin: "MROHA3CD102199104", make: "Toyota", model: "Hilux Double Cab 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "manual", current_location: "GoldFields Tarkwa Site", odometer: 64210, odometer_unit: "km", daily_rate_minor: 145000, functions: ["awd_4x4", "mining_spec", "gps_tracker"], status: "rented", acquisition_date: "2023-06-10", acquisition_cost_minor: 54000000, financing_type: "finance_lease", financing_provider: "Ecobank Leasing", financing_monthly_minor: 1250000, financing_end_date: "2027-06-10", current_book_value_minor: 39600000, residual_value_minor: 15000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-FLT-9104", insurance_expires_at: day(160), roadworthy_expires_at: day(95), licence_expires_at: day(160), gps_device_id: "TLT-352093081144011", gps_provider: "teltonika", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.05) }],
+    [12, { ...demoBase, id: 12, registration: "GR-3310-25", vin: "W1KZF8DB9SA033310", make: "Mercedes-Benz", model: "E 300 Executive", year: 2025, category: "luxury", fuel_type: "petrol", transmission: "automatic", current_location: "Accra Airport VIP Lounge", odometer: 11200, odometer_unit: "km", daily_rate_minor: 260000, functions: ["automatic", "chauffeur_ready", "airport_vip"], status: "available", acquisition_date: "2025-01-20", acquisition_cost_minor: 112000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 98500000, residual_value_minor: 40000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-VIP-3310", insurance_expires_at: day(310), roadworthy_expires_at: day(290), licence_expires_at: day(310), ownership_type: "third_party", owner_partner_name: "Accra Prestige Fleet Partners", replacement_value_minor: 115000000, gps_device_id: "TLT-352093081144012", gps_provider: "teltonika", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.2) }],
+    [13, { ...demoBase, id: 13, registration: "GT-7742-22", vin: "JTFSX23P206077742", make: "Toyota", model: "HiAce Commuter 15-Seater", year: 2022, category: "van_minibus", fuel_type: "diesel", transmission: "manual", current_location: "Accra Main Workshop Bay 2", odometer: 118400, odometer_unit: "km", daily_rate_minor: 165000, functions: ["passenger_van", "ac_dual_zone"], status: "maintenance", acquisition_date: "2022-05-01", acquisition_cost_minor: 49000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 29400000, residual_value_minor: 12000000, insurance_provider: "Hollard Ghana", insurance_policy_number: "HOL-BUS-7742", insurance_expires_at: day(-5), roadworthy_expires_at: day(45), licence_expires_at: day(80), ownership_type: "company_owned", replacement_value_minor: 750000, gps_device_id: "TLT-352093081144013", gps_provider: "teltonika", auto_sync_meters: true, last_telemetry_sync_at: iso(-2) }],
+    [14, { ...demoBase, id: 14, branch_id: 5, registration: "AS-5518-24", vin: "JTDKBRFU9R3055518", make: "Toyota", model: "Corolla Cross Hybrid", year: 2024, category: "suv", fuel_type: "hybrid", transmission: "cvt", current_location: "Kumasi Branch Yard", odometer: 19300, odometer_unit: "km", daily_rate_minor: 110000, functions: ["automatic", "fuel_saver", "gps_tracker"], status: "available", acquisition_date: "2024-08-01", acquisition_cost_minor: 42000000, financing_type: "operating_lease", financing_provider: "CalBank Fleet", financing_monthly_minor: 980000, financing_end_date: "2027-08-01", current_book_value_minor: 37800000, residual_value_minor: 14000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-KUM-5518", insurance_expires_at: day(240), roadworthy_expires_at: day(210), licence_expires_at: day(240), gps_device_id: "TRC-88014-KUM", gps_provider: "traccar", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.15) }],
+    [15, { ...demoBase, id: 15, registration: "GW-6090-23", vin: "6FPPXXMJ2PN606090", make: "Ford", model: "Ranger Wildtrak 4x4", year: 2023, category: "pickup_4x4", fuel_type: "diesel", transmission: "automatic", current_location: "Bodyshop Yard", odometer: 51800, odometer_unit: "km", daily_rate_minor: 160000, functions: ["awd_4x4", "automatic", "tow_bar"], status: "awaiting_repair", acquisition_date: "2023-09-12", acquisition_cost_minor: 62000000, financing_type: "loan", financing_provider: "Stanbic Asset Finance", financing_monthly_minor: 1420000, financing_end_date: "2027-09-12", current_book_value_minor: 48200000, residual_value_minor: 18000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-4X4-6090", insurance_expires_at: day(120), roadworthy_expires_at: day(90), licence_expires_at: day(120), asset_class: "vehicle", primary_meter: "km", engine_hours: 0, maintenance_responsibility: "internal_workshop", gps_device_id: null, gps_provider: "none", auto_sync_meters: false, last_telemetry_sync_at: null }],
+    [16, { ...demoBase, id: 16, registration: "HE-CAT320-25", vin: "CAT0320DK88412", make: "Caterpillar", model: "320D Hydraulic Excavator", year: 2025, category: "excavator", fuel_type: "diesel", transmission: "automatic", current_location: "Tema Heavy Yard Bay A", odometer: 0, odometer_unit: "km", daily_rate_minor: 420000, functions: ["heavy_duty", "mining_spec", "gps_tracker"], status: "available", acquisition_date: "2025-02-10", acquisition_cost_minor: 285000000, financing_type: "loan", financing_provider: "Stanbic Heavy Asset Finance", financing_monthly_minor: 6200000, financing_end_date: "2030-02-10", current_book_value_minor: 262000000, residual_value_minor: 85000000, insurance_provider: "Enterprise Insurance", insurance_policy_number: "ENT-HE-320D", insurance_expires_at: day(260), roadworthy_expires_at: day(190), licence_expires_at: day(260), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 1245, motor_serial_number: "CAT-C7.1-88412", hydraulic_system_spec: "350 bar axial piston / ISO VG 46", electrical_system_voltage: "24V Dual Battery", maintenance_responsibility: "external_dealer", dealer_name: "Zonda Triton Motors", dealer_contact: "+233 30 200 4411 · warranty@zondatriton.gh", warranty_starts_at: day(-180), warranty_ends_at: day(365), gps_device_id: "CAT-VL-320D-016", gps_provider: "cat_visionlink", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.08) }],
+    [17, { ...demoBase, id: 17, registration: "HE-GEN150-24", vin: "PRK150KVA5519", make: "Perkins", model: "150 kVA Silent Power Generator", year: 2024, category: "generator", fuel_type: "diesel", transmission: "automatic", current_location: "Accra Standby Plant Yard", odometer: 0, odometer_unit: "km", daily_rate_minor: 180000, functions: ["standby_power", "mining_spec"], status: "available", acquisition_date: "2024-01-15", acquisition_cost_minor: 76000000, financing_type: "cash_purchase", financing_provider: null, financing_monthly_minor: null, financing_end_date: null, current_book_value_minor: 61000000, residual_value_minor: 20000000, insurance_provider: "SIC Insurance", insurance_policy_number: "SIC-GEN-150", insurance_expires_at: day(150), roadworthy_expires_at: day(150), licence_expires_at: day(150), asset_class: "heavy_equipment", primary_meter: "hours", engine_hours: 980, motor_serial_number: "PRK-1106A-5519", hydraulic_system_spec: "N/A (Power Generation)", electrical_system_voltage: "24V Starter / 415V 3-Phase", maintenance_responsibility: "external_dealer", dealer_name: "SCMG Heavy Equipment Ghana", dealer_contact: "+233 30 277 9920 · service@scmg.gh", warranty_starts_at: day(-400), warranty_ends_at: day(-15), gps_device_id: "PRK-TEL-150-017", gps_provider: "generic_webhook", auto_sync_meters: true, last_telemetry_sync_at: iso(-0.3) }],
   ]);
 
   rateCards = new Map([
@@ -1835,23 +1835,23 @@ function seedDemo() {
   ]);
 
   geofences = new Map([
-    [980, { id: 980, company_id: 1, branch_id: 2, name: "Accra Airport HQ Zone", center_lat: 5.6052, center_lng: -0.1668, radius_km: 12, assigned_vehicle_ids: [10, 12, 17], alert_on_exit: true, is_active: true }],
-    [981, { id: 981, company_id: 1, branch_id: 2, name: "Tema Heavy Equipment Yard", center_lat: 5.6698, center_lng: -0.0166, radius_km: 8, assigned_vehicle_ids: [16], alert_on_exit: true, is_active: true }],
-    [982, { id: 982, company_id: 1, branch_id: 2, name: "GoldFields Tarkwa Mining Site", center_lat: 5.3018, center_lng: -1.9886, radius_km: 25, assigned_vehicle_ids: [11], alert_on_exit: true, is_active: true }],
-    [983, { id: 983, company_id: 1, branch_id: 5, name: "Kumasi Branch Corridor", center_lat: 6.6885, center_lng: -1.6244, radius_km: 15, assigned_vehicle_ids: [14], alert_on_exit: true, is_active: true }],
+    [980, { id: 980, company_id: 1, branch_id: 2, name: "East Legon & N1 Corridor", center_lat: 5.642, center_lng: -0.158, radius_km: 3.5, assigned_vehicle_ids: [10, 12], alert_on_exit: true, is_active: true }],
+    [981, { id: 981, company_id: 1, branch_id: 2, name: "Spintex & Burma Camp Site", center_lat: 5.616, center_lng: -0.118, radius_km: 3.0, assigned_vehicle_ids: [16], alert_on_exit: true, is_active: true }],
+    [982, { id: 982, company_id: 1, branch_id: 2, name: "Achimota & N1 West Zone", center_lat: 5.620, center_lng: -0.232, radius_km: 3.5, assigned_vehicle_ids: [11], alert_on_exit: true, is_active: true }],
+    [983, { id: 983, company_id: 1, branch_id: 5, name: "La & Teshie Coastal Yard", center_lat: 5.574, center_lng: -0.120, radius_km: 3.0, assigned_vehicle_ids: [14, 17], alert_on_exit: true, is_active: true }],
   ]);
 
   telematicsSnapshots = new Map([
-    [10, { vehicle_id: 10, registration: "GW-4821-24", make_model: "Toyota Land Cruiser Prado", asset_class: "vehicle", latitude: 5.6058, longitude: -0.1661, speed_kmh: 0, heading_deg: 90, ignition_on: false, odometer_km: 28450, engine_hours: 0, fuel_level_pct: 92, battery_voltage: 12.7, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.1), provider: "Teltonika-FMB920" }],
-    [11, { vehicle_id: 11, registration: "GE-9104-23", make_model: "Toyota Hilux Double Cab 4x4", asset_class: "vehicle", latitude: 5.3125, longitude: -1.9742, speed_kmh: 48, heading_deg: 215, ignition_on: true, odometer_km: 64210, engine_hours: 0, fuel_level_pct: 58, battery_voltage: 14.1, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "GoldFields Tarkwa Mining Site", last_ping_at: iso(-0.05), provider: "Teltonika-FMB920" }],
-    [12, { vehicle_id: 12, registration: "GR-3310-25", make_model: "Mercedes-Benz E 300 Executive", asset_class: "vehicle", latitude: 5.6041, longitude: -0.1712, speed_kmh: 0, heading_deg: 0, ignition_on: false, odometer_km: 11200, engine_hours: 0, fuel_level_pct: 100, battery_voltage: 12.8, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.2), provider: "Teltonika-FMB920" }],
-    [14, { vehicle_id: 14, registration: "AS-5518-24", make_model: "Toyota Corolla Cross Hybrid", asset_class: "vehicle", latitude: 6.6912, longitude: -1.6198, speed_kmh: 0, heading_deg: 180, ignition_on: false, odometer_km: 19300, engine_hours: 0, fuel_level_pct: 84, battery_voltage: 12.9, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Kumasi Branch Corridor", last_ping_at: iso(-0.15), provider: "Traccar-OBD" }],
-    [16, { vehicle_id: 16, registration: "HE-CAT320-25", make_model: "Caterpillar 320D Hydraulic Excavator", asset_class: "heavy_equipment", latitude: 5.6704, longitude: -0.0159, speed_kmh: 0, heading_deg: 45, ignition_on: true, odometer_km: 0, engine_hours: 1245, fuel_level_pct: 76, battery_voltage: 24.4, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Tema Heavy Equipment Yard", last_ping_at: iso(-0.08), provider: "CAT-VisionLink" }],
-    [17, { vehicle_id: 17, registration: "HE-GEN150-24", make_model: "Perkins 150 kVA Silent Power Generator", asset_class: "heavy_equipment", latitude: 5.6062, longitude: -0.1652, speed_kmh: 0, heading_deg: 0, ignition_on: false, odometer_km: 0, engine_hours: 980, fuel_level_pct: 88, battery_voltage: 24.2, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Accra Airport HQ Zone", last_ping_at: iso(-0.3), provider: "Perkins-Telematics" }],
+    [10, { vehicle_id: 10, registration: "GW-4821-24", make_model: "Toyota Land Cruiser Prado", asset_class: "vehicle", gps_device_id: "TLT-352093081144010", latitude: 5.644, longitude: -0.154, speed_kmh: 36, heading_deg: 90, ignition_on: true, odometer_km: 28450, engine_hours: 0, fuel_level_pct: 92, battery_voltage: 13.8, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "East Legon & N1 Corridor", last_ping_at: iso(-0.1), provider: "Teltonika-FMB920" }],
+    [11, { vehicle_id: 11, registration: "GE-9104-23", make_model: "Toyota Hilux Double Cab 4x4", asset_class: "vehicle", gps_device_id: "TLT-352093081144011", latitude: 5.624, longitude: -0.236, speed_kmh: 48, heading_deg: 215, ignition_on: true, odometer_km: 64210, engine_hours: 0, fuel_level_pct: 58, battery_voltage: 14.1, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Achimota & N1 West Zone", last_ping_at: iso(-0.05), provider: "Teltonika-FMB920" }],
+    [12, { vehicle_id: 12, registration: "GR-3310-25", make_model: "Mercedes-Benz E 300 Executive", asset_class: "vehicle", gps_device_id: "TLT-352093081144012", latitude: 5.636, longitude: -0.168, speed_kmh: 0, heading_deg: 0, ignition_on: false, odometer_km: 11200, engine_hours: 0, fuel_level_pct: 100, battery_voltage: 12.8, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "East Legon & N1 Corridor", last_ping_at: iso(-0.2), provider: "Teltonika-FMB920" }],
+    [14, { vehicle_id: 14, registration: "AS-5518-24", make_model: "Toyota Corolla Cross Hybrid", asset_class: "vehicle", gps_device_id: "TRC-88014-KUM", latitude: 5.578, longitude: -0.145, speed_kmh: 22, heading_deg: 180, ignition_on: true, odometer_km: 19300, engine_hours: 0, fuel_level_pct: 84, battery_voltage: 13.7, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "La & Teshie Coastal Yard", last_ping_at: iso(-0.15), provider: "Traccar-OBD" }],
+    [16, { vehicle_id: 16, registration: "HE-CAT320-25", make_model: "Caterpillar 320D Hydraulic Excavator", asset_class: "heavy_equipment", gps_device_id: "CAT-VL-320D-016", latitude: 5.622, longitude: -0.114, speed_kmh: 0, heading_deg: 45, ignition_on: true, odometer_km: 0, engine_hours: 1245, fuel_level_pct: 76, battery_voltage: 24.4, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "Spintex & Burma Camp Site", last_ping_at: iso(-0.08), provider: "CAT-VisionLink" }],
+    [17, { vehicle_id: 17, registration: "HE-GEN150-24", make_model: "Perkins 150 kVA Silent Power Generator", asset_class: "heavy_equipment", gps_device_id: "PRK-TEL-150-017", latitude: 5.576, longitude: -0.098, speed_kmh: 0, heading_deg: 0, ignition_on: true, odometer_km: 0, engine_hours: 980, fuel_level_pct: 88, battery_voltage: 24.2, ecu_fault_codes: [], geofence_status: "inside", geofence_name: "La & Teshie Coastal Yard", last_ping_at: iso(-0.3), provider: "Perkins-Telematics" }],
   ]);
 
   telematicsAlerts = new Map([
-    [990, { id: 990, company_id: 1, vehicle_id: 11, vehicle_registration: "GE-9104-23", alert_type: "fuel_loss", severity: "warning", message: "Abnormal fuel consumption (41.05 L/100km) detected on Tarkwa haul route.", latitude: 5.3125, longitude: -1.9742, value_detail: "41.05 L/100km vs 14.0 baseline", status: "open", incident_id: null, triggered_at: iso(-18), acknowledged_by_name: null }],
+    [990, { id: 990, company_id: 1, vehicle_id: 11, vehicle_registration: "GE-9104-23", alert_type: "fuel_loss", severity: "warning", message: "Abnormal fuel consumption (41.05 L/100km) detected on Achimota–N1 haul route.", latitude: 5.624, longitude: -0.236, value_detail: "41.05 L/100km vs 14.0 baseline", status: "open", incident_id: null, triggered_at: iso(-18), acknowledged_by_name: null }],
   ]);
 
   nextId = 1000;
@@ -2303,14 +2303,24 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     json(status, { message: "Synthetic rejection", errors });
   const contentType = req.headers["content-type"] ?? "";
   const isMultipart = /^multipart\/form-data/i.test(contentType);
+  const isMediaJsonRoute =
+    req.method === "POST" &&
+    (/^\/api\/v1\/rentals\/\d+\/(sign-contract|handover|return)$/.test(
+      url.pathname,
+    ) ||
+      /^\/api\/v1\/work-orders\/\d+\/complete$/.test(url.pathname));
   const chunks = [];
   let totalBytes = 0;
-  const maxBytes = isMultipart ? 11 * 1024 * 1024 : 70000;
+  const maxBytes = isMultipart
+    ? 11 * 1024 * 1024
+    : isMediaJsonRoute
+      ? 4 * 1024 * 1024
+      : 128 * 1024;
   for await (const chunk of req) {
     chunks.push(chunk);
     totalBytes += chunk.length;
     if (totalBytes > maxBytes) {
-      req.destroy();
+      json(413, { message: "Request payload too large.", errors: {} });
       return;
     }
   }
@@ -9657,27 +9667,55 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
   }
 
   if (url.pathname === "/api/v1/telematics/ingest" && req.method === "POST") {
-    const vehicleId = Number(input.vehicle_id);
-    const veh = vehicles.get(vehicleId);
+    const gpsCode = input.gps_device_id
+      ? String(input.gps_device_id).trim().toUpperCase()
+      : "";
+    let veh = input.vehicle_id ? vehicles.get(Number(input.vehicle_id)) : null;
+    if (!veh && gpsCode) {
+      veh =
+        [...vehicles.values()].find(
+          (v) =>
+            v.gps_device_id &&
+            String(v.gps_device_id).trim().toUpperCase() === gpsCode,
+        ) ?? null;
+    }
     if (!veh) {
-      fail(404);
+      fail(404, {
+        gps_device_id: [
+          gpsCode
+            ? `No asset bound to GPS tracker code "${gpsCode}".`
+            : "Asset not found.",
+        ],
+      });
       return;
     }
+    const vehicleId = veh.id;
     const nowIso = new Date().toISOString();
     const prev = telematicsSnapshots.get(vehicleId);
     const lat = Number(input.latitude ?? prev?.latitude ?? 5.6052);
     const lng = Number(input.longitude ?? prev?.longitude ?? -0.1668);
     const speed = Math.max(0, Number(input.speed_kmh ?? 0));
-    const odo = Math.max(veh.odometer ?? 0, Number(input.odometer_km ?? veh.odometer ?? 0));
-    const hrs = Math.max(veh.engine_hours ?? 0, Number(input.engine_hours ?? veh.engine_hours ?? 0));
+    const odo = Math.max(
+      veh.odometer ?? 0,
+      Math.round(Number(input.odometer_km ?? veh.odometer ?? 0)),
+    );
+    const hrs = Number(
+      Math.max(
+        veh.engine_hours ?? 0,
+        Number(input.engine_hours ?? veh.engine_hours ?? 0),
+      ).toFixed(1),
+    );
     const fuel = Math.min(100, Math.max(0, Number(input.fuel_level_pct ?? prev?.fuel_level_pct ?? 80)));
     const ecuCodes = Array.isArray(input.ecu_fault_codes)
       ? input.ecu_fault_codes.map((c) => String(c).trim()).filter(Boolean)
       : [];
 
-    // Sync odometer & engine hours onto Digital Asset File
-    veh.odometer = odo;
-    veh.engine_hours = hrs;
+    // Automatically sync odometer & work hours onto Digital Asset File when auto_sync_meters is enabled
+    if (veh.auto_sync_meters !== false) {
+      veh.odometer = odo;
+      veh.engine_hours = hrs;
+      veh.last_telemetry_sync_at = nowIso;
+    }
     veh.updated_at = nowIso;
 
     // Evaluate assigned geofences (Haversine distance in km)
@@ -9798,6 +9836,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       registration: veh.registration,
       make_model: `${veh.make} ${veh.model}`,
       asset_class: veh.asset_class ?? "vehicle",
+      gps_device_id: veh.gps_device_id ?? null,
       latitude: lat,
       longitude: lng,
       speed_kmh: speed,

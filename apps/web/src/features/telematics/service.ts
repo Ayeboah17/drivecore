@@ -52,7 +52,9 @@ export async function createGeofence(
 
 export async function ingestTelemetry(
   body: {
-    vehicle_id: number;
+    company_id?: number;
+    vehicle_id?: number;
+    gps_device_id?: string;
     latitude: number;
     longitude: number;
     speed_kmh: number;

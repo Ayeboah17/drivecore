@@ -29,6 +29,8 @@ import {
   assetClasses,
   can,
   formatMinorToInput,
+  gpsProviderLabels,
+  gpsProviders,
   heavyEquipmentCategories,
   isHeavyEquipmentCategory,
   maintenanceResponsibilities,
@@ -47,6 +49,7 @@ import {
   vehicleTransmissions,
   type AssetClass,
   type Customer,
+  type GpsProvider,
   type MaintenanceResponsibility,
   type PrimaryMeterType,
   type Vehicle,
@@ -706,6 +709,9 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           dealer_contact: record.dealer_contact ?? "",
           warranty_starts_at: record.warranty_starts_at?.slice(0, 10) ?? "",
           warranty_ends_at: record.warranty_ends_at?.slice(0, 10) ?? "",
+          gps_device_id: record.gps_device_id ?? "",
+          gps_provider: record.gps_provider ?? "none",
+          auto_sync_meters: record.auto_sync_meters ?? true,
         }
       : {
           registration: "",
@@ -745,6 +751,9 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
           dealer_contact: "",
           warranty_starts_at: "",
           warranty_ends_at: "",
+          gps_device_id: "",
+          gps_provider: "none",
+          auto_sync_meters: true,
         },
   });
   const vehicleStatus = useWatch({ control, name: "status" });
@@ -771,6 +780,11 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
   const warrantyStartsAt =
     useWatch({ control, name: "warranty_starts_at" }) ?? "";
   const warrantyEndsAt = useWatch({ control, name: "warranty_ends_at" }) ?? "";
+  const gpsProvider =
+    (useWatch({ control, name: "gps_provider" }) as GpsProvider | undefined) ??
+    "none";
+  const autoSyncMeters =
+    useWatch({ control, name: "auto_sync_meters" }) ?? true;
   const selectedFunctions = useWatch({ control, name: "functions" }) ?? [];
   const categoryOptions =
     assetClass === "heavy_equipment"
@@ -819,6 +833,8 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               : 0,
             maintenance_responsibility:
               values.maintenance_responsibility ?? "internal_workshop",
+            gps_provider: values.gps_provider ?? "none",
+            auto_sync_meters: values.auto_sync_meters ?? true,
           };
           const optionalVehStrings = [
             "vin",
@@ -833,6 +849,7 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
             "dealer_contact",
             "warranty_starts_at",
             "warranty_ends_at",
+            "gps_device_id",
             "insurance_provider",
             "insurance_policy_number",
             "insurance_expires_at",
@@ -886,6 +903,7 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
               "odometer",
               "status",
               "current_location",
+              "gps_device_id",
             ],
             setError,
           );
@@ -1215,6 +1233,70 @@ export function VehicleForm({ record }: { record?: Vehicle }) {
         </Field>
 
         <div className="sm:col-span-2">{save.branchControl}</div>
+
+        <div className="border-t pt-4 sm:col-span-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            GPS tracker &amp; automatic meter sync (Cars &amp; Heavy Equipment)
+          </h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Bind a GPS tracker IMEI, serial, or OEM telematics code to automatically
+            sync odometer (km) and operating work hours (SMU) from incoming telemetry.
+          </p>
+        </div>
+
+        <Field
+          name="gps_device_id"
+          label="GPS tracker code / IMEI (optional)"
+          error={errors.gps_device_id?.message}
+        >
+          <Input
+            id="gps_device_id"
+            maxLength={100}
+            placeholder="e.g. TLT-352093081144010 or CAT-VL-320D-016"
+            {...register("gps_device_id")}
+          />
+        </Field>
+
+        <Field
+          name="gps_provider"
+          label="GPS / Telematics provider"
+          error={errors.gps_provider?.message}
+        >
+          <DriveCoreSelect
+            id="gps_provider"
+            value={gpsProvider}
+            onValueChange={(v) =>
+              setValue("gps_provider", v as GpsProvider, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+            options={gpsProviders.map((provider) => ({
+              value: provider,
+              label: gpsProviderLabels[provider],
+            }))}
+          />
+        </Field>
+
+        <div className="sm:col-span-2">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/20 px-3 py-2.5 text-sm">
+            <input
+              id="auto_sync_meters"
+              type="checkbox"
+              checked={autoSyncMeters}
+              onChange={(event) =>
+                setValue("auto_sync_meters", event.target.checked, {
+                  shouldDirty: true,
+                })
+              }
+              className="h-4 w-4 accent-primary"
+            />
+            <span>
+              Auto-sync odometer (km) &amp; work hours (SMU) from incoming GPS
+              telemetry
+            </span>
+          </label>
+        </div>
 
         <div className="border-t pt-4 sm:col-span-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

@@ -7,6 +7,7 @@ import { Activity, CarFront, ShieldAlert, TrendingUp } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
 import { getDashboardSummary } from "@/features/reports/service";
+import { DashboardGpsCard } from "@/features/telematics/dashboard-gps-card";
 import { can, formatMoneyMinor, isDriverRole } from "@/lib/api/contracts";
 import { DriveCoreDateRangePicker } from "@/components/ui/drivecore-calendar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -235,6 +236,9 @@ export function LiveDashboardAnalytics() {
           </>
         )}
       </div>
+
+      {/* Live Fleet GPS & Geofence Map */}
+      <DashboardGpsCard />
 
       {/* 3-Card Infographics Band */}
       <div className="grid gap-5 lg:grid-cols-3">

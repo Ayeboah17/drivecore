@@ -4,6 +4,7 @@ import {
   MAX_VEHICLE_FUNCTION_LENGTH,
   assetClasses,
   canonicalVehicleFunctionKey,
+  gpsProviders,
   maintenanceResponsibilities,
   parseMajorToMinor,
   primaryMeterTypes,
@@ -151,4 +152,7 @@ export const liveVehicleFormSchema = vehicleFormSchema.extend({
   dealer_contact: z.string().max(120).optional(),
   warranty_starts_at: z.string().max(32).optional(),
   warranty_ends_at: z.string().max(32).optional(),
+  gps_device_id: z.string().max(100).optional(),
+  gps_provider: z.enum(gpsProviders).optional(),
+  auto_sync_meters: z.boolean().optional(),
 });

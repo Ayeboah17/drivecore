@@ -1507,11 +1507,14 @@ export async function proxy(
   }
   const isMediaJsonPayload =
     request.method === "POST" &&
-    /^api\/v1\/rentals\/[1-9]\d*\/(sign-contract|handover|return)$/.test(path);
+    (/^api\/v1\/rentals\/[1-9]\d*\/(sign-contract|handover|return)$/.test(
+      path,
+    ) ||
+      /^api\/v1\/work-orders\/[1-9]\d*\/complete$/.test(path));
   const maxRequestBytes = isDocumentUpload
     ? 11 * 1024 * 1024
     : isMediaJsonPayload
-      ? 2 * 1024 * 1024
+      ? 4 * 1024 * 1024
       : 65536;
   if (Number(request.headers.get("content-length") ?? 0) > maxRequestBytes)
     return failure(413, "Request too large.");

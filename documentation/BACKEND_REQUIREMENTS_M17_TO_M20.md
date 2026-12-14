@@ -217,8 +217,13 @@ Add the 9 missing SOP roles to `RoleCatalog::SRS` (total **20 active assignable 
 - `POST /api/v1/fixed-assets/{id}/dispose`: Hard-blocks with `422` until Stage 4 (`board-member`) approves; posts balanced Gain/Loss GL (`Dr 1000` proceeds, `Dr 1590` accum. depr., `Dr 5900` loss or `Cr 4900` gain, `Cr 1500` asset cost) and retires linked vehicle.
 
 ### 5.5 Provider-Agnostic Live GPS & Telematics Engine
+- **GPS Tracker Device Binding (`vehicles` additions)**:
+  - `gps_device_id`: `string(100)` nullable (unique per `company_id` — IMEI / Teltonika ID / CAT VisionLink serial)
+  - `gps_provider`: `enum('none', 'teltonika', 'traccar', 'cat_visionlink', 'komatsu_komtrax', 'generic_webhook')` default `'none'`
+  - `auto_sync_meters`: `boolean` default `true`
+  - `last_telemetry_sync_at`: `timestamp` nullable
 - `GET /api/v1/telematics/overview`, `POST/PATCH /api/v1/telematics/geofences`, `POST /api/v1/telematics/ingest`, `POST /api/v1/telematics/alerts/{id}/acknowledge`, `POST /api/v1/telematics/alerts/{id}/create-incident`.
-- Webhook ingestion updates `vehicles.odometer` & `vehicles.engine_hours`, recalculates `maintenance_schedules` due states, evaluates Haversine geofence breaches, fuel loss (`>= 12%` drop), overspeed (`> 100 km/h`), and `ecu_fault_codes`, and allows 1-click alert promotion to CMMS `VehicleIncident`.
+- Webhook ingestion (`POST /api/v1/telematics/ingest`) resolves the target asset by `vehicle_id` **or** `gps_device_id` (company-scoped), monotonically syncs `vehicles.odometer` (km) & `vehicles.engine_hours` (work hours) when `auto_sync_meters === true`, updates `last_telemetry_sync_at`, recalculates `maintenance_schedules` due states, evaluates Haversine geofence breaches, fuel loss (`>= 12%` drop), overspeed (`> 100 km/h`), and `ecu_fault_codes`, and allows 1-click alert promotion to CMMS `VehicleIncident`.
 
 ### 5.6 QR & Code-128 Barcode Tag Resolution
 - `GET /api/v1/scan/resolve?company_id={id}&code={string}`: Strictly company-scoped lookup resolving `DC-AST-{companyId}-{vehicleId}-{reg}`, `DC-PRT-{companyId}-{partId}-{sku}`, exact vehicle registration, or exact OEM part SKU. Returns `{ data: { entity_type, entity_id, tag_code, title, subtitle, status, href, meta } }` or `404`.

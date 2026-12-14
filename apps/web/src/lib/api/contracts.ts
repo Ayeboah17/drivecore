@@ -490,6 +490,24 @@ export const customerSchema = z.object({
   kyc_notes: z.string().nullable().optional(),
   stats: customerStatsRollupSchema.optional(),
 });
+export const gpsProviders = [
+  "none",
+  "teltonika",
+  "traccar",
+  "cat_visionlink",
+  "komatsu_komtrax",
+  "generic_webhook",
+] as const;
+export type GpsProvider = (typeof gpsProviders)[number];
+export const gpsProviderLabels: Record<GpsProvider, string> = {
+  none: "None / Manual Meters",
+  teltonika: "Teltonika Telematics",
+  traccar: "Traccar GPS",
+  cat_visionlink: "CAT VisionLink",
+  komatsu_komtrax: "Komatsu KOMTRAX",
+  generic_webhook: "Generic GPS Webhook",
+};
+
 export const vehicleSchema = z.object({
   ...ownership,
   registration: z.string(),
@@ -567,6 +585,10 @@ export const vehicleSchema = z.object({
   owner_partner_name: z.string().nullable().optional().default(null),
   replacement_value_minor: nonNegInt.nullable().optional().default(null),
   asset_tag_code: z.string().nullable().optional().default(null),
+  gps_device_id: z.string().nullable().optional().default(null),
+  gps_provider: z.enum(gpsProviders).optional().default("none"),
+  auto_sync_meters: z.boolean().optional().default(true),
+  last_telemetry_sync_at: z.string().nullable().optional().default(null),
   stats: vehicleStatsRollupSchema.optional(),
 });
 export const documentEntityTypes = [
@@ -3919,6 +3941,7 @@ export const telematicsSnapshotSchema = z.object({
   registration: z.string(),
   make_model: z.string(),
   asset_class: z.string().default("vehicle"),
+  gps_device_id: z.string().nullable().optional().default(null),
   latitude: z.number(),
   longitude: z.number(),
   speed_kmh: z.number().nonnegative(),

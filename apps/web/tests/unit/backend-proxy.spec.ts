@@ -1139,8 +1139,8 @@ test("M19 Phase 4/5/7 routes (sign-contract, settlement GET/PATCH/submit-approva
     expect(res.status).toBe(200);
   }
 
-  // Handover & sign-contract allow payloads > 64 KB (up to 2 MB) for PNG signatures & 6 photo slots
-  const mediumPayload = JSON.stringify({ payload: "x".repeat(90_000) });
+  // Handover, sign-contract & work-order completion allow media JSON payloads up to 4 MB
+  const mediumPayload = JSON.stringify({ payload: "x".repeat(2_200_000) });
   const largeHandover = await proxy(
     new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
       method: "POST",
@@ -1157,8 +1157,8 @@ test("M19 Phase 4/5/7 routes (sign-contract, settlement GET/PATCH/submit-approva
   );
   expect(largeHandover.status).toBe(200);
 
-  // Oversized payloads (> 2 MB) are still rejected with 413
-  const hugePayload = JSON.stringify({ payload: "x".repeat(2_200_000) });
+  // Oversized payloads (> 4 MB) are still rejected with 413
+  const hugePayload = JSON.stringify({ payload: "x".repeat(4_300_000) });
   const tooLargeHandover = await proxy(
     new Request("https://app.example.test/api/backend/api/v1/rentals/601/handover", {
       method: "POST",

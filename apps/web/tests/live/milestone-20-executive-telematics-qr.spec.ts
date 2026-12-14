@@ -270,17 +270,28 @@ test.describe("Milestone 20 — Sales Commissions, Maintenance KPIs & Scheduled 
   }) => {
     test.setTimeout(90_000);
 
+    // 0. Ops Manager sees Live Fleet GPS Map on Main Dashboard (without SysAdmin Auto-Tick)
     await signInDemo(
       page,
       "opsmanager@drivecore.demo",
-      "/companies/1/operations?tab=telematics&branch=all",
+      "/companies/1/dashboard?branch=all",
     );
     await expect(
-      page.getByRole("heading", { name: /Live GPS & Telematics Command Center/i }),
-    ).toBeVisible();
-    await expect(page.getByText("HE-CAT320-25").first()).toBeVisible();
+      page.getByRole("heading", { name: /Live Fleet GPS & Geofence Map/i }),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/TLT-352093081144010|CAT-VL-320D-016/i).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Auto-Tick GPS/i })).toHaveCount(0);
 
-    // 1. Create a new geofence
+    // 1. Ops Manager clicks "Open GPS Command Center →" from Dashboard, creates geofence, and does NOT see SysAdmin Simulator
+    await page.getByRole("link", { name: /Open GPS Command Center/i }).click();
+    await expect(
+      page.getByRole("heading", { name: /Live GPS & Telematics Command Center/i }),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("HE-CAT320-25").first()).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: /SysAdmin Telemetry Simulator/i }),
+    ).toHaveCount(0);
+
     await page.getByLabel(/Site \/ Corridor Name/i).fill("Obuasi Mining Zone");
     await page.getByLabel(/Radius \(km\)/i).fill("18");
     await page.getByRole("button", { name: /Save geofence/i }).click();
@@ -288,11 +299,63 @@ test.describe("Milestone 20 — Sales Commissions, Maintenance KPIs & Scheduled 
       timeout: 10_000,
     });
 
-    // 2. Run Telemetry Simulator on Asset #16 (HE-CAT320-25) with engine_hours=1265 & ECU fault
+    // 2. SysAdmin signs in, verifies Dashboard Auto-Tick button, and runs Telemetry Simulator by GPS Device Code
+    await signInDemo(
+      page,
+      "sysadmin@drivecore.demo",
+      "/companies/1/dashboard?branch=all",
+    );
+    await expect(
+      page.getByRole("button", { name: /Auto-Tick GPS/i }),
+    ).toBeVisible({ timeout: 10_000 });
+
+    await page.goto("/companies/1/operations?tab=telematics&branch=all");
+    await expect(
+      page.getByRole("region", { name: /SysAdmin Telemetry Simulator/i }),
+    ).toBeVisible();
+
+    // Verify large (>150 KB) handover JSON payload is accepted cleanly (regression for 70 KB demo-api socket drop)
+    const largeHandoverStatus = await page.evaluate(async () => {
+      const xsrf = document.cookie
+        .split("; ")
+        .find((c) => c.startsWith("XSRF-TOKEN="))
+        ?.split("=")[1];
+      const fakePhoto = `data:image/jpeg;base64,${"A".repeat(160_000)}`;
+      const res = await fetch("/api/backend/api/v1/rentals/99999/handover", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-xsrf-token": decodeURIComponent(xsrf ?? ""),
+        },
+        body: JSON.stringify({
+          odometer: 1000,
+          photos: [{ slot: "front", data_url: fakePhoto }],
+        }),
+      });
+      return res.status;
+    });
+    // 404 (rental not found) proves the 160 KB body was parsed cleanly instead of 503/413!
+    expect(largeHandoverStatus).toBe(404);
+
+    // Send Telemetry Ping by GPS Tracker Code CAT-VL-320D-016 (Asset #16 HE-CAT320-25) -> engine_hours=1265 & ECU fault
+    await page.getByLabel(/GPS Tracker Code \/ IMEI/i).fill("CAT-VL-320D-016");
+    await page.getByLabel(/Work Hours \(SMU\)/i).fill("1265");
     await page
-      .getByRole("button", { name: /Simulate Geofence Breach & Engine-Hour Sync/i })
+      .getByRole("button", { name: /Send Telemetry Ping & Sync Meters/i })
       .click();
     await expect(page.getByText(/SPN 110/i).first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Also sync Car #10 (GR-4421-24) odometer by GPS Device Code TLT-352093081144010
+    await page.getByLabel(/GPS Tracker Code \/ IMEI/i).fill("TLT-352093081144010");
+    await page.getByLabel(/Odometer \(km\)/i).fill("45500");
+    await page.getByLabel(/ECU Fault Code/i).fill("");
+    await page.getByLabel(/Simulate geofence exit breach/i).uncheck();
+    await page
+      .getByRole("button", { name: /Send Telemetry Ping & Sync Meters/i })
+      .click();
+    await expect(page.getByText(/45,500 km/i).first()).toBeVisible({
       timeout: 10_000,
     });
 
@@ -305,9 +368,24 @@ test.describe("Milestone 20 — Sales Commissions, Maintenance KPIs & Scheduled 
       timeout: 10_000,
     });
 
-    // 4. Open Vehicle #16 QR / Barcode Tag modal & download A4 Sticker PDF
+    // 4. Open Vehicle #16 Digital Asset File -> verify isolated Accra GPS map, SysAdmin Ping Now, synced work hours, GPS device code & QR / Barcode Tag modal
     await page.goto("/companies/1/vehicles/16?branch=all");
     await expect(page.getByText("HE-CAT320-25").first()).toBeVisible();
+    await expect(page.getByText("CAT-VL-320D-016").first()).toBeVisible();
+    await expect(page.getByText(/1,265\s*hrs/i).first()).toBeVisible();
+    const isolatedMapRegion = page.getByRole("region", {
+      name: /Isolated Asset GPS and Telemetry/i,
+    });
+    await expect(isolatedMapRegion).toBeVisible();
+    await expect(
+      isolatedMapRegion.locator('image[href="/images/accra-gps-map.jpg"]'),
+    ).toHaveCount(1);
+    await isolatedMapRegion.getByRole("button", { name: /Ping Now/i }).click();
+    await expect(
+      isolatedMapRegion.getByText("1266.5 hrs", { exact: true }),
+    ).toBeVisible({
+      timeout: 10_000,
+    });
     await page.getByRole("button", { name: /QR \/ Barcode Tag/i }).click();
     const tagDialog = page.getByRole("dialog");
     await expect(tagDialog).toBeVisible();

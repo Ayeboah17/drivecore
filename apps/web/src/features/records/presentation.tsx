@@ -3,6 +3,7 @@ import {
   formatMinorCurrency,
   formatVehicleFunction,
   getVehicleWarrantyState,
+  gpsProviderLabels,
   isHeavyEquipmentCategory,
   maintenanceResponsibilityLabels,
   primaryMeterLabels,
@@ -255,6 +256,43 @@ export function RecordDetails({
               <Detail label="Current location">
                 {record.current_location || branch}
               </Detail>
+              {record.gps_device_id ||
+              (record.gps_provider && record.gps_provider !== "none") ? (
+                <div className="grid gap-x-8 gap-y-4 border-t pt-4 sm:col-span-2 sm:grid-cols-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      GPS tracker &amp; automatic meter sync
+                    </h3>
+                    <Badge
+                      variant="outline"
+                      className={
+                        record.auto_sync_meters !== false
+                          ? "border-success/50 bg-success/10 text-success-foreground"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {record.auto_sync_meters !== false
+                        ? "Auto-Sync Enabled"
+                        : "Manual Meter Mode"}
+                    </Badge>
+                  </div>
+                  <Detail label="GPS tracker code">
+                    <span className="font-mono text-xs font-semibold">
+                      {record.gps_device_id || "Not assigned"}
+                    </span>
+                  </Detail>
+                  <Detail label="GPS provider">
+                    {gpsProviderLabels[record.gps_provider ?? "none"]}
+                  </Detail>
+                  <Detail label="Last telemetry sync">
+                    <span className="font-mono text-xs tabular-nums">
+                      {record.last_telemetry_sync_at
+                        ? new Date(record.last_telemetry_sync_at).toLocaleString()
+                        : "Awaiting first ping"}
+                    </span>
+                  </Detail>
+                </div>
+              ) : null}
               <div className="grid gap-x-8 gap-y-4 border-t pt-4 sm:col-span-2 sm:grid-cols-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

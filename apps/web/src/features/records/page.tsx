@@ -24,6 +24,7 @@ import { Vehicle360Panel } from "@/features/maintenance/maintenance-page";
 import { VehicleAssetCard } from "@/features/accounting/fixed-assets-panel";
 import { Customer360Panel } from "@/features/stats/customer-360-panel";
 import { VehicleDigitalFileTabs } from "@/features/srs-parity/vehicle-digital-file";
+import { VehicleGpsCard } from "@/features/telematics/vehicle-gps-card";
 import { TagLabelModal } from "@/features/qr/tag-label-modal";
 
 export function RecordPage({ domain }: { domain: Domain }) {
@@ -245,6 +246,7 @@ export function RecordPage({ domain }: { domain: Domain }) {
           ) : null}
           {domain === "vehicles" && "registration" in value ? (
             <>
+              <VehicleGpsCard vehicle={value} />
               <Vehicle360Panel vehicle={value} />
               <VehicleAssetCard vehicle={value} />
               <VehicleDigitalFileTabs vehicle={value} />
