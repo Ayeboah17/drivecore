@@ -47,8 +47,21 @@ export async function updateCompanySettings(
   companyId: string,
   body: {
     currency?: "GHC" | "USD" | "EUR";
-    vat_rate_pct: number;
-    discount_approval_threshold_pct: number;
+    vat_rate_pct?: number;
+    discount_approval_threshold_pct?: number;
+    discount_approval_bands?: Array<{
+      up_to_pct: number;
+      approver_role: string | null;
+    }>;
+    return_settlement_defaults?: {
+      daily_km_limit?: number | null;
+      daily_hours_limit?: number | null;
+      excess_km_rate_minor?: number | null;
+      excess_hours_rate_minor?: number | null;
+      fuel_shortage_pct_rate_minor?: number | null;
+      late_return_hourly_minor?: number | null;
+    };
+    operational_targets?: Record<string, number | null>;
     require_inspection_photos?: boolean;
     distance_unit?: "km" | "mi";
     volume_unit?: "l" | "gal_us";

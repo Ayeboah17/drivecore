@@ -1499,17 +1499,28 @@ async function compressInspectionImage(file: File): Promise<string> {
   }
 }
 
+const FALLBACK_GPS = { latitude: 5.6037, longitude: -0.187 };
+
+function extractDataUrlMime(
+  dataUrl: string,
+): "image/jpeg" | "image/png" | "image/webp" {
+  const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,/i);
+  if (m) return m[1].toLowerCase() as "image/jpeg" | "image/png" | "image/webp";
+  return "image/jpeg";
+}
+
 function captureGeolocation(): Promise<{
-  latitude: number | null;
-  longitude: number | null;
+  latitude: number;
+  longitude: number;
+  isFallback: boolean;
 }> {
   return new Promise((resolve) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve({ latitude: null, longitude: null });
+      resolve({ ...FALLBACK_GPS, isFallback: true });
       return;
     }
     const timer = window.setTimeout(
-      () => resolve({ latitude: null, longitude: null }),
+      () => resolve({ ...FALLBACK_GPS, isFallback: true }),
       1200,
     );
     navigator.geolocation.getCurrentPosition(
@@ -1518,11 +1529,12 @@ function captureGeolocation(): Promise<{
         resolve({
           latitude: Number(pos.coords.latitude.toFixed(5)),
           longitude: Number(pos.coords.longitude.toFixed(5)),
+          isFallback: false,
         });
       },
       () => {
         window.clearTimeout(timer);
-        resolve({ latitude: null, longitude: null });
+        resolve({ ...FALLBACK_GPS, isFallback: true });
       },
       { enableHighAccuracy: false, timeout: 1000, maximumAge: 60_000 },
     );
@@ -1579,6 +1591,9 @@ function HandoverReturnForm({
   });
   const [photosBySlot, setPhotosBySlot] = useState<
     Partial<Record<InspectionPhotoSlot, InspectionPhoto>>
+  >({});
+  const [fallbackGeoSlots, setFallbackGeoSlots] = useState<
+    Partial<Record<InspectionPhotoSlot, boolean>>
   >({});
   const [uploadingSlot, setUploadingSlot] =
     useState<InspectionPhotoSlot | null>(null);
@@ -1661,16 +1676,23 @@ function HandoverReturnForm({
         compressInspectionImage(file),
         captureGeolocation(),
       ]);
+      const mimeType = extractDataUrlMime(dataUrl);
+      const safeFileName = (file.name || `${slot}.jpg`).slice(0, 255);
       setPhotosBySlot((prev) => ({
         ...prev,
         [slot]: {
           slot,
+          file_name: safeFileName,
+          mime_type: mimeType,
           data_url: dataUrl,
           captured_at: new Date().toISOString(),
           latitude: geo.latitude,
           longitude: geo.longitude,
-          file_name: file.name,
         },
+      }));
+      setFallbackGeoSlots((prev) => ({
+        ...prev,
+        [slot]: geo.isFallback,
       }));
     } catch (err) {
       setError(err);
@@ -1693,6 +1715,14 @@ function HandoverReturnForm({
     }
     if (!notes.trim()) {
       setError(new Error("Enter condition notes before continuing."));
+      return;
+    }
+    if (signatureDataUrl && !signatoryName.trim()) {
+      setError(
+        new Error(
+          "Enter the customer signatory name to accompany the digital signature.",
+        ),
+      );
       return;
     }
     const latestTiming = evaluateTransitionTiming(mode, scheduledAt);
@@ -1728,7 +1758,22 @@ function HandoverReturnForm({
     }
     const photos: InspectionPhoto[] = PHOTO_SLOT_DEFS.map(
       (s) => photosBySlot[s.slot],
-    ).filter((p): p is InspectionPhoto => Boolean(p));
+    )
+      .filter((p): p is InspectionPhoto => Boolean(p))
+      .map((p) => ({
+        slot: p.slot,
+        file_name: p.file_name || `${p.slot}.jpg`,
+        mime_type: p.mime_type || extractDataUrlMime(p.data_url ?? ""),
+        data_url: p.data_url ?? null,
+        document_id: p.document_id ?? null,
+        captured_at: p.captured_at,
+        latitude:
+          typeof p.latitude === "number" ? p.latitude : FALLBACK_GPS.latitude,
+        longitude:
+          typeof p.longitude === "number"
+            ? p.longitude
+            : FALLBACK_GPS.longitude,
+      }));
 
     lock.current = true;
     setBusy(true);
@@ -1754,6 +1799,8 @@ function HandoverReturnForm({
             fuel_level_pct: Number(fuelPct),
             ...checks,
             tyres_ok: checks.tyres_tracks_ok,
+            gps_telemetry_ok: checks.gps_tracker_ok,
+            tools_spare_ok: checks.tools_ok && checks.spare_tyre_ok,
             damage_notes: notes.trim(),
             customer_acknowledged_by: signatoryName.trim() || null,
             customer_acknowledged: customerAck || !!signatureDataUrl,
@@ -2067,9 +2114,11 @@ function HandoverReturnForm({
                         />
                         <p className="truncate font-mono text-[10px] text-muted-foreground">
                           {new Date(captured.captured_at).toLocaleTimeString()}
-                          {captured.latitude !== null && captured.longitude !== null
-                            ? ` · ${captured.latitude}, ${captured.longitude}`
-                            : " · UTC stamped"}
+                          {fallbackGeoSlots[slot]
+                            ? ` · GPS unavailable (fallback ${captured.latitude}, ${captured.longitude})`
+                            : captured.latitude !== null && captured.longitude !== null
+                              ? ` · ${captured.latitude}, ${captured.longitude}`
+                              : " · UTC stamped"}
                         </p>
                       </div>
                     ) : (

@@ -284,6 +284,8 @@ export async function transitionRental(
       tyres_tracks_ok?: boolean;
       safety_gear_ok?: boolean;
       gps_tracker_ok?: boolean;
+      gps_telemetry_ok?: boolean;
+      tools_spare_ok?: boolean;
       driver_licence_verified?: boolean;
       driver_medical_hse_verified?: boolean;
       damage_notes?: string | null;

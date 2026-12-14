@@ -4052,8 +4052,59 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       fail(404);
       return;
     }
+    const defaultTargetDefs = {
+      fleet_availability_pct: { label: "Fleet availability", unit: "percent", min: 0, max: 100 },
+      preventive_maintenance_compliance_pct: { label: "Preventive maintenance compliance", unit: "percent", min: 0, max: 100 },
+      scheduled_maintenance_pct: { label: "Scheduled maintenance share", unit: "percent", min: 0, max: 100 },
+      downtime_reduction_pct: { label: "Unplanned downtime reduction", unit: "percent", min: 0, max: 100 },
+      first_pick_availability_pct: { label: "Spares first-pick availability", unit: "percent", min: 0, max: 100 },
+      bad_debt_pct: { label: "Bad debt ceiling", unit: "percent", min: 0, max: 100 },
+      mtbf_hours: { label: "Mean time between failures", unit: "hours", min: 0.01, max: 87600 },
+      mttr_hours: { label: "Mean time to repair", unit: "hours", min: 0.01, max: 87600 },
+      lead_response_business_hours: { label: "Initial lead response", unit: "business_hours", min: 0.01, max: 87600 },
+      quotation_issue_business_hours: { label: "Quotation issuance", unit: "business_hours", min: 0.01, max: 87600 },
+      kyc_clearance_hours: { label: "KYC clearance deadline", unit: "hours", min: 0.01, max: 87600 },
+      root_cause_analysis_hours: { label: "Root cause analysis deadline", unit: "hours", min: 0.01, max: 87600 },
+      deposit_refund_business_days: { label: "Deposit refund deadline", unit: "business_days", min: 1, max: 366, integer: true },
+      monthly_bank_reconciliation_day: { label: "Monthly bank reconciliation day", unit: "day_of_month", min: 1, max: 31, integer: true },
+      tier_1_triage_minutes: { label: "Tier 1 triage deadline", unit: "minutes", min: 1, max: 525600, integer: true },
+      tier_1_repair_minutes: { label: "Tier 1 repair deadline", unit: "minutes", min: 1, max: 525600, integer: true },
+      tier_2_triage_minutes: { label: "Tier 2 triage deadline", unit: "minutes", min: 1, max: 525600, integer: true },
+      tier_2_repair_minutes: { label: "Tier 2 repair deadline", unit: "minutes", min: 1, max: 525600, integer: true },
+    };
+    const hydrateSettings = (rec) => ({
+      ...rec,
+      discount_approval_bands: rec.discount_approval_bands ?? [
+        { up_to_pct: 5, approver_role: "commercial-manager" },
+        { up_to_pct: 15, approver_role: "general-manager" },
+        { up_to_pct: 100, approver_role: "legal-compliance" },
+      ],
+      return_settlement_defaults: rec.return_settlement_defaults ?? {
+        daily_km_limit: 250,
+        daily_hours_limit: 10,
+        excess_km_rate_minor: 450,
+        excess_hours_rate_minor: 25000,
+        fuel_shortage_pct_rate_minor: 1500,
+        late_return_hourly_minor: 15000,
+      },
+      operational_targets: rec.operational_targets ?? {
+        fleet_availability_pct: 85,
+        preventive_maintenance_compliance_pct: 95,
+        scheduled_maintenance_pct: 80,
+        downtime_reduction_pct: 40,
+        first_pick_availability_pct: 95,
+        mtbf_hours: 150,
+        mttr_hours: 4,
+        lead_response_business_hours: 2,
+        quotation_issue_business_hours: 4,
+        root_cause_analysis_hours: 48,
+        tier_1_triage_minutes: 30,
+        tier_1_repair_minutes: 480,
+      },
+      operational_target_definitions: defaultTargetDefs,
+    });
     if (req.method === "GET") {
-      json(200, { data: existing });
+      json(200, { data: hydrateSettings(existing) });
       return;
     }
     if (req.method === "PATCH") {
@@ -4065,8 +4116,14 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         fail(403);
         return;
       }
-      const vat = Number(input.vat_rate_pct);
-      const threshold = Number(input.discount_approval_threshold_pct);
+      const vat =
+        input.vat_rate_pct !== undefined
+          ? Number(input.vat_rate_pct)
+          : existing.vat_rate_pct;
+      const threshold =
+        input.discount_approval_threshold_pct !== undefined
+          ? Number(input.discount_approval_threshold_pct)
+          : existing.discount_approval_threshold_pct;
       if (Number.isNaN(vat) || vat < 0 || vat > 100) {
         fail(422, { vat_rate_pct: ["VAT rate must be between 0 and 100."] });
         return;
@@ -4079,6 +4136,33 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         });
         return;
       }
+      if (input.discount_approval_bands !== undefined) {
+        if (!Array.isArray(input.discount_approval_bands)) {
+          fail(422, { discount_approval_bands: ["Discount bands must be a list."] });
+          return;
+        }
+        let prev = -1;
+        for (let i = 0; i < input.discount_approval_bands.length; i++) {
+          const pct = Number(input.discount_approval_bands[i]?.up_to_pct);
+          if (Number.isNaN(pct) || pct <= prev || pct > 100) {
+            fail(422, {
+              [`discount_approval_bands.${i}.up_to_pct`]: [
+                "Discount band limits must be strictly increasing.",
+              ],
+            });
+            return;
+          }
+          prev = pct;
+        }
+        if (input.discount_approval_bands.length > 0 && prev !== 100) {
+          fail(422, {
+            discount_approval_bands: [
+              "The final discount band must end at 100 percent.",
+            ],
+          });
+          return;
+        }
+      }
       let nextCurrency = existing.currency;
       if (input.currency !== undefined) {
         const cCode = String(input.currency).trim().toUpperCase();
@@ -4088,11 +4172,36 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         }
         nextCurrency = cCode;
       }
+      const hydrated = hydrateSettings(existing);
       const updated = {
         ...existing,
         currency: nextCurrency,
         vat_rate_pct: vat,
         discount_approval_threshold_pct: threshold,
+        ...(input.discount_approval_bands !== undefined
+          ? {
+              discount_approval_bands: input.discount_approval_bands.map((b) => ({
+                up_to_pct: Number(b.up_to_pct),
+                approver_role: b.approver_role ? String(b.approver_role) : null,
+              })),
+            }
+          : {}),
+        ...(input.return_settlement_defaults !== undefined
+          ? {
+              return_settlement_defaults: {
+                ...hydrated.return_settlement_defaults,
+                ...input.return_settlement_defaults,
+              },
+            }
+          : {}),
+        ...(input.operational_targets !== undefined
+          ? {
+              operational_targets: {
+                ...hydrated.operational_targets,
+                ...input.operational_targets,
+              },
+            }
+          : {}),
         ...(input.fuel_efficiency_unit
           ? { fuel_efficiency_unit: String(input.fuel_efficiency_unit) }
           : {}),
@@ -4114,7 +4223,7 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         companies.set(companyId, { ...compRec, currency: nextCurrency });
       }
       completedWrites++;
-      json(200, { data: updated });
+      json(200, { data: hydrateSettings(updated) });
       return;
     }
     fail(405);

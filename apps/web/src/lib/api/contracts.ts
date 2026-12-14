@@ -481,6 +481,7 @@ export const customerSchema = z.object({
   credit_hold_reason: z.string().nullable().optional(),
   kyc_status: z.enum(kycStatuses).optional(),
   kyc_checklist: kycChecklistSchema.optional(),
+  required_kyc_checks: z.array(z.string()).optional(),
   guarantor_name: z.string().nullable().optional(),
   guarantor_phone: z.string().nullable().optional(),
   guarantor_id_number: z.string().nullable().optional(),
@@ -613,11 +614,55 @@ export type FuelEfficiencyUnit = (typeof fuelEfficiencyUnits)[number];
 export const weightUnits = ["kg", "lb"] as const;
 export type WeightUnit = (typeof weightUnits)[number];
 
+export const discountApprovalBandSchema = z.object({
+  up_to_pct: nonNegNumber.pipe(z.number().max(100)),
+  approver_role: z.string().nullable(),
+});
+export type DiscountApprovalBand = z.infer<typeof discountApprovalBandSchema>;
+
+export const returnSettlementDefaultsSchema = z.object({
+  daily_km_limit: nonNegInt.nullable().optional(),
+  daily_hours_limit: nonNegNumber.nullable().optional(),
+  excess_km_rate_minor: nonNegInt.nullable().optional(),
+  excess_hours_rate_minor: nonNegInt.nullable().optional(),
+  fuel_shortage_pct_rate_minor: nonNegInt.nullable().optional(),
+  late_return_hourly_minor: nonNegInt.nullable().optional(),
+});
+export type ReturnSettlementDefaults = z.infer<
+  typeof returnSettlementDefaultsSchema
+>;
+
+export const operationalTargetDefinitionSchema = z.object({
+  label: z.string(),
+  unit: z.string(),
+  min: z.number(),
+  max: z.number(),
+  integer: z.boolean().optional(),
+});
+export type OperationalTargetDefinition = z.infer<
+  typeof operationalTargetDefinitionSchema
+>;
+
 export const companySettingsSchema = z.object({
   company_id: numericId,
   currency: z.string(),
   vat_rate_pct: nonNegNumber.pipe(z.number().max(100)),
   discount_approval_threshold_pct: nonNegNumber.pipe(z.number().max(100)),
+  discount_approval_bands: z
+    .array(discountApprovalBandSchema)
+    .optional()
+    .default([]),
+  return_settlement_defaults: returnSettlementDefaultsSchema
+    .optional()
+    .default({}),
+  operational_targets: z
+    .record(z.string(), z.number().nullable())
+    .optional()
+    .default({}),
+  operational_target_definitions: z
+    .record(z.string(), operationalTargetDefinitionSchema)
+    .optional()
+    .default({}),
   require_inspection_photos: z.boolean().optional().default(false),
   distance_unit: z.enum(distanceUnits).optional().default("km"),
   volume_unit: z.enum(volumeUnits).optional().default("l"),
@@ -2138,6 +2183,7 @@ export const creditAccountSchema = z.object({
   credit_hold_reason: z.string().nullable().optional().default(null),
   kyc_status: z.enum(kycStatuses).optional(),
   kyc_checklist: kycChecklistSchema.optional(),
+  required_kyc_checks: z.array(z.string()).optional(),
   guarantor_name: z.string().nullable().optional(),
   guarantor_phone: z.string().nullable().optional(),
   guarantor_id_number: z.string().nullable().optional(),

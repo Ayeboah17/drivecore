@@ -10,6 +10,7 @@ import {
   Save,
   ShieldCheck,
   SlidersHorizontal,
+  Target,
 } from "lucide-react";
 import { useSession } from "@/features/auth/session-provider";
 import { useLiveContext } from "@/features/live/context";
@@ -36,10 +37,12 @@ import { DriveCoreSelect } from "@/components/ui/drivecore-select";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApprovalThresholdsCard } from "@/features/srs-parity/approval-thresholds-card";
+import { CompanyPolicySettingsCard } from "@/features/users/company-policy-settings-card";
 import { EmailSettingsCard } from "@/features/users/email-settings-card";
 
 type SettingsSection =
   | "financial"
+  | "policies"
   | "operations"
   | "security"
   | "approvals"
@@ -56,6 +59,12 @@ const SETTINGS_SECTIONS: {
     label: "Financial & Tax",
     description: "VAT rate and quotation discount threshold",
     icon: Percent,
+  },
+  {
+    id: "policies",
+    label: "Policies & SLA Targets",
+    description: "Discount bands, settlement defaults & KPI targets",
+    icon: Target,
   },
   {
     id: "operations",
@@ -560,7 +569,21 @@ export function FinancialSettingsPanel() {
 
       {/* Active Settings Section Panel */}
       <div className="min-w-0">
-        {activeSection === "approvals" ? (
+        {activeSection === "policies" ? (
+          <CompanyPolicySettingsCard
+            key={`policies:${query.data.company_id}:${JSON.stringify(query.data.discount_approval_bands)}:${JSON.stringify(query.data.return_settlement_defaults)}`}
+            initial={query.data}
+            currency={query.data.currency || scope.company?.currency || "GHC"}
+            canEdit={canEdit}
+            notice={notice}
+            onSaved={(msg) => {
+              setNotice(msg);
+              void client.invalidateQueries({
+                queryKey: [...scope.key, "company-settings"],
+              });
+            }}
+          />
+        ) : activeSection === "approvals" ? (
           <ApprovalThresholdsCard canEdit={canEdit} />
         ) : activeSection === "email" ? (
           <EmailSettingsCard canEdit={canEdit} />

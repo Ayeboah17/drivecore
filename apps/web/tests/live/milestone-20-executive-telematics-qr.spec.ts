@@ -398,4 +398,42 @@ test.describe("Milestone 20 — Sales Commissions, Maintenance KPIs & Scheduled 
     await expect(dialog).toBeHidden({ timeout: 10_000 });
     await expect(page.getByText(/Rental #601 handed over/i)).toBeVisible();
   });
+
+  test("PR #16 Company Policy Settings: save Discount Approval Bands, Return Settlement Defaults & Operational Targets", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await signInDemo(
+      page,
+      "sysadmin@drivecore.demo",
+      "/companies/1/users?tab=settings&section=policies&branch=all",
+    );
+    await expect(
+      page.getByRole("heading", { name: /Discount Approval Bands/i }),
+    ).toBeVisible();
+
+    // Save Discount Approval Bands
+    await page.getByRole("button", { name: /Save discount bands/i }).click();
+    await expect(
+      page.getByText(/Discount approval bands updated/i),
+    ).toBeVisible({ timeout: 10_000 });
+
+    // Update Return Settlement Defaults
+    await page.getByLabel(/Daily km allowance/i).fill("300");
+    await page
+      .getByRole("button", { name: /Save settlement defaults/i })
+      .click();
+    await expect(
+      page.getByText(/Return settlement default rates updated/i),
+    ).toBeVisible({ timeout: 10_000 });
+
+    // Update Operational Target
+    await page.getByLabel(/Fleet availability/i).fill("88");
+    await page
+      .getByRole("button", { name: /Save operational targets/i })
+      .click();
+    await expect(
+      page.getByText(/Operational & SLA targets updated/i),
+    ).toBeVisible({ timeout: 10_000 });
+  });
 });

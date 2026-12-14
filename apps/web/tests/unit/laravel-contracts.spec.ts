@@ -10,6 +10,7 @@ import {
   cashFlowStatementSchema,
   commissionRunSchema,
   companyMailSettingsSchema,
+  companySettingsSchema,
   complianceExpiryRowSchema,
   complianceSummarySchema,
   contractSignaturesSchema,
@@ -793,4 +794,47 @@ test("M16.5.7 Zod contracts normalize exact drivecore-backend f02f39c JSON paylo
   });
   expect(legacyBattery.position).toBe("BATTERY");
   expect(legacyBattery.installed_odometer).toBe(0);
+
+  // 16. M20C PR #16 Company Policy Settings (discount bands, return settlement defaults, operational targets)
+  const pr16Settings = companySettingsSchema.parse({
+    company_id: 1,
+    currency: "GHC",
+    vat_rate_pct: 15,
+    discount_approval_threshold_pct: 10,
+    discount_approval_bands: [
+      { up_to_pct: 5, approver_role: "commercial-manager" },
+      { up_to_pct: 15, approver_role: "general-manager" },
+      { up_to_pct: 100, approver_role: "legal-compliance" },
+    ],
+    return_settlement_defaults: {
+      daily_km_limit: 250,
+      daily_hours_limit: 10,
+      excess_km_rate_minor: 450,
+      excess_hours_rate_minor: 25000,
+      fuel_shortage_pct_rate_minor: 1500,
+      late_return_hourly_minor: 15000,
+    },
+    operational_targets: {
+      fleet_availability_pct: 85,
+      tier_1_triage_minutes: 30,
+    },
+    operational_target_definitions: {
+      fleet_availability_pct: {
+        label: "Fleet availability",
+        unit: "percent",
+        min: 0,
+        max: 100,
+      },
+      tier_1_triage_minutes: {
+        label: "Tier 1 triage deadline",
+        unit: "minutes",
+        min: 1,
+        max: 525600,
+        integer: true,
+      },
+    },
+  });
+  expect(pr16Settings.discount_approval_bands).toHaveLength(3);
+  expect(pr16Settings.return_settlement_defaults.daily_km_limit).toBe(250);
+  expect(pr16Settings.operational_targets.fleet_availability_pct).toBe(85);
 });

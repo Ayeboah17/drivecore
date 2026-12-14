@@ -948,7 +948,11 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
                     true,
                   ],
                 ] as const
-              ).map(([key, label, required]) => (
+              ).map(([key, label, defaultRequired]) => {
+                const required = kycTarget?.required_kyc_checks?.length
+                  ? kycTarget.required_kyc_checks.includes(key)
+                  : defaultRequired;
+                return (
                 <label
                   key={key}
                   className="flex cursor-pointer items-center justify-between gap-2 py-0.5"
@@ -974,7 +978,8 @@ export function CreditControlPanel({ canManage }: { canManage: boolean }) {
                     </span>
                   ) : null}
                 </label>
-              ))}
+                );
+              })}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
