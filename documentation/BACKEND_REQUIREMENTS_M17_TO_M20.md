@@ -235,3 +235,21 @@ Add the 9 missing SOP roles to `RoleCatalog::SRS` (total **20 active assignable 
 ### 6.1 Tyres & Batteries (`vehicle_components`) Contract Alignment
 - Ensure `vehicle_components.position` always uses canonical values (`FL`, `FR`, `RL`, `RR`, `SPARE`, `BATTERY`) — specifically `BATTERY` (not `"Main"`) for `component_type = 'battery'`, matching `FleetControlController` validation.
 - Ensure `vehicle_components` responses always include `vehicle_registration` (nullable string), `installed_odometer` (non-negative integer), `serial_number` (string), `brand_model` (string), and `installed_at` (ISO date/datetime string).
+
+### 6.2 Media JSON Payload Cap (Handover, Return, Sign-Contract, Work-Order Completion)
+- Endpoints accepting base64 inspection photos and/or PNG e-signatures (`POST /api/v1/rentals/{id}/handover`, `POST /api/v1/rentals/{id}/return`, `POST /api/v1/rentals/{id}/sign-contract`, `POST /api/v1/work-orders/{id}/complete`) must accept JSON bodies up to **4 MB** (`4 * 1024 * 1024` bytes) and return a clean `413 Payload Too Large` JSON response when exceeded (never dropping the socket).
+
+---
+
+## 7. Frontend-Only UX & Navigation Enhancements (M20D, M20E & M21–M21C)
+*(No additional backend endpoints required beyond Section 5.5 above.)*
+
+1. **Greater Accra GPS Map & Isolated Vehicle Tracking (M20D / M20E)**:
+   - Shared Greater Accra geospatial map (`public/images/accra-gps-map.jpg` via `AccraGpsMap`) rendered across the **Main Dashboard GPS Card**, **Live GPS & Telematics Command Center**, and the **Isolated Vehicle Information GPS Card** (`VehicleGpsCard`).
+   - Vehicle Information screen displays only that vehicle's live pin + assigned geofences + GPS tracker code/meters, or a clean empty state linking to edit the vehicle when no tracker is bound.
+   - Live GPS Telemetry Simulator (`Send Telemetry Ping`, `Ping Now`, and `Auto-Tick (4s)`) is strictly gated to System Administrators (`system-administrator` / `is_platform_admin`).
+2. **Apple-Style Collapsible Left Sidebar & Slim 52px Top Utility Bar (M21 / M21B / M21C)**:
+   - Collapsible full-height left sidebar (`256px` expanded ↔ `68px` icon rail, `localStorage` persisted, `⌘B` / `Ctrl+B` shortcut) with all 11 permission-gated modules grouped into 4 sentence-case sections (`Overview`, `Fleet & commercial`, `Maintenance & supply`, `Finance & admin`) and inline spring accordions matching each screen's exact `?tab=` options.
+   - Top DriveCore brand button collapses/expands the sidebar with a portaled solid `bg-popover` `"Expand sidebar"` / `"Collapse sidebar"` tooltip; collapsed 68px icons open portaled solid `bg-popover` spring popovers listing module & clickable screen tabs.
+   - Bottom expanded footer displays the current company name as a clickable button opening a custom-styled workspace switcher popover (`All workspaces` + accessible companies); topbar Company & Branch selectors size cleanly to text with ellipsis truncation.
+   - Instant route-switching loading feedback: `2.5px` animated top progress bar, inline `Loader2` spinner on the clicked sidebar link/tab, and subtle main-content dimming (`aria-busy`) until the new route renders.
