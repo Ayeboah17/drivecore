@@ -34,15 +34,26 @@ export async function proxyLiveDemo(
 ): Promise<Response> {
   const { url: backend } = await getDemoServer();
   const reqOrigin = new URL(request.url).origin;
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const forwardedOrigin = fwdHost ? `${fwdProto}://${fwdHost}` : null;
   const vercelOrigin = process.env.VERCEL_URL
     ? `https://${process.env.VERCEL_URL}`
     : null;
+  const vercelProdOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : null;
   const apps = [
-    ...new Set([reqOrigin, ...(vercelOrigin ? [vercelOrigin] : [])]),
+    ...new Set(
+      [reqOrigin, forwardedOrigin, vercelOrigin, vercelProdOrigin].filter(
+        (v): v is string => Boolean(v),
+      ),
+    ),
   ];
   return proxy(request, path, {
     backend,
-    app: reqOrigin,
+    app: forwardedOrigin ?? reqOrigin,
     apps,
     cookie: "drivecore_test",
     timeout: 15000,

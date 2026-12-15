@@ -2708,10 +2708,13 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
     }
     const { user, tfEnabled } = buildUserForEmail(input.email);
     if (tfEnabled) {
-      const challengeToken = randomUUID();
+      const expiresAt = Date.now() + 300_000;
+      const challengeToken = demoSeeded
+        ? `demo2fa:${encodeURIComponent(user.email)}:${expiresAt}:${randomUUID()}`
+        : randomUUID();
       twoFactorChallenges.set(challengeToken, {
         user,
-        expiresAt: Date.now() + 300_000,
+        expiresAt,
       });
       json(200, { two_factor_required: true, challenge_token: challengeToken });
       return;
@@ -2729,7 +2732,15 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
   }
   if (url.pathname === "/api/v1/auth/two-factor/challenge" && req.method === "POST") {
     const token = String(input.challenge_token ?? "");
-    const ch = twoFactorChallenges.get(token);
+    let ch = twoFactorChallenges.get(token);
+    if (!ch && demoSeeded && token.startsWith("demo2fa:")) {
+      const parts = token.split(":");
+      const email = decodeURIComponent(parts[1] ?? "");
+      const expiresAt = Number(parts[2] ?? "0");
+      if (email && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+        ch = { user: buildUserForEmail(email).user, expiresAt };
+      }
+    }
     if (!ch || ch.expiresAt <= Date.now()) {
       fail(422, { code: ["Two-factor challenge expired. Sign in again."] });
       return;
@@ -2749,7 +2760,9 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
       return;
     }
     twoFactorChallenges.delete(token);
-    const session = randomUUID();
+    const session = demoSeeded
+      ? `demo:${encodeURIComponent(ch.user.email)}:${randomUUID()}`
+      : randomUUID();
     sessions.set(session, ch.user);
     res.setHeader("Set-Cookie", [
       `drivecore_test=${session}; Path=/; HttpOnly; SameSite=Lax`,
@@ -2828,7 +2841,9 @@ export function startDemoApiServer({ port = 0, seed = false } = {}) {
         },
       ],
     };
-    const session = randomUUID();
+    const session = demoSeeded
+      ? `demo:${encodeURIComponent(userObj.email)}:${randomUUID()}`
+      : randomUUID();
     sessions.set(session, userObj);
     res.setHeader("Set-Cookie", [
       `drivecore_test=${session}; Path=/; HttpOnly; SameSite=Lax`,
